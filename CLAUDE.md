@@ -35,6 +35,24 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 
 Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
 
+### Utilisation automatique
+
+N'attends pas qu'on nomme un skill : dès qu'une demande correspond à une ligne ci-dessous, charge le skill (outil Skill) avant d'agir. Une demande peut en appeler plusieurs ; charge-les tous.
+
+| La demande parle de… | Skill |
+|---|---|
+| interface, HUD, menu, bouton, boutique, inventaire, barre de vie, écran, thème, mobile | `ui-studio` |
+| effet, particules, explosion, impact, aura, traînée, laser, éclair, soin, fumée | `vfx-roblox` |
+| animation, emote, attaque, marche/course/saut, PNJ animé, objet qui tourne/flotte/s'ouvre, recul | `animation-roblox` |
+| objet 3D, modèle, mesh, décor, bâtiment, arbre, rocher, prop, import FBX, Blender | `modele-3d-blender` |
+| nouveau jeu, prototype, nouvelle place, ajouter ou mettre à jour un kit dans un jeu | `nouveau-jeu` |
+| jeu existant, fichier `.rbxl`/`.rbxlx`, jeu publié à reprendre | `importer-jeu` |
+| installation, outil ou MCP qui ne répond pas, Script Sync bloqué, hook en échec | `verifier-setup` |
+| carte du code, architecture d'un gros jeu, « qui appelle quoi » | `graphify` |
+| remotes, triche, sécurité, sauvegarde/DataStore, lag/mémoire, tests, architecture d'un système | skills `roblox-dev:*` s'ils existent |
+
+Exemples : « une boutique » = `ui-studio` + `roblox-dev:roblox-security` (achats validés côté serveur) + `roblox-dev:roblox-datastores` ; « une épée avec un coup spécial » = `modele-3d-blender` + `animation-roblox` + `vfx-roblox`. Dis en une ligne quels skills tu utilises.
+
 ## Organisation
 
 ```
