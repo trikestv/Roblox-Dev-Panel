@@ -6,6 +6,8 @@ argument-hint: "<NomDuJeu> [UI] [VFX] [Animation] [Modele3D]"
 
 # Nouveau jeu
 
+Jeu qui existe déjà (fichier `.rbxl`/`.rbxlx`, jeu publié) : utiliser `/importer-jeu`, pas ce skill (ici le disque fait foi et la liaison se fait en Keep Disk, ce qui effacerait les scripts d'une place existante).
+
 `$ARGUMENTS` : nom du jeu puis kits voulus (ex. `ChasseAuTresor UI VFX`). Commandes Bash lancées depuis la racine du panel. Outils Studio : serveur `Roblox_Studio` (`mcp__Roblox_Studio__<outil>`), chaque appel prend `studio_id` (`list_roblox_studios`).
 
 Résultat :

@@ -3,7 +3,7 @@
 Application de bureau (`.exe`) qui réunit tout le panel dans une seule fenêtre :
 
 - **au centre**, deux onglets : le terminal **Claude Code**, lancé automatiquement dans ton dossier `Roblox-Dev-Panel`, et la **Carte du code** (graphe Graphify du jeu choisi) ;
-- **à gauche**, tes jeux (`jeux/`), la création d'un nouveau jeu (`/nouveau-jeu`) et l'ouverture des dossiers ;
+- **à gauche**, tes jeux (`jeux/`), la création d'un nouveau jeu (`/nouveau-jeu`), l'**import d'un jeu existant** (`/importer-jeu`) et l'ouverture des dossiers ;
 - **à droite**, l'état de **Roblox Studio** et de **Blender** (MCP connecté ? fenêtre ouverte ?), les boutons **Ouvrir Studio**, **Playtest**, **Capture**, **Console**, **Ouvrir Blender**, les raccourcis **Créer** (UI, VFX, Animation, Modèle 3D, Système), **Vérifier le setup** et les versions de Rokit, StyLua et Selene.
 
 Studio et Blender restent des fenêtres à part (aucune application ne peut les intégrer) : le panel les lance, affiche leur état, et Claude les pilote par MCP. Le bouton « deux colonnes » de la barre du haut place le panel à gauche et Studio à droite de l'écran.
@@ -11,6 +11,17 @@ Studio et Blender restent des fenêtres à part (aucune application ne peut les 
 Le champ **Nouveau jeu** accepte les noms du skill `/nouveau-jeu` : une lettre d'abord, puis lettres sans accent, chiffres ou `_`, sans espace, 50 caractères au plus (ex. `ChasseAuTresor`).
 
 Les boutons **Playtest**, **Capture**, **Console**, **Vérifier** et **Vérifier le setup** envoient une demande toute prête à Claude. Les boutons **Créer** la préremplissent seulement : tu la termines dans le terminal, puis Entrée.
+
+## Importer un jeu existant
+
+Bouton **Importer un jeu…** (carte Nouveau jeu, à gauche). Deux sources :
+
+- **Fichier de place** : **Choisir…** ouvre un sélecteur de `.rbxl` / `.rbxlx` ; le nom est prérempli depuis le nom du fichier (`Mon Obby (v2).rbxl` → `MonObbyV2`, même règle que Nouveau jeu). Le panel copie le fichier en `jeux/<Nom>/<Nom>.rbxl(x)` (sans jamais écraser ; l'original n'est pas touché) et ouvre **la copie** dans le dernier Studio installé (`RobloxStudioBeta.exe --task EditFile --localPlaceFile <chemin>`, doc `studio/cli.md` ; à défaut, ouverture par l'association de fichiers). Un `.rbxl` est ensuite réenregistré en `.rbxlx` dans Studio (**File › Save to File As…**), guidé par Claude.
+- **Jeu publié** : **Place ID** (dans l'adresse `roblox.com/games/<PlaceID>/…`), **Universe ID** (Creator Dashboard › Creations › l'expérience, dans l'adresse `…/experiences/<UniverseID>/…`) et le nom. Le panel ouvre la place dans Studio (`--task EditPlace --placeId <id> --universeId <id>`) ; Claude fait ensuite enregistrer une copie locale `jeux/<Nom>/<Nom>.rbxlx` (**File › Save to File As…**). Studio doit être connecté à un compte qui peut modifier le jeu.
+
+Dans les deux cas, le panel crée `jeux/<Nom>/` (`ServerScriptService/`, `ReplicatedStorage/`, `StarterPlayerScripts/`, `StarterCharacterScripts/`, `assets/` et un `NOTES.md` provisoire, **sans kits**), refuse un nom déjà pris (casse ignorée), lance Studio sans l'attendre, puis envoie `/importer-jeu <Nom>` à Claude avec la source. Le skill audite la place par le MCP **avant** Script Sync (scripts avec attributs ou tags, noms en double ou interdits sous Windows, scripts hors des services synchronisés, dossiers mixtes, paquets, liaisons existantes), propose des corrections sans rien modifier sans ton accord, te guide pour lier chaque service — **Keep Studio** dans le dialogue de conflit, jamais Keep Disk (le disque est vide) — puis vérifie (statuts Script Sync, autant de scripts dans Studio que de fichiers, playtest sans nouvelle erreur) et décrit le jeu dans `NOTES.md`. Ensuite, il propose les kits, la **Carte du code** et un audit par les skills `roblox-dev`.
+
+Si la place était déjà liée par Script Sync à un autre dossier, arrête d'abord ces liaisons (clic droit › **Script Sync** › **Stop Sync**, en gardant les fichiers) : Claude le détecte et l'explique.
 
 ## Carte du code (Graphify)
 
@@ -41,7 +52,7 @@ L'exécutable est construit par GitHub Actions (workflow `.github/workflows/buil
 
 Pas d'exécution récente ? Onglet **Actions** › **Application Windows** › **Run workflow**.
 
-La CI ne se contente pas de compiler : elle lance l'application empaquetée en mode autotest (terminal ConPTY, accents, arrêt du terminal, chargement de xterm.js, détection des processus, schéma `carte://` de la carte du code) et affiche le rapport dans l'étape **Autotest de l'application empaquetée**. L'artefact est publié juste avant : si seule cette étape est rouge, l'exe se télécharge quand même, mais il a probablement un défaut (copie le rapport à Claude).
+La CI ne se contente pas de compiler : elle lance l'application empaquetée en mode autotest (terminal ConPTY, accents, arrêt du terminal, chargement de xterm.js, détection des processus, schéma `carte://` de la carte du code, validation des noms et IDs de l'import, présence de la fenêtre d'import) et affiche le rapport dans l'étape **Autotest de l'application empaquetée**. L'artefact est publié juste avant : si seule cette étape est rouge, l'exe se télécharge quand même, mais il a probablement un défaut (copie le rapport à Claude).
 
 ## Premier lancement
 
@@ -90,6 +101,8 @@ Le dossier choisi est mémorisé dans `%APPDATA%\Roblox Dev Panel\config.json`. 
 **Ouvrir Studio ouvre Studio sans le jeu** : la place `jeux/<Jeu>/<Jeu>.rbxlx` n'existe pas encore. Dans Studio : **File › Save to File** dans ce dossier, avec ce nom.
 
 **Le terminal ne s'affiche pas** : Ctrl+Maj+I, onglet **Console**, et copie l'erreur à Claude (dans un autre terminal).
+
+**Importer un jeu : Studio ne s'ouvre pas** : le panel cherche `RobloxStudioBeta.exe` dans `%LOCALAPPDATA%\Roblox\Versions` ; sinon, ouvre Studio toi-même, puis **File › Open from File** sur `jeux\<Nom>\<Nom>.rbxl(x)` (fichier) ou le jeu depuis la page d'accueil (jeu publié). Claude continue l'import dans le terminal.
 
 **Carte du code vide après Générer** : regarde le terminal (Claude a peut-être demandé une permission ou signalé que Python manque). La carte doit finir dans `jeux/<Jeu>/graphify-out/graph.html` ; au-delà de 5000 nœuds, Graphify n'écrit que le rapport.
 

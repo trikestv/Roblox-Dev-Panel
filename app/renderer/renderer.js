@@ -602,6 +602,166 @@ $('form-nouveau').addEventListener('submit', (e) => {
   envoyerAClaude(`/nouveau-jeu ${nom}`);
 });
 
+// ---------- Importer un jeu existant (/importer-jeu) ----------
+
+// Le processus principal revalide tout ; ici, seulement des messages rapides.
+const NOM_JEU = /^[A-Za-z][A-Za-z0-9_]{0,49}$/;
+const importUi = { source: 'fichier', chemin: '', enCours: false, retour: null };
+
+function erreurImport(texte) {
+  $('import-erreur').hidden = !texte;
+  $('import-erreur').textContent = texte || '';
+}
+
+function choisirSourceImport(source) {
+  importUi.source = source === 'publie' ? 'publie' : 'fichier';
+  for (const b of document.querySelectorAll('#import-choix [data-source]')) {
+    const actif = b.dataset.source === importUi.source;
+    b.classList.toggle('actif', actif);
+    b.setAttribute('aria-checked', String(actif));
+    b.tabIndex = actif ? 0 : -1;
+  }
+  $('import-fichier').hidden = importUi.source !== 'fichier';
+  $('import-publie').hidden = importUi.source !== 'publie';
+  erreurImport('');
+}
+
+function ouvrirImport() {
+  if (!etatUi.dossier) {
+    toast('Choisis d\'abord le dossier Roblox-Dev-Panel.', 'erreur');
+    return;
+  }
+  importUi.retour = document.activeElement;
+  importUi.chemin = '';
+  const f = $('import-fichier-nom');
+  f.textContent = 'Aucun fichier choisi';
+  f.title = '';
+  f.classList.remove('ok');
+  for (const id of ['import-place', 'import-univers', 'import-nom']) $(id).value = '';
+  choisirSourceImport('fichier');
+  $('import').hidden = false;
+  $('btn-import-choisir').focus();
+}
+
+function fermerImport() {
+  if (importUi.enCours) return;
+  $('import').hidden = true;
+  const retour = importUi.retour;
+  importUi.retour = null;
+  if (retour && typeof retour.focus === 'function' && document.contains(retour)) retour.focus();
+  else if (term && ongletActif === 'terminal') term.focus();
+}
+
+$('btn-importer').addEventListener('click', ouvrirImport);
+$('btn-import-annuler').addEventListener('click', fermerImport);
+$('import').addEventListener('mousedown', (e) => {
+  if (e.target === $('import')) fermerImport();
+});
+$('import').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    fermerImport();
+  }
+});
+
+for (const b of document.querySelectorAll('#import-choix [data-source]')) {
+  b.addEventListener('click', () => {
+    choisirSourceImport(b.dataset.source);
+    $(importUi.source === 'publie' ? 'import-place' : 'btn-import-choisir').focus();
+  });
+}
+// Flèches : passer d'une source à l'autre (groupe radio).
+$('import-choix').addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  choisirSourceImport(importUi.source === 'fichier' ? 'publie' : 'fichier');
+  document.querySelector(`#import-choix [data-source="${importUi.source}"]`).focus();
+});
+
+$('btn-import-choisir').addEventListener('click', async () => {
+  const r = await P.choisirPlace();
+  if (!r || !r.ok) {
+    if (!r || !r.annule) erreurImport((r && r.message) || 'Pas de réponse du panel.');
+    return;
+  }
+  importUi.chemin = r.chemin;
+  const f = $('import-fichier-nom');
+  f.textContent = r.fichier;
+  f.title = r.chemin;
+  f.classList.add('ok');
+  $('import-nom').value = r.nom || '';
+  erreurImport('');
+  $('import-nom').focus();
+  $('import-nom').select();
+});
+
+// IDs : chiffres seulement.
+for (const id of ['import-place', 'import-univers']) {
+  $(id).addEventListener('input', (e) => {
+    const v = e.target.value.replace(/\D+/g, '');
+    if (v !== e.target.value) e.target.value = v;
+  });
+}
+
+$('form-import').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (importUi.enCours) return;
+  const nom = $('import-nom').value.trim();
+  const demande = {
+    source: importUi.source,
+    nom,
+    chemin: importUi.source === 'fichier' ? importUi.chemin : '',
+    placeId: $('import-place').value.trim(),
+    universeId: $('import-univers').value.trim(),
+  };
+  let erreur = '';
+  let champ = 'import-nom';
+  if (demande.source === 'fichier' && !demande.chemin) {
+    erreur = 'Choisis d\'abord le fichier de place (.rbxl ou .rbxlx).';
+    champ = 'btn-import-choisir';
+  } else if (demande.source === 'publie' && !/^[1-9]\d{0,19}$/.test(demande.placeId)) {
+    erreur = 'Place ID : un nombre entier (ex. 74265016723074).';
+    champ = 'import-place';
+  } else if (demande.source === 'publie' && !/^[1-9]\d{0,19}$/.test(demande.universeId)) {
+    erreur = 'Universe ID : un nombre entier (ex. 7127583708).';
+    champ = 'import-univers';
+  } else if (!NOM_JEU.test(nom)) {
+    erreur = 'Nom invalide : commence par une lettre, puis lettres sans accent, chiffres ou _ (50 max, sans espace). Ex. MonObby';
+  } else if (etatUi.jeux.some((j) => j.nom.toLowerCase() === nom.toLowerCase())) {
+    erreur = `Le jeu ${nom} existe déjà : choisis un autre nom.`;
+  }
+  if (erreur) {
+    erreurImport(erreur);
+    $(champ).focus();
+    return;
+  }
+  erreurImport('');
+  importUi.enCours = true;
+  $('btn-import-valider').disabled = true;
+  let r = null;
+  try {
+    r = await P.importerJeu(demande);
+  } catch (err) {
+    r = { ok: false, message: `Import impossible : ${err.message}` };
+  } finally {
+    importUi.enCours = false;
+    $('btn-import-valider').disabled = false;
+  }
+  if (!r || !r.ok) {
+    const message = (r && r.message) || 'Pas de réponse du panel.';
+    erreurImport(message);
+    toast(message, 'erreur');
+    return;
+  }
+  importUi.retour = null;
+  fermerImport();
+  if (Array.isArray(r.jeux)) etatUi.jeux = r.jeux;
+  choisirJeu(r.nom);
+  toast(r.message, 'ok');
+  if (r.avertissement) toast(r.avertissement, 'erreur');
+  afficherOnglet('terminal');
+});
+
 // ---------- État ----------
 
 const CLASSES_MCP = { ok: 'vert', echec: 'rouge', indisponible: 'rouge', absent: 'rouge', attente: 'orange', desactive: 'gris', inconnu: 'gris' };
@@ -793,6 +953,7 @@ async function autotest() {
     colonnes: 0,
     lignes: 0,
     carte: false,
+    import: false,
     erreurs: erreursPage,
   };
   try {
@@ -800,6 +961,8 @@ async function autotest() {
     r.css = Boolean(ta) && getComputedStyle(ta).position === 'absolute';
     r.styles = getComputedStyle($('barre')).display === 'flex';
     r.carte = $('carte-cadre').getAttribute('sandbox') === 'allow-scripts' && $('vue-carte').hidden;
+    // Fenêtre d'import présente, fermée au démarrage, avec ses deux sources.
+    r.import = Boolean($('btn-importer')) && $('import').hidden && document.querySelectorAll('#import-choix [data-source]').length === 2;
     if (term) {
       ajuster();
       await new Promise((ok) => term.write('autotest-xterm é\r\n', ok));

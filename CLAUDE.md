@@ -26,6 +26,7 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 
 - `/verifier-setup` : vérifie Studio, Blender, Script Sync, toolchain.
 - `/nouveau-jeu` : crée `jeux/<Jeu>/`, copie les kits, guide la liaison Script Sync.
+- `/importer-jeu` : importe un jeu existant (fichier `.rbxl`/`.rbxlx` ou jeu publié) dans `jeux/<Jeu>/`, sans kits ; audit avant Script Sync, liaison en **Keep Studio**, NOTES.md.
 - `ui-studio` : interfaces avec `kit/UI`.
 - `vfx-roblox` : effets avec `kit/VFX`.
 - `animation-roblox` : animations (procédural, séquences générées en Luau, Blender) avec `kit/Animation`.

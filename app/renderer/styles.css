@@ -795,6 +795,154 @@ input:focus-visible {
   padding: 8px 10px;
 }
 
+/* ---------- Import d'un jeu (formulaire modal) ---------- */
+.btn.plein {
+  width: 100%;
+  margin-top: 10px;
+}
+.dialogue.formulaire {
+  width: min(540px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  text-align: left;
+}
+.formulaire-tete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dialogue.formulaire h1 {
+  margin: 0;
+  font-size: 18px;
+}
+.dialogue.formulaire .logo {
+  margin: 0;
+}
+.dialogue.formulaire > p {
+  margin: 12px 0 14px;
+}
+.choix {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.choix-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bord-fort);
+  background: var(--carte-2);
+  color: var(--texte-2);
+  text-align: left;
+  cursor: pointer;
+}
+.choix-btn svg {
+  width: 20px;
+  height: 20px;
+  color: var(--texte-3);
+}
+.choix-btn strong {
+  display: block;
+  color: var(--texte);
+  font-weight: 600;
+}
+.choix-btn small {
+  display: block;
+  margin-top: 2px;
+  color: var(--texte-3);
+  font-size: 11.5px;
+}
+.choix-btn:hover {
+  border-color: #3a4d73;
+  background: #1b2539;
+}
+.choix-btn.actif {
+  background: var(--accent-doux);
+  border-color: rgba(47, 140, 255, 0.6);
+}
+.choix-btn.actif svg {
+  color: var(--accent);
+}
+.choix-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.champ-groupe {
+  margin-bottom: 12px;
+}
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.champ-titre {
+  display: block;
+  color: var(--texte-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.champ-groupe > .champ-titre {
+  margin-bottom: 6px;
+}
+.formulaire input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bord-fort);
+  background: var(--fond);
+}
+.formulaire input::placeholder {
+  color: var(--texte-3);
+}
+.deux-champs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ligne-fichier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fichier-choisi {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  line-height: 30px;
+  border-radius: var(--rayon-petit);
+  border: 1px dashed var(--bord-fort);
+  color: var(--texte-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fichier-choisi.ok {
+  border-style: solid;
+  color: var(--texte);
+}
+.formulaire .aide {
+  margin: 6px 0 0;
+  color: var(--texte-3);
+  line-height: 1.45;
+}
+.formulaire .erreur {
+  margin: 12px 0 0;
+  line-height: 1.45;
+}
+.formulaire-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 /* ---------- Toasts ---------- */
 .toasts {
   position: fixed;

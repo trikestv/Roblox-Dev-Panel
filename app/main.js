@@ -701,6 +701,191 @@ function utiliserDossier(p) {
   return { ok: true, message: `Dossier : ${p}`, dossier: p };
 }
 
+// ---------- Import d'un jeu existant (/importer-jeu) ----------
+
+const NOM_JEU = /^[A-Za-z][A-Za-z0-9_]{0,49}$/; // règle de /nouveau-jeu
+const NOM_RESERVE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i; // noms de périphériques Windows
+const ID_ROBLOX = /^[1-9][0-9]{0,19}$/; // Place ID, Universe ID (gardés en texte : trop grands pour un double)
+const EXTS_PLACE = ['.rbxl', '.rbxlx'];
+const DOSSIERS_IMPORT = ['ServerScriptService', 'ReplicatedStorage', 'StarterPlayerScripts', 'StarterCharacterScripts', 'assets'];
+// Ligne lue par le skill : dossier préparé par le panel, pas un jeu existant.
+const MARQUE_IMPORT = 'Import : en cours';
+
+let placeChoisie = ''; // seul fichier accepté à l'import : le dernier choisi par le dialogue
+
+function nomJeuValide(nom) {
+  return typeof nom === 'string' && NOM_JEU.test(nom) && !NOM_RESERVE.test(nom);
+}
+
+// Existe déjà, casse ignorée (Windows ne distingue pas Jeu et jeu).
+function jeuExiste(panel, nom) {
+  const dossier = path.join(panel, 'jeux');
+  if (fs.existsSync(path.join(dossier, nom))) return true;
+  try {
+    return fs.readdirSync(dossier).some((n) => n.toLowerCase() === nom.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+// « Mon jeu (v2).rbxl » → « MonJeuV2 », sans doublon dans jeux/ si panel est donné.
+function nomDepuisFichier(fichier, panel) {
+  const base = path.basename(fichier, path.extname(fichier)).normalize('NFD').replace(/[̀-ͯ]/g, '');
+  let nom = base
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
+    .join('');
+  if (!/^[A-Za-z]/.test(nom)) nom = `Jeu${nom}`;
+  nom = nom.slice(0, 50);
+  if (NOM_RESERVE.test(nom)) nom = `${nom}Jeu`;
+  if (!panel) return nom;
+  let candidat = nom;
+  for (let i = 2; i < 100 && jeuExiste(panel, candidat); i++) candidat = nom.slice(0, 50 - String(i).length) + i;
+  return candidat;
+}
+
+async function choisirPlace() {
+  const res = await dialog.showOpenDialog(fenetre, {
+    title: 'Choisis la place Roblox à importer',
+    defaultPath: app.getPath('documents'),
+    properties: ['openFile'],
+    filters: [{ name: 'Places Roblox (.rbxl, .rbxlx)', extensions: ['rbxl', 'rbxlx'] }],
+    buttonLabel: 'Importer cette place',
+  });
+  if (res.canceled || !res.filePaths || res.filePaths.length === 0) return { ok: false, message: 'Aucun fichier choisi.', annule: true };
+  const chemin = res.filePaths[0];
+  if (!EXTS_PLACE.includes(path.extname(chemin).toLowerCase()) || !estFichier(chemin)) {
+    return { ok: false, message: 'Choisis un fichier de place .rbxl ou .rbxlx.' };
+  }
+  placeChoisie = chemin;
+  return { ok: true, message: '', chemin, fichier: path.basename(chemin), nom: nomDepuisFichier(chemin, dossierPanel()) };
+}
+
+// Lance Studio détaché avec des arguments de sa ligne de commande (doc studio/cli.md) : '' si lancé, sinon la raison.
+function lancerStudioAvec(args) {
+  let exe = '';
+  if (WIN) exe = studioLePlusRecent();
+  else if (MAC && estFichier('/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio')) exe = '/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio';
+  if (!exe) return WIN ? 'Roblox Studio introuvable dans %LOCALAPPDATA%\\Roblox\\Versions' : 'Roblox Studio introuvable';
+  try {
+    const p = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false });
+    p.on('error', () => {});
+    p.unref();
+  } catch (e) {
+    return e.message;
+  }
+  return '';
+}
+
+function notesImport(nom, origine) {
+  const jour = new Date().toISOString().slice(0, 10);
+  return `# ${nom}\n\n${MARQUE_IMPORT} : dossier créé par Roblox Dev Panel le ${jour}. Claude remplace ce fichier à la fin de /importer-jeu.\n\n- ${origine}\n`;
+}
+
+// Tout vient de l'interface : chaque champ est revalidé ici.
+async function importerJeu(demande) {
+  const panel = dossierPanel();
+  if (!panel) return { ok: false, message: 'Choisis d\'abord le dossier Roblox-Dev-Panel.' };
+  const d = demande && typeof demande === 'object' ? demande : {};
+  const source = d.source === 'fichier' || d.source === 'publie' ? d.source : '';
+  const nom = typeof d.nom === 'string' ? d.nom.trim() : '';
+  if (!source) return { ok: false, message: 'Source d\'import inconnue.' };
+  if (!nomJeuValide(nom)) {
+    return { ok: false, message: 'Nom invalide : une lettre d\'abord, puis lettres sans accent, chiffres ou _ (50 max), pas CON, NUL, COM1… Ex. MonObby' };
+  }
+  if (jeuExiste(panel, nom)) return { ok: false, message: `Le jeu ${nom} existe déjà dans jeux/ : rien n'a été modifié. Choisis un autre nom.` };
+
+  let chemin = '';
+  let ext = '';
+  let placeId = '';
+  let universeId = '';
+  if (source === 'fichier') {
+    chemin = typeof d.chemin === 'string' ? d.chemin : '';
+    if (!chemin || chemin !== placeChoisie) return { ok: false, message: 'Choisis le fichier de place avec le bouton « Choisir… ».' };
+    ext = path.extname(chemin).toLowerCase();
+    if (!EXTS_PLACE.includes(ext) || !estFichier(chemin)) return { ok: false, message: 'Le fichier de place n\'existe plus ou n\'est pas un .rbxl / .rbxlx.' };
+  } else {
+    placeId = typeof d.placeId === 'string' ? d.placeId.trim() : '';
+    universeId = typeof d.universeId === 'string' ? d.universeId.trim() : '';
+    if (!ID_ROBLOX.test(placeId) || !ID_ROBLOX.test(universeId)) {
+      return { ok: false, message: 'Place ID et Universe ID : des nombres entiers (ex. 74265016723074 et 7127583708).' };
+    }
+  }
+
+  const jeux = path.join(panel, 'jeux');
+  const racine = path.join(jeux, nom);
+  try {
+    fs.mkdirSync(jeux, { recursive: true });
+    fs.mkdirSync(racine); // sans recursive : échoue si le dossier est apparu entre-temps
+  } catch (e) {
+    return { ok: false, message: e.code === 'EEXIST' ? `Le jeu ${nom} existe déjà dans jeux/ : rien n'a été modifié.` : `Création de jeux/${nom} impossible : ${e.message}` };
+  }
+  const destination = source === 'fichier' ? path.join(racine, nom + ext) : '';
+  const origine =
+    source === 'fichier'
+      ? `Source : fichier de place « ${path.basename(chemin)} », copié en ${nom}${ext}.`
+      : `Source : jeu publié, placeId ${placeId}, universeId ${universeId}.`;
+  try {
+    for (const s of DOSSIERS_IMPORT) {
+      fs.mkdirSync(path.join(racine, s));
+      fs.writeFileSync(path.join(racine, s, '.gitkeep'), '', { flag: 'wx' });
+    }
+    if (destination) await fs.promises.copyFile(chemin, destination, fs.constants.COPYFILE_EXCL);
+    fs.writeFileSync(path.join(racine, 'NOTES.md'), notesImport(nom, origine), { encoding: 'utf8', flag: 'wx' });
+  } catch (e) {
+    // Dossier créé par cet appel (mkdir non récursif) : on le retire pour pouvoir recommencer.
+    let retire = true;
+    try {
+      fs.rmSync(racine, { recursive: true, force: true });
+    } catch {
+      retire = false;
+    }
+    return { ok: false, message: `Import interrompu (${e.message}) : ${retire ? `jeux/${nom} retiré` : `supprime jeux/${nom} à la main`}, puis réessaie.` };
+  }
+
+  // Studio : la copie (jamais l'original), ou la place publiée.
+  let studioOk = true;
+  let avertissement = '';
+  if (destination) {
+    const err = lancerStudioAvec(['--task', 'EditFile', '--localPlaceFile', destination]);
+    if (err) {
+      const err2 = await shell.openPath(destination);
+      if (err2) {
+        studioOk = false;
+        avertissement = `Studio n'a pas pu s'ouvrir (${err} ; ${err2}) : dans Studio, File > Open from File > jeux\\${nom}\\${nom}${ext}.`;
+      }
+    }
+  } else {
+    const err = lancerStudioAvec(['--task', 'EditPlace', '--placeId', placeId, '--universeId', universeId]);
+    if (err) {
+      studioOk = false;
+      avertissement = `Studio n'a pas pu s'ouvrir (${err}) : ouvre le jeu depuis la page d'accueil de Studio.`;
+    }
+  }
+
+  const ouverture = studioOk ? (destination ? 'Studio ouvre la copie' : 'Studio ouvre la place publiée (EditPlace)') : 'Studio ne s\'est pas ouvert';
+  const fichierCourt = path.basename(chemin).slice(0, 120);
+  const contexte =
+    source === 'fichier'
+      ? `Source : fichier de place « ${fichierCourt} », copié par le panel dans jeux/${nom}/${nom}${ext} ; ${ouverture}.`
+      : `Source : jeu publié, placeId ${placeId}, universeId ${universeId} ; dossier jeux/${nom}/ créé par le panel ; ${ouverture}.`;
+  const envoi = ecrireVersClaude(`/importer-jeu ${nom} ${contexte}`, true);
+  if (!envoi.ok) avertissement = `${avertissement ? `${avertissement} ` : ''}Terminal arrêté : tape /importer-jeu ${nom} dans Claude.`.trim();
+
+  etat.jeux = listerJeux(panel);
+  envoyer('etat', etat);
+  return {
+    ok: true,
+    message: `${nom} importé dans jeux/${nom}/ : Claude lance l'audit.`,
+    avertissement,
+    nom,
+    jeux: etat.jeux,
+    claude: envoi.ok,
+    studio: studioOk,
+  };
+}
+
 // ---------- Carte du code (Graphify) ----------
 // carte://jeu/<Jeu>/… → jeux/<Jeu>/graphify-out/ (jeu choisi), carte://panel/… → graphify-out/ du panel,
 // carte://lib/… → bibliothèques de node_modules (graph.html les chargerait sinon depuis un CDN).
@@ -1026,6 +1211,8 @@ function enregistrerIpc() {
   gerer('blender:ouvrir', () => ouvrirBlender());
   gerer('dossier:ouvrir', (jeu) => ouvrirDossier(jeu));
   gerer('fenetres:arranger', () => arrangerFenetres());
+  gerer('import:choisir', () => choisirPlace());
+  gerer('import:jeu', (demande) => importerJeu(demande));
   gerer('presse-papiers:lire', async () => ({ ok: true, texte: clipboard.readText() }));
   gerer('presse-papiers:ecrire', async (texte) => {
     if (typeof texte === 'string') clipboard.writeText(texte);
@@ -1067,7 +1254,7 @@ function enregistrerIpc() {
 // ---------- Autotest (CI) ----------
 // Lance l'app empaquetée, vérifie node-pty dans Electron et le rendu xterm, écrit un rapport, quitte.
 
-const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null };
+const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null };
 
 // Schéma carte:// : vis-network local servi, chemins hors des dossiers refusés.
 async function essaiCarte() {
@@ -1092,6 +1279,19 @@ async function essaiCarte() {
 
 function sansAnsi(t) {
   return t.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '');
+}
+
+// Import : noms tirés des fichiers et validation des champs (fonctions pures, sans disque).
+function essaiImport() {
+  const noms = ['/x/Mon jeu (v2).rbxl', '/x/2048 Été!.rbxlx', '/x/con.rbxl', '/x/___.rbxl'].map((f) => nomDepuisFichier(f, ''));
+  const refus = ['CON', 'nul', 'Com1', '1Jeu', '_Jeu', 'a/b', '..', 'Jeu é', 'x'.repeat(51), ''].map(nomJeuValide);
+  const ids = ['74265016723074', '0', '12a', ' 1', ''].map((id) => ID_ROBLOX.test(id));
+  const ok =
+    JSON.stringify(noms) === JSON.stringify(['MonJeuV2', 'Jeu2048Ete', 'ConJeu', 'Jeu']) &&
+    nomJeuValide('MonObby_2') &&
+    refus.every((v) => v === false) &&
+    JSON.stringify(ids) === JSON.stringify([true, false, false, false, false]);
+  return { ok, noms, refus, ids };
 }
 
 // Lance une commande dans un pty ; resout à la sortie ou après le délai.
@@ -1182,7 +1382,13 @@ async function etapesAutotest() {
   rapportAutotest.etat = { processus: etat.processus, outils: etat.outils, mcp: etat.mcp };
   // 4. Carte du code : schéma carte://.
   rapportAutotest.carte = await essaiCarte().catch((e) => ({ ok: false, erreur: e.message }));
-  // 5. Rendu de l'interface.
+  // 5. Import d'un jeu : validation des noms et des IDs.
+  try {
+    rapportAutotest.import = essaiImport();
+  } catch (e) {
+    rapportAutotest.import = { ok: false, erreur: e.message };
+  }
+  // 6. Rendu de l'interface.
   rapportAutotest.rendu = await rendu;
   const r = rapportAutotest.rendu || {};
   return Boolean(
@@ -1191,6 +1397,8 @@ async function etapesAutotest() {
     rapportAutotest.arret.ok &&
     (!WIN || rapportAutotest.etat.processus.studio === false) &&
     rapportAutotest.carte.ok &&
+    rapportAutotest.import.ok &&
+    r.import &&
     r.xterm && r.fit && r.liens && r.css && r.ecriture && r.styles &&
     Array.isArray(r.erreurs) && r.erreurs.length === 0,
   );
