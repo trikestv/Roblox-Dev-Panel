@@ -1,0 +1,10 @@
+# Fichiers Studio locaux (sauvegardes de places)
+*.rbxl.lock
+*.rbxlx.lock
+# Graphify
+graphify-out/
+# OS
+.DS_Store
+Thumbs.db
+# Réglages Claude Code personnels
+.claude/settings.local.json

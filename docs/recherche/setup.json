@@ -1,0 +1,441 @@
+{
+ "area": "setup",
+ "facts": [
+  {
+   "sujet": "Studio MCP : nature et activation",
+   "fait": "Le serveur MCP est intégré à Studio. C'est un process local en transport stdio. Activation : Assistant › … › Manage MCP Servers › interrupteur « Enable Studio as MCP server ». Une fois activé, le panneau affiche Quick connect et un indicateur vert avec le nombre de clients connectés. Prérequis documenté : « latest version of Roblox Studio ».",
+   "source": "content/en-us/studio/mcp.md (Prerequisites, How the Studio MCP server works, Enable the MCP server in Studio)"
+  },
+  {
+   "sujet": "Studio MCP : configuration Windows et macOS",
+   "fait": "JSON Windows : \"Roblox_Studio\": {\"command\": \"cmd.exe\", \"args\": [\"/c\", \"%LOCALAPPDATA%\\\\Roblox\\\\mcp.bat\"]}. JSON macOS : \"command\": \"/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP\", sans args. Forme CLI : cmd.exe /c %LOCALAPPDATA%\\Roblox\\mcp.bat. Après la configuration, redémarrer le client. [inféré] Claude Code ne développe que ${VAR} : %LOCALAPPDATA% lui arrive tel quel et c'est cmd.exe qui le développe.",
+   "source": "content/en-us/studio/mcp.md (JSON configuration, CLI command) ; https://code.claude.com/docs/en/mcp (Environment variable expansion in .mcp.json)"
+  },
+  {
+   "sujet": "Studio MCP : Quick connect",
+   "fait": "Quick connect gère Claude Code, ainsi qu'Antigravity, Codex CLI, Claude Desktop, Cursor, Gemini CLI et VS Code. Chemin : Assistant Settings › MCP Servers › Quick connect › activer le client. Si le client n'apparaît pas, l'installer puis redémarrer Studio. Si l'éditeur a été installé pendant que Studio tournait, redémarrer Studio, l'éditeur ou les deux. La doc ne dit pas où ni sous quel nom Quick connect écrit la config de Claude Code.",
+   "source": "content/en-us/studio/mcp.md (Quick connect) ; content/en-us/ai/coding-harness.md (Step 8)"
+  },
+  {
+   "sujet": "Studio MCP : studio_id et instances multiples",
+   "fait": "Chaque outil prend un studio_id. list_roblox_studios renvoie le nom, l'ID d'instance Studio et le place ID. Une place locale sans place ID n'est listée que par son nom. Un même client peut piloter plusieurs Studio à la fois. Annonce DevForum du 19/08/2026 : studio_id devient obligatoire, set_active_studio est supprimé, et Assistant Settings › MCP Servers affiche les clients IA connectés. Les tutoriels qui citent set_active_studio sont périmés.",
+   "source": "content/en-us/studio/mcp.md (Alert, Use multiple Studio instances) ; https://devforum.roblox.com/t/studio-mcp-multi-agent-improvements-and-connected-ai-clients/4820583 (résumé WebSearch)"
+  },
+  {
+   "sujet": "Studio MCP : vérification, dépannage, sécurité",
+   "fait": "Vérification : Assistant › … › Manage MCP Servers, indicateur vert sous « Enable Studio as MCP server ». Dépannage documenté : redémarrer Studio ET le client, vérifier que la commande ou le binaire existe, vérifier la syntaxe JSON (virgules). Avertissement officiel : « MCP clients can read and modify content in your open Roblox places. Make sure to only connect clients you trust. »",
+   "source": "content/en-us/studio/mcp.md (Verify your connection, Troubleshooting, Alert warning)"
+  },
+  {
+   "sujet": "Ancien serveur open source Roblox",
+   "fait": "Roblox/studio-rust-mcp-server (lien encore présent dans assistant/mcp.md) porte la mention « no longer being actively developed ». Roblox recommande le serveur intégré. L'ancien serveur avait ses propres outils (run_code, insert_model, get_studio_mode, run_script_in_play_mode) et un plugin Studio : un tutoriel qui les cite décrit l'ancienne génération. assistant/mcp.md traite surtout du BYOK d'Assistant (clés Anthropic/OpenAI/Gemini via Manage API Keys), inutile au panel puisque Claude Code est le client MCP.",
+   "source": "https://raw.githubusercontent.com/Roblox/studio-rust-mcp-server/main/README.md ; content/en-us/assistant/mcp.md"
+  },
+  {
+   "sujet": "Studio : bêtas utiles au panel",
+   "fait": "Les bêtas s'activent via File › Beta Features, puis Save et redémarrage de Studio. Deux concernent le panel. « Playtest Agent » : le sous-agent de playtest (outil MCP subagent, type playtest), annoncé dans « [Studio Beta] Studio Assistant & MCP Playtest Agent ». « New Device Simulator » : la barre Device Simulator. Les fonctions sorties de bêta sont actives par défaut.",
+   "source": "content/en-us/studio/setup.md (Beta features) ; content/en-us/studio/device-simulator.md ; content/en-us/ai/accelerated-workflows.md ; https://devforum.roblox.com/t/studio-beta-studio-assistant-mcp-playtest-agent/4566767 (résumé WebSearch)"
+  },
+  {
+   "sujet": "Script Sync : statut",
+   "fait": "Script Sync est en version finale depuis l'annonce « [Full Release] Studio Script Sync » (vers le 17/06/2026). Elle apporte la suppression sélective, un dialogue de conflits détaillé, une action unique « Sync to… » et des indicateurs Team Create. ai/coding-harness.md garde pourtant une « Step 5: Enable the Script Sync beta » (File › Beta Features), probablement périmée. scripting/sync.md ne parle plus de bêta.",
+   "source": "https://devforum.roblox.com/t/full-release-studio-script-sync/4688454 (résumé WebSearch) ; content/en-us/ai/coding-harness.md (Step 5) ; content/en-us/scripting/sync.md"
+  },
+  {
+   "sujet": "Script Sync : liaison d'un jeu",
+   "fait": "Dans l'Explorer : clic droit sur le service › Script Sync › Sync to…, puis choisir le dossier racine du jeu et non ses sous-dossiers. Script Sync apparie seul les dossiers qui portent le nom des services. Répéter pour chaque service : ServerScriptService, ReplicatedStorage, StarterPlayerScripts. La liaison est mémorisée et reprend seule à la réouverture de la place. Script Sync › Reveal in Explorer (Windows) ou Reveal in Finder (macOS) ouvre le dossier. Synchroniser des dossiers plutôt que des scripts isolés.",
+   "source": "content/en-us/ai/coding-harness.md (Step 6 + Alert) ; content/en-us/scripting/sync.md (Set up Script Sync)"
+  },
+  {
+   "sujet": "Script Sync : règles de nommage sur disque",
+   "fait": "name.luau = ModuleScript. name.server.luau = Script en RunContext Server. name.client.luau = Script en RunContext Client. name.local.luau = LocalScript. name.legacy.luau = Script en RunContext Legacy. name.plugin.luau = Script en RunContext Plugin. name/ = Folder. name/init.*.luau = script avec enfants, son type suit les mêmes règles.",
+   "source": "content/en-us/scripting/sync.md (Sync rules)"
+  },
+  {
+   "sujet": "Script Sync : périmètre et pièges",
+   "fait": "Seuls Script, LocalScript, ModuleScript et Folder sont synchronisés, le reste est ignoré. La doc dit : « Avoid syncing folders that contain scripts alongside other instances ». Ne pas synchroniser de scripts qui portent des attributs ou des tags : ils sont ignorés, d'où un risque de perte de données. Les noms doivent être compatibles avec le système de fichiers, sans doublon, sinon erreur et sync suspendue. Le PackageLink n'est pas écrit sur disque. Le débogueur Studio n'est pas pilotable depuis l'extérieur. Limites : 10 000 scripts par racine, 128 racines.",
+   "source": "content/en-us/scripting/sync.md (Key tips, Limits, Alert info)"
+  },
+  {
+   "sujet": "Script Sync : conflits et suppressions",
+   "fait": "Au démarrage ou à la reprise, si Studio et le disque divergent, un dialogue liste les ajouts, modifications et suppressions de chaque côté, avec le choix « Keep Studio » ou « Keep Disk ». La suppression sélective ne retire que les scripts et fichiers gérés, et préserve modèles et parts. Supprimer une racine sur disque peut faire planter la sync : faire d'abord Script Sync › Stop Sync (option Delete file(s)), puis supprimer dans Studio. Si des fichiers changent pendant que Studio est fermé, Studio pose la question à la réouverture.",
+   "source": "content/en-us/scripting/sync.md (Conflict resolution, Selective deletion, Key tips)"
+  },
+  {
+   "sujet": "Script Sync : réglages Studio",
+   "fait": "Studio Settings (Alt+S, ou ⌥S sur Mac) : Auto resume sync on place open ; Resume conflicted sync on place open (défaut « Do not resume ») ; Keep local files/directories after sync ; File extension. Côté API : Studio.AutoResumeSyncOnPlaceOpen (RobloxEngineSecurity, illisible depuis un plugin) ; Studio.ActionOnStopSync (PluginSecurity en lecture et écriture, Enum.ActionOnStopSync) ; Studio.DefaultScriptSyncFileType (RobloxScriptSecurity, Enum Lua/Luau, défaut Luau).",
+   "source": "content/en-us/scripting/sync.md (Settings) ; reference/engine/classes/Studio.yaml (Studio.ActionOnStopSync, Studio.AutoResumeSyncOnPlaceOpen, Studio.DefaultScriptSyncFileType) ; reference/engine/enums/ActionOnStopSync.yaml ; reference/engine/enums/DefaultScriptSyncFileType.yaml"
+  },
+  {
+   "sujet": "Script Sync : retours de la communauté",
+   "fait": "Réponses au fil de la Full Release : un dossier n'est synchronisé que s'il contient au moins un descendant script. Recharger des plugins sous Plugin Debugging Service casse la sync et oblige à resynchroniser. En Team Create, Script Sync ajoute un suffixe numérique aux nouvelles instances placées sous un arbre synchronisé ; éviter que deux personnes éditent le même script en même temps.",
+   "source": "https://devforum.roblox.com/t/full-release-studio-script-sync/4688454 (réponses, résumé WebSearch) ; content/en-us/scripting/sync.md (Team Create)"
+  },
+  {
+   "sujet": "Coding harness officiel Roblox",
+   "fait": "Prérequis : un éditeur IA (VS Code avec l'extension Claude Code, ou Cursor), Studio et Git (Windows : winget install --id Git.Git -e --source winget ; macOS : brew install git). Création de la place : New Experience › File › Save to File › <Jeu>.rbxlx dans le dossier projet ; le .gitignore du starter exclut les .rbxlx. Le MCP couvre ce que Script Sync n'atteint pas, comme StarterGui et StarterPack. Test MCP : lister Workspace (sur une Baseplate : Camera, Terrain, Baseplate, SpawnLocation) ; il peut falloir approuver l'outil MCP ou l'ajouter à une allowlist. Test bout en bout : modifier ou ajouter des scripts dans les 3 dossiers, faire un playtest, appeler GetStatus, puis nettoyer.",
+   "source": "content/en-us/ai/coding-harness.md (Steps 1 à 10)"
+  },
+  {
+   "sujet": "Studio : installation, mises à jour, exigences",
+   "fait": "Installateur : RobloxStudio.exe (Windows) ou RobloxStudio.dmg (Mac), puis connexion au compte Roblox. Mise à jour : bouton Update en haut à droite, qui fait sauvegarder ou fermer la place puis redémarre Studio. Minimum : Windows 10 ou macOS 10.14, 3 Go de RAM. Recommandé : Windows 11 ou macOS 14+, 8 Go, écran 1600×900 ou plus. La référence API locale correspond à Studio 0.745.0.7451137 (clone des docs du 29/10/2026).",
+   "source": "content/en-us/studio/setup.md ; https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/includes/studio/system-reqs.md ; reference/engine/STUDIO_VERSION"
+  },
+  {
+   "sujet": "Studio : ligne de commande",
+   "fait": "Exécutable : Windows %localappdata%\\Roblox\\Versions\\[version]\\RobloxStudioBeta.exe ; Mac /Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio. Ouvrir une place locale : --task EditFile --localPlaceFile <chemin absolu .rbxl/.rbxlx>, ou le chemin en premier argument. Lancer un script : --task RunScript --runScriptFile <.luau absolu> [--outputFile <f>] [--quitAfterExecution], au niveau de permission de la Command Bar. Dump de l'API : --api, --fullApi ou --apiV2 <fichier>. Les logs détaillés sortent sur stdout. Mettre entre guillemets les chemins avec espaces. Tout argument non documenté est interne.",
+   "source": "content/en-us/studio/cli.md"
+  },
+  {
+   "sujet": "Device Simulator",
+   "fait": "Bêta « New Device Simulator ». La barre s'affiche au-dessus du viewport en Edit comme en Play. Catégories : Phone, Desktop, Console, Headset. Display scaling : Physical size, Actual resolution ou Fit to window. Le Device Manager gère les appareils personnalisés. StudioDeviceSimulatorService se pilote « from a plugin or from an external tool connected through the MCP server ». Toutes ses méthodes sont PluginSecurity, elles cèdent la main (yield) et marchent en Edit et en Play Client ; les Set* échouent en PlayServer. L'outil MCP skill propose une compétence « device simulation ».",
+   "source": "content/en-us/studio/device-simulator.md ; reference/engine/classes/StudioDeviceSimulatorService.yaml ; content/en-us/studio/mcp.md (skill)"
+  },
+  {
+   "sujet": "Build (mobile) : hors périmètre",
+   "fait": "Build est l'outil IA mobile de Roblox : jeux 2D/2.5D, prompts gratuits par jour, crédits en Robux. Éditer un jeu Build dans Studio lui retire définitivement le statut Build. Rien à intégrer au panel.",
+   "source": "content/en-us/ai/build.md"
+  },
+  {
+   "sujet": "Outils tiers selon la doc Roblox",
+   "fait": "La doc Roblox recommande Rokit pour figer les versions d'outils : fichier rokit.toml, section [tools] (exemple : rojo-rbx/rojo@7.6.1, upliftgames/wally@0.3.2, lune-org/lune@0.10.4), commande rokit install, manifeste global plus manifeste par projet. Selene, StyLua et Luau Language Server sont cités sans version. Ces outils ne sont pas maintenus par Roblox. sync.md recommande l'extension VS Code Luau LSP (JohnnyMorganz.luau-lsp) avec son plugin compagnon (asset 10913122509), plus les extensions selene et StyLua.",
+   "source": "content/en-us/projects/external-tools.md ; content/en-us/scripting/sync.md (Set up a language server, Recommended extensions)"
+  },
+  {
+   "sujet": "Claude Code : installation Windows",
+   "fait": "Installation native recommandée, sans droits admin. PowerShell : irm https://claude.ai/install.ps1 | iex. CMD : curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd. WinGet : winget install Anthropic.ClaudeCode (pas de mise à jour auto : winget upgrade Anthropic.ClaudeCode). Ouvrir ensuite un nouveau terminal et lancer claude --version ; claude doctor fait un diagnostic en lecture seule. L'install native se met à jour seule ; claude update force la mise à jour ; canal autoUpdatesChannel latest ou stable. Binaire : %USERPROFILE%\\.local\\bin\\claude.exe. Exigences : Windows 10 1809+, 4 Go de RAM, x64 ou ARM64, compte Pro, Max, Team, Enterprise ou Console (plan gratuit exclu). macOS : curl -fsSL https://claude.ai/install.sh | bash, ou brew install --cask claude-code.",
+   "source": "https://code.claude.com/docs/en/setup"
+  },
+  {
+   "sujet": "Claude Code : Git for Windows",
+   "fait": "Selon la doc actuelle, Git for Windows est recommandé mais n'est plus obligatoire. Il fournit Git Bash, nécessaire à l'outil Bash et à l'outil Monitor. Sans lui, Claude exécute ses commandes via l'outil PowerShell. Avec Git Bash, l'outil PowerShell reste disponible en plus (par défaut pour les comptes claude.ai et Console). Si Git Bash n'est pas trouvé : clé env CLAUDE_CODE_GIT_BASH_PATH = C:\\Program Files\\Git\\bin\\bash.exe dans settings.json. Le sandboxing n'existe pas en Windows natif.",
+   "source": "https://code.claude.com/docs/en/setup (Set up on Windows)"
+  },
+  {
+   "sujet": "Claude Code : shell des hooks sous Windows",
+   "fait": "Forme shell (sans args) : la chaîne part dans sh -c sous macOS et Linux, dans Git Bash sous Windows, ou dans PowerShell si Git Bash n'est pas installé. Le champ shell (\"bash\" ou \"powershell\") force le choix ; il est ignoré si args est présent. Forme exec (args présent) : aucun shell, et command doit être un vrai exécutable (.exe sur Windows, pas .cmd ni .bat). Sans Git Bash, un hook écrit pour Bash et sans shell tourne dans PowerShell et peut échouer ; remède : installer Git for Windows ou régler CLAUDE_CODE_GIT_BASH_PATH, puis ouvrir une nouvelle session. Git Bash charge le profil de l'utilisateur : tout ce que le profil affiche part sur stdout.",
+   "source": "https://code.claude.com/docs/en/hooks (Command hook fields, Exec form and shell form, Failed hooks on Windows without Git Bash) ; https://code.claude.com/docs/en/hooks-guide"
+  },
+  {
+   "sujet": "Claude Code : CLAUDE_PROJECT_DIR",
+   "fait": "${CLAUDE_PROJECT_DIR} désigne la racine du projet où la session a démarré. Il ne suit ni les worktrees ni les cd ; le champ cwd du JSON d'entrée, lui, les suit. C'est à la fois un placeholder substitué et une variable d'environnement exportée aux hooks (dans les deux formes) et aux serveurs MCP stdio. En forme shell, le mettre entre guillemets doubles ; en forme exec, sans guillemets. En PowerShell : ${CLAUDE_PROJECT_DIR} (réécrit en ${env:…}) ou $env:CLAUDE_PROJECT_DIR, jamais $CLAUDE_PROJECT_DIR nu, qui vaut $null. Dans .mcp.json, Claude Code ne connaît pas cette variable dans son propre environnement : écrire ${CLAUDE_PROJECT_DIR:-.}.",
+   "source": "https://code.claude.com/docs/en/hooks (Reference scripts by path, Reference scripts by path in PowerShell hooks) ; https://code.claude.com/docs/en/mcp (Option 3: Add a local stdio server)"
+  },
+  {
+   "sujet": "Claude Code : PostToolUse et codes de sortie",
+   "fait": "Entrée JSON sur stdin : tool_name, tool_input, tool_response, cwd, etc. Pour Write, tool_input contient file_path (absolu) et content ; pour Edit, file_path, old_string, new_string et replace_all. Sous Windows, file_path arrive avec des backslashes même sous Git Bash : normaliser avec FILE_PATH=\"${FILE_PATH//\\\\//}\". Code 2 : stderr est montré à Claude (l'outil a déjà tourné). Code 0 : Claude ne voit jamais stderr. Autre code : erreur non bloquante, avec une notice. Timeout par défaut : 600 s pour un hook command. L'outil MultiEdit n'existe plus. Debug : claude --debug écrit dans ~/.claude/debug/<session-id>.txt ; /hooks est un menu en lecture seule ; les modifications de hooks sont rechargées par le file watcher ; disableAllHooks les désactive tous.",
+   "source": "https://code.claude.com/docs/en/hooks (PreToolUse/PostToolUse input, Exit code output, Timeouts, Debug hooks, The /hooks menu, Disable or remove hooks) ; https://code.claude.com/docs/en/tools-reference"
+  },
+  {
+   "sujet": "Claude Code : confiance du dossier",
+   "fait": "En session interactive, Claude Code retient les hooks de tous les fichiers settings, même ~/.claude/settings.json, tant que le dialogue de confiance du dossier n'est pas accepté. Même règle pour permissions.allow du .claude/settings.json du projet. En claude -p ou via le SDK, le dossier est traité comme de confiance. La confiance est rattachée à la racine du dépôt git. Le champ allowed-tools d'un skill projet ne dépend jamais de la confiance.",
+   "source": "https://code.claude.com/docs/en/hooks (Workspace trust) ; https://code.claude.com/docs/en/permissions (Project allow rules and workspace trust, What runs before you trust a folder) ; https://code.claude.com/docs/en/skills (Pre-approve tools for a skill)"
+  },
+  {
+   "sujet": "Claude Code : approbation de .mcp.json",
+   "fait": "Les serveurs de .mcp.json demandent une approbation en session interactive (« For security reasons… »). claude mcp reset-project-choices réinitialise ces choix. L'approbation est écrite dans .claude/settings.local.json, sous enabledMcpjsonServers ou enableAllProjectMcpServers. Commitées dans .claude/settings.json, ces clés sont ignorées tant que le dossier n'est pas de confiance ; claude mcp list affiche alors « ⏸ Pending approval (run `claude` to approve) ». disabledMcpjsonServers rejette un serveur dans tous les cas.",
+   "source": "https://code.claude.com/docs/en/mcp (Project scope, Project server approvals and workspace trust, Server status) ; https://code.claude.com/docs/en/settings-reference (enableAllProjectMcpServers, enabledMcpjsonServers)"
+  },
+  {
+   "sujet": "Claude Code : portées et priorité des serveurs MCP",
+   "fait": "Trois portées. local : ~/.claude.json, projet courant, défaut de claude mcp add. project : .mcp.json, versionné. user : ~/.claude.json, tous les projets. Si un même nom est défini à plusieurs endroits, il n'y a qu'une connexion, avec l'entrée complète de la source prioritaire : local > project > user > plugins > connecteurs claude.ai. Les doublons sont détectés par nom pour les trois portées et par endpoint pour les plugins et connecteurs. Claude Code avertit si les endpoints diffèrent.",
+   "source": "https://code.claude.com/docs/en/mcp (MCP installation scopes, Scope hierarchy and precedence, Configuration warnings)"
+  },
+  {
+   "sujet": "Claude Code : expansion de variables dans .mcp.json",
+   "fait": "${VAR} et ${VAR:-default} sont développés dans command, args, env, url et headers. Une variable absente sans défaut donne un avertissement et le texte reste tel quel. $HOME sans accolades n'est pas développé, comme le signale l'issue #23 du dépôt Blender Lab.",
+   "source": "https://code.claude.com/docs/en/mcp (Environment variable expansion in .mcp.json) ; https://raw.githubusercontent.com/stefancrm/claude-blender-mcp-connector-setup-kit/main/README.md (Gotchas)"
+  },
+  {
+   "sujet": "Claude Code : gestion des serveurs MCP",
+   "fait": "Commandes : claude mcp list (statuts ✔ Connected, ! Needs authentication, ✘ Failed to connect, ⏸ Pending approval, ⊘ Disabled), claude mcp get <nom>, claude mcp remove <nom>, et claude mcp add [options] <nom> -- <commande> [args] ; le -- sépare les options de Claude Code de la commande du serveur. En session : /mcp (statut, nombre d'outils, Reconnect) et /mcp reconnect all (v2.1.284+). Un serveur stdio qui échoue au premier démarrage ou meurt est marqué failed : le relancer par Reconnect dans /mcp. Sous Windows, l'arrêt ferme stdin puis tue l'arbre de process après 300 ms. claude mcp add-from-claude-desktop ne fonctionne que sur macOS et WSL. Les connecteurs claude.ai n'apparaissent qu'avec un login d'abonnement claude.ai.",
+   "source": "https://code.claude.com/docs/en/mcp (Managing your servers, Stdio servers that exit or fail to start, How Claude Code stops a stdio server, Import MCP servers from Claude Desktop, Use MCP servers from claude.ai) ; https://code.claude.com/docs/en/commands"
+  },
+  {
+   "sujet": "Claude Code : délais des outils MCP",
+   "fait": "MCP_TIMEOUT règle le délai de démarrage. Le champ timeout (en ms) d'un serveur dans .mcp.json plafonne chaque appel ; à défaut, MCP_TOOL_TIMEOUT s'applique (environ 28 h par défaut). Un serveur stdio est coupé après 30 min sans réponse ni progression (CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT). Un appel de plus de 2 min passe en tâche de fond.",
+   "source": "https://code.claude.com/docs/en/mcp (Time limits on MCP tool calls, Automatic backgrounding of long tool calls)"
+  },
+  {
+   "sujet": "Claude Code : skills de projet",
+   "fait": "Emplacement : .claude/skills/<nom>/SKILL.md, à commiter. Le frontmatter YAML commence par --- sur la ligne 1. Tous les champs sont optionnels : name (sinon le nom du dossier), description (recommandée), when_to_use, argument-hint, arguments, disable-model-invocation, user-invocable, allowed-tools, disallowed-tools, model, effort, context (fork), agent, background, hooks, paths, shell (bash ou powershell), metadata, license, compatibility. description et when_to_use cumulés sont tronqués à 1 536 caractères. Un champ inconnu est ignoré sans erreur ; un YAML invalide charge le skill sans aucun champ. Les modifications de SKILL.md sont prises à chaud ; un nouveau dossier skills racine demande /reload-skills. Noms réservés : synced, anthropic-skills.",
+   "source": "https://code.claude.com/docs/en/skills (Choose where skills load, Frontmatter reference, Edit a skill during a session)"
+  },
+  {
+   "sujet": "Claude Code : mécanismes des skills",
+   "fait": "Substitutions : $ARGUMENTS, $0, $1…, ${CLAUDE_SKILL_DIR} (dossier du SKILL.md, pour les scripts fournis avec le skill), ${CLAUDE_PROJECT_DIR}, ${CLAUDE_SESSION_ID}, ${CLAUDE_EFFORT}. Elles s'appliquent aussi dans les règles Bash d'allowed-tools. allowed-tools autorise sans prompt pendant le tour qui invoque le skill. Une injection !`cmd` s'exécute avant l'envoi, sans prompt, mais doit passer les règles de permission (sinon le skill est abandonné, hors auto mode). Un code de sortie non nul abandonne tout le skill (ajouter || true). Timeout de 2 min. Avec shell: bash et sans Git Bash, le skill échoue.",
+   "source": "https://code.claude.com/docs/en/skills (Available string substitutions, Pre-approve tools for a skill, Inject dynamic context, How injected commands run, When an injected command fails, Permission checks on injected commands)"
+  },
+  {
+   "sujet": "Claude Code : skills synchronisés depuis claude.ai (graphify)",
+   "fait": "Avec un login claude.ai (v2.1.273+), les skills activés sur le compte sont téléchargés dans ~/.claude/skills/synced/. On les invoque par /<nom>, ou par /anthropic-skills:<nom> si une autre commande occupe le nom court. /skills les liste sous « claude.ai sync ». Sur la machine de l'utilisateur, Claude Code n'exécute pas leurs !commandes et ne substitue pas ${CLAUDE_PROJECT_DIR}. Pas de synchro avec une clé API, Bedrock ou --bare. Dans cette session, graphify est présent en anthropic-skills:graphify.",
+   "source": "https://code.claude.com/docs/en/skills (Skills synced from claude.ai, How Claude Code handles the body of a synced skill) ; liste des skills de cette session"
+  },
+  {
+   "sujet": "Claude Code : permissions des outils MCP et outil Edit",
+   "fait": "Règles de la forme mcp__<serveur>__* ou mcp__<serveur>__<outil> (ex. mcp__Roblox_Studio__execute_luau). Un joker en allow sans le préfixe mcp__<serveur>__ est ignoré, de même qu'une règle mcp__ avec parenthèses. L'outil Edit accepte un fichier modifié sur disque depuis la dernière lecture si old_string correspond encore exactement et sans ambiguïté ; c'est le cas après un reformatage StyLua par hook ou une écriture Script Sync.",
+   "source": "https://code.claude.com/docs/en/permissions (MCP, tool-name globs) ; https://code.claude.com/docs/en/tools-reference (Edit tool behavior)"
+  },
+  {
+   "sujet": "Différences macOS",
+   "fait": "Sur macOS : les hooks passent par sh -c ; Claude Code s'installe par curl … install.sh | bash ou par Homebrew ; le MCP Studio est le binaire StudioMCP, sans cmd.exe ; Script Sync propose Reveal in Finder ; Studio Settings s'ouvre par ⌥S ; l'exécutable Studio est /Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio ; Rokit et uv s'installent par leur script install.sh. Serveur Blender : $HOME n'est pas développé dans la config MCP, et un uv nu est souvent introuvable, d'où un chemin absolu (sortie de which uv).",
+   "source": "https://code.claude.com/docs/en/setup ; https://code.claude.com/docs/en/hooks ; content/en-us/studio/mcp.md ; content/en-us/scripting/sync.md ; content/en-us/studio/cli.md ; README Rokit et uv ; README stefancrm ; https://projects.blender.org/lab/blender_mcp/issues/23 (résumé WebSearch)"
+  },
+  {
+   "sujet": "Blender Lab MCP : architecture officielle",
+   "fait": "Le serveur officiel est le projet Blender Lab : dépôt projects.blender.org/lab/blender_mcp, page blender.org/lab/mcp-server. La page Lab le décrit comme « AI and ML MCP Server » : un serveur MCP autonome plus un add-on, « To be released in Blender 5.2 LTS ». Côté Blender, l'add-on (id mcp, mainteneur Blender Lab, GPL-3.0-or-later, blender_version_min 5.1.0) ouvre un serveur TCP non bloquant sur localhost:9876. Le protocole : du JSON délimité par un octet nul, une connexion par requête, une exécution sur le thread principal via un timer. Côté client, le serveur MCP Python (mcp/blmcp/, point d'entrée blender-mcp) est lancé par le client via uv, en stdio. Si Blender ou le serveur de l'add-on n'est pas démarré, les outils sont listés mais chaque appel échoue.",
+   "source": "https://raw.githubusercontent.com/stefancrm/claude-blender-mcp-connector-setup-kit/main/README.md ; https://raw.githubusercontent.com/rcollina/blender-lab-mcp-client/master/README.md ; https://www.blender.org/lab/ et https://projects.blender.org/lab/blender_mcp (résumés WebSearch)"
+  },
+  {
+   "sujet": "Blender Lab MCP : installation de l'add-on",
+   "fait": "Deux voies. Edit › Preferences › Get Extensions › chercher « MCP » : installe depuis le dépôt Blender Lab et garde les mises à jour dans Blender. Ou Install from Disk avec le zip de blender.org/lab/mcp-server/#addon. Variante des tutoriels : glisser deux fois le lien d'installation dans Blender (le premier ajoute le dépôt « lab », le second installe l'add-on). Ensuite : activer l'add-on, régler Host localhost, Port 9876 et Auto Start, cliquer Start MCP Server (statut « Server is running »). Une double installation laisse deux copies d'id mcp (…\\Blender\\5.1\\extensions\\lab_blender_org\\mcp et …\\user_default\\mcp) dont une seule peut être activée.",
+   "source": "README stefancrm (The Blender add-on, Avoid duplicate installs) ; https://docs.griptapenodes.com/en/stable/guides/mcp/servers/blender/ et https://zenn.dev/shintama/articles/blender-official-mcp-claude (résumés WebSearch) ; https://claude.com/resources/tutorials/using-the-blender-connector-in-claude (résumé)"
+  },
+  {
+   "sujet": "Blender Lab MCP : installation du serveur",
+   "fait": "D'après le wiki Setup : sous Windows, cloner le dépôt dans C:\\blender_mcp ; la commande MCP est uv --directory C:\\blender_mcp\\mcp run blender-mcp. Sous macOS/Linux, le wiki clone dans $HOME, mais Claude Code ne développe pas $HOME : contournement de l'issue #23, command sh avec args [-c, cd \"$HOME/blender_mcp/mcp\" && uv run blender-mcp]. Au premier lancement, uv télécharge environ 41 paquets PyPI. Le kit communautaire appelle uv par son chemin absolu, car un process déjà lancé garde un PATH périmé. Sa vérification affiche le serveur « blender-mcp » 1.28.1, 26 outils et un aller-retour « BLENDER 5.1.1 ».",
+   "source": "README stefancrm (How it works, Install, Gotchas, Verify, The resulting config) ; https://projects.blender.org/lab/blender_mcp/wiki/Setup et issue #23 (résumés WebSearch)"
+  },
+  {
+   "sujet": "Blender Lab MCP : outils exposés",
+   "fait": "Liste de readme_tools.rst (dépôt officiel, lue via un résumé de recherche) : execute_blender_code (Python dans l'instance connectée) ; execute_blender_code_for_cli (Python dans un Blender en arrière-plan) ; get_objects_summary (hiérarchie des collections et des objets) ; get_blendfile_summary_datablocks et sa variante _for_cli ; get_screenshot_of_area_as_image ; get_screenshot_of_window_as_image ; get_screenshot_of_window_as_json ; jump_to_tab_by_name ; jump_to_tab_by_space_type ; jump_to_view3d_object_by_name ; search_api_docs ; search_manual_docs ; get_python_api_docs. Un annuaire tiers compte 15 outils (add-on v1.0.3 du 11/09/2026), le kit communautaire 26 (serveur 1.28.1). Avec un serveur nommé blender, les outils s'appellent mcp__blender__<nom>.",
+   "source": "https://projects.blender.org/lab/blender_mcp/src/branch/main/readme_tools.rst (résumé WebSearch) ; https://www.developersdigest.tech/mcp-servers/blender-mcp (résumé) ; README stefancrm"
+  },
+  {
+   "sujet": "Blender Lab MCP : sécurité",
+   "fait": "Avertissement de la page Blender Lab, cité par des tiers : « The MCP server will execute LLM generated code in Blender without any guards in place to protect your data from removal or being sent to a remote location ». Une VM ou un système isolé est conseillé. L'add-on n'a aucune authentification : tout process local qui atteint le port 9876 exécute du Python avec les droits de Blender. Le weak_sandbox.py du serveur n'est pas une frontière de sécurité.",
+   "source": "https://www.strayspark.studio/blog/is-blender-mcp-safe-security-guide-2026 ; https://hermes-agent.nousresearch.com/docs/plugins/blender ; README rcollina (Security model) ; https://devtalk.blender.org/t/blender-mcp-server-after-claude-mcp-security-for-blender-scripting-3d-agent-notes/45131 (résumés WebSearch)"
+  },
+  {
+   "sujet": "Connecteur Blender pour Claude Desktop",
+   "fait": "Annoncé le 28/04/2026 dans « Claude for Creative Work » (9 connecteurs). Tutoriel Claude : prérequis Claude Desktop (tout plan) et Blender 4.2+ ; Customize › Connectors › Blender › Add ; installer l'add-on ; démarrer la connexion depuis Blender à chaque session. Le connecteur marche avec d'autres clients MCP, dont Claude Code. Selon un test tiers, Claude Code n'importe pas le bundle de Desktop : il faut enregistrer le serveur à la main avec claude mcp add.",
+   "source": "https://www.anthropic.com/news/claude-for-creative-work ; https://claude.com/resources/tutorials/using-the-blender-connector-in-claude ; https://dev.classmethod.jp/en/articles/claude-blender-connector-desktop-and-code/ (résumés WebSearch)"
+  },
+  {
+   "sujet": "Piège de nom : blender-mcp sur PyPI",
+   "fait": "Le paquet PyPI blender-mcp est le projet communautaire ahujasid, renommé mcp-for-blender ; l'ancienne commande marche encore. uvx blender-mcp n'installe donc PAS le serveur officiel, malgré le même nom de point d'entrée. Un autre homonyme, djeada/blender-mcp-server, parle un protocole incompatible avec l'add-on officiel : erreurs « Extra data: line 1 column 51 » ou « Lost connection to Blender ».",
+   "source": "https://pypi.org/project/blender-mcp (résumé WebSearch) ; https://github.com/ahujasid/mcp-for-blender ; README rcollina (Why this exists)"
+  },
+  {
+   "sujet": "Repli communautaire mcp-for-blender et CVE 2026",
+   "fait": "mcp-for-blender (ahujasid, « Not affiliated with the official Blender Foundation ») : uvx mcp-for-blender install-addon, activer « Interface: MCP for Blender », puis claude mcp add blender uvx mcp-for-blender. Il utilise le même port 9876 que l'officiel, donc conflit. CVE-2026-10688 : CWE-94, injection de code via l'argument code d'execute_blender_code. CVE-2026-10661, CVE-2026-10662 et CVE-2026-66004 visent les mêmes versions. La demande de restreindre l'outil (#207) a été close « not planned ».",
+   "source": "https://osv.dev/vulnerability/CVE-2026-10688 ; https://app.opencve.io/cve/?product=blender-mcp&vendor=ahujasid ; https://github.com/ahujasid/blender-mcp/issues/207 ; https://github.com/ahujasid/mcp-for-blender/wiki (résumés WebSearch)"
+  },
+  {
+   "sujet": "Blender sur Steam : versions et branches",
+   "fait": "Application Steam 365670. Par défaut, Steam installe la dernière version officielle et la met à jour automatiquement. Les versions LTS ou anciennes se choisissent par clic droit sur Blender › Properties › Betas. Les annonces nomment la branche « v5.2 - Stable - LTS », mais celle de la 5.2.3 dit aussi « v5.2 - Stable - Stable » ; la 4.2 LTS utilisait « v4.2 - Stable - LTS ». L'équipe Blender désigne le build stable à la main. Les builds LTS de Steam s'installent dans un autre dossier que le téléchargement officiel.",
+   "source": "https://steamcommunity.com/app/365670 ; https://steamdb.info/patchnotes/18111329/ ; https://developer.blender.org/docs/handbook/release_process/stores/steam/ ; https://www.apollomaniacs.com/knowhow_install_lts_blender_en.htm (résumés WebSearch)"
+  },
+  {
+   "sujet": "Blender : versions et FBX",
+   "fait": "Blender 5.2 LTS est sorti le 14/07/2026, supporté jusqu'en juillet 2028. Dernière maintenance : 5.2.3 (commit « Release: Bump to 5.2.3 release » du 21/10/2026). La 5.3 était en alpha en septembre 2026. L'add-on FBX officiel est fourni : scripts/addons_core/io_scene_fbx (bl_info version (5, 15, 0), blender (5, 0, 0), support OFFICIAL). Le dossier de config dépend de la version (chemin %APPDATA%\\Blender Foundation\\Blender\\<x.y>\\extensions\\…).",
+   "source": "https://www.blender.org/releases/5-2/ (résumé WebSearch) ; blender-src (git log ; scripts/addons_core/io_scene_fbx/__init__.py) ; README stefancrm (chemins d'extensions)"
+  },
+  {
+   "sujet": "Rokit : installation et commandes",
+   "fait": "Windows, au choix. PowerShell : Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression ; le script télécharge rokit-<v>-windows-x86_64.zip puis lance rokit.exe self-install. Ou rokit.exe depuis la dernière release : double-clic pour l'installation auto, ou rokit.exe self-install depuis un terminal. macOS/Linux : curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash. Commandes : init (crée rokit.toml), add <owner/repo>[@version] [alias] [--global] [--force], list, install [--no-trust-check] [--force], update, authenticate, self-update, self-install. Dernière version : 1.2.0 (30/09/2025). Rokit accepte aussi foreman.toml et aftman.toml.",
+   "source": "https://raw.githubusercontent.com/rojo-rbx/rokit/main/README.md ; CHANGELOG.md ; scripts/install.ps1 ; src/cli/init.rs, add.rs, install.rs"
+  },
+  {
+   "sujet": "Rokit : confiance et PATH",
+   "fait": "Chaque outil doit être marqué « trusted ». Dans un terminal non interactif, comme l'outil Bash de Claude, Rokit s'arrête sur : « The following tool has not been marked as trusted: <id> / Run `rokit add <id>` to install and trust this tool. ». rokit add --force saute la question. rokit install --no-trust-check aussi (« recommended to only use this on CI machines »). Stockage : %USERPROFILE%\\.rokit (ROKIT_ROOT pour le déplacer), avec tool-storage\\ et bin\\ (les liens par alias). bin est ajouté au PATH utilisateur dans HKCU\\Environment, et Rokit affiche sous Windows « You need to restart your computer for Rokit to be available ». rokit.toml est cherché à partir du dossier courant. Pour choisir l'artefact, Rokit préfère le nom le plus proche de l'outil (selene plutôt que selene-light).",
+   "source": "rojo-rbx/rokit main : src/util/prompts.rs, src/cli/add.rs, src/cli/install.rs, lib/storage/home.rs, lib/storage/tool_storage.rs, lib/system/env/windows.rs, lib/sources/artifact/sorting.rs (raw.githubusercontent.com)"
+  },
+  {
+   "sujet": "Selene : std = \"roblox\"",
+   "fait": "Au premier lancement, ou dans l'extension VS Code, Selene génère seul une bibliothèque standard Roblox s'il n'en a pas en cache. Mode « floating » par défaut : cache dans dirs::cache_dir()/selene/roblox.yml, régénéré quand il a plus de 6 h (HOUR_CACHE = 6). La génération demande internet : elle télécharge https://raw.githubusercontent.com/CloneTrooper1019/Roblox-Client-Tracker/roblox/API-Dump.json. En cas d'échec avec un cache existant, Selene affiche « ERROR: There was an error generating a new Roblox standard library … Using the cached one instead. » sans changer son code de sortie. selene update-roblox-std force la mise à jour. Avec roblox-std-source = \"pinned\", roblox.yml est écrit dans le dossier courant ; selene generate-roblox-std le crée à la main. std = \"roblox+testez\" ajoute TestEZ (avec un testez.yml).",
+   "source": "Kampfkarren/selene main : docs/src/roblox.md ; selene/src/roblox/collect_std.rs ; selene/src/roblox/generate_std.rs ; selene/src/main.rs (fonction error)"
+  },
+  {
+   "sujet": "Selene : configuration, CLI, versions",
+   "fait": "selene.toml est lu dans le dossier où Selene est lancé : std, exclude, [lints] (allow, warn ou deny), [config] ; les std se chaînent avec +. CLI : --display-style Json|Json2|Rich|Quiet (ou -q), --allow-warnings, --pattern (défaut **/*.lua, plus **/*.luau avec la feature roblox, activée par défaut dans les releases). Code de sortie 1 dès qu'il y a une erreur OU un avertissement, sauf --allow-warnings quand il n'y a que des avertissements. Dernière version : 0.32.0 (01/10/2026, Luau if local et if const). Depuis 0.30.x, le require par chaîne est accepté.",
+   "source": "selene docs/src/usage/configuration.md ; docs/src/cli/usage.md ; selene/src/main.rs (exit) ; selene/Cargo.toml (default = [\"roblox\"]) ; CHANGELOG.md"
+  },
+  {
+   "sujet": "StyLua : clés de configuration",
+   "fait": "Clés de stylua.toml : syntax (All par défaut, ou Lua51, Lua52, Lua53, Lua54, LuaJIT, Luau, CfxLua) ; column_width (120) ; line_endings (Unix ou Windows) ; indent_type (Tabs ou Spaces) ; indent_width (4, simple heuristique de largeur en Tabs) ; quote_style (AutoPreferDouble, AutoPreferSingle, ForceDouble, ForceSingle) ; call_parentheses (Always, NoSingleString, NoSingleTable, None, Input) ; space_after_function_names ; block_newline_gaps (Never ou Preserve) ; collapse_simple_statement (Never, Input, FunctionOnly, ConditionalOnly, Always) ; [sort_requires] enabled. Recherche : stylua.toml ou .stylua.toml en partant du dossier du fichier jusqu'au dossier courant, puis .editorconfig, sinon les défauts. Options --check et --verify. En mode All, le label goto de Lua 5.2 (::label::) entre en conflit avec l'assertion de type Luau (x :: number), et Luau l'emporte.",
+   "source": "https://raw.githubusercontent.com/JohnnyMorganz/StyLua/main/README.md (Configuration, Finding the configuration, Configuring Runtime Syntax Selection, Options)"
+  },
+  {
+   "sujet": "StyLua : validité de notre stylua.toml",
+   "fait": "Fichier /home/user/Roblox-Dev-Panel/stylua.toml : column_width = 120, line_endings = \"Unix\", indent_type = \"Tabs\", indent_width = 4, quote_style = \"AutoPreferDouble\", call_parentheses = \"Always\". Toutes les clés et valeurs sont valides et égales aux défauts documentés. AutoPreferDouble ne garantit pas des guillemets doubles partout : StyLua bascule en simples quand cela évite des échappements ; seul ForceDouble les impose. Dernière version : 2.6.0 (10/10/2026, Luau if local/if const, correctif des commentaires en CRLF).",
+   "source": "StyLua README.md ; StyLua CHANGELOG.md ; /home/user/Roblox-Dev-Panel/stylua.toml"
+  },
+  {
+   "sujet": "luau-lsp (optionnel)",
+   "fait": "Version 1.70.1 (27/09/2026). luau-lsp analyze fait une analyse autonome (types et lint, usage CI). Les définitions Roblox se téléchargent (globalTypes.d.luau, avec des variantes None, PluginSecurity, LocalUserSecurity et RobloxScriptSecurity sur luau-lsp.pages.dev). Pour résoudre les instances, il faut un sourcemap.json au format Rojo ; sans Rojo, un générateur maison. Le plugin compagnon Studio (asset 10913122509) sert l'extension VS Code.",
+   "source": "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/README.md ; editors/README.md ; CHANGELOG.md ; content/en-us/scripting/sync.md"
+  },
+  {
+   "sujet": "uv (prérequis du serveur Blender Lab)",
+   "fait": "Installation : Windows powershell -ExecutionPolicy ByPass -c \"irm https://astral.sh/uv/install.ps1 | iex\" ; macOS/Linux curl -LsSf https://astral.sh/uv/install.sh | sh. Mise à jour : uv self update. Le kit communautaire cite le paquet winget astral-sh.uv.",
+   "source": "https://raw.githubusercontent.com/astral-sh/uv/main/README.md ; README stefancrm"
+  },
+  {
+   "sujet": "Graphify : fonctionnement et prérequis",
+   "fait": "graphify est un skill claude.ai synchronisé, invoqué par /graphify ou /anthropic-skills:graphify. Il transforme un dossier en graphe de connaissances, avec trois sorties : graphify-out/graph.json, graph.html (s'ouvre dans un navigateur, sans serveur) et GRAPH_REPORT.md. Options : --update (incrémental), --watch, --mcp (serveur stdio graphify.serve exposant query_graph, get_node, get_neighbors, get_community, god_nodes, graph_stats, shortest_path), et les sous-commandes query, path, explain. Étape 1 : pip install du paquet PyPI graphifyy (0.9.97, Python ≥ 3.10, tree-sitter dont tree-sitter-lua) ; les blocs bash utilisent python3. Dans detect.py (branche master), .lua et .luau font partie de CODE_EXTENSIONS ; .gitignore et .graphifyignore sont respectés. Au-delà de 200 fichiers ou 2 M de mots, il demande un sous-dossier. Un corpus 100 % code n'utilise que l'AST, sans sous-agents sémantiques ; sinon il lance des sous-agents via l'outil Agent.",
+   "source": "~/.claude/skills/synced/<bucket>/graphify/SKILL.md (copie synchronisée de cette session) ; https://pypi.org/pypi/graphifyy/json ; https://raw.githubusercontent.com/Graphify-Labs/graphify/master/graphify/detect.py"
+  },
+  {
+   "sujet": "Luau : cache de require (vérification du piège)",
+   "fait": "Documenté : un ModuleScript s'exécute « once and only once per Luau environment » et renvoie ensuite la même valeur. Les valeurs renvoyées sont propres à chaque environnement : Scripts, LocalScripts et « other environments like the Command Bar ». require() ne relance pas un module déjà requis du même côté de la frontière client/serveur. Le require par chaîne accepte ./, ../, @self/ et @game/, sans attente. Non documenté : la durée de vie de l'environnement d'execute_luau, et la remise à zéro du cache après une modification de Source.",
+   "source": "reference/engine/classes/ModuleScript.yaml (description) ; reference/engine/globals/LuaGlobals.yaml (require)"
+  },
+  {
+   "sujet": "Playtest et quotas de génération",
+   "fait": "En Test ou Test Here, Studio lance deux simulations séparées, une client et une serveur. Stop remet objets et instances dans leur état d'avant le playtest. Quota documenté : 50 modèles procéduraux par fenêtre glissante de 24 h.",
+   "source": "content/en-us/studio/testing-modes.md ; content/en-us/assistant/guide.md"
+  }
+ ],
+ "apis": [
+  {
+   "nom": "InstanceFileSyncService",
+   "details": "Classe avec les tags NotCreatable, Service et NotReplicated. Doc : « A service for interacting with file sync from a plugin ». S'obtient par game:GetService(\"InstanceFileSyncService\"). Elle ne fait que lire l'état : aucune méthode ne crée ni n'arrête une liaison.",
+   "source": "reference/engine/classes/InstanceFileSyncService.yaml"
+  },
+  {
+   "nom": "InstanceFileSyncService:GetStatus",
+   "details": "GetStatus(instance: Instance): Enum.InstanceFileSyncStatus. Sécurité PluginSecurity, thread_safety Unsafe. À appeler via execute_luau (Edit), jamais depuis un Script du jeu. coding-harness.md propose de l'appeler via le MCP.",
+   "source": "reference/engine/classes/InstanceFileSyncService.yaml (InstanceFileSyncService:GetStatus) ; content/en-us/ai/coding-harness.md (Step 10)"
+  },
+  {
+   "nom": "InstanceFileSyncService:GetAllInstances",
+   "details": "GetAllInstances(): Instances (tableau d'Instance) : toutes les instances suivies par la sync. PluginSecurity, Unsafe.",
+   "source": "reference/engine/classes/InstanceFileSyncService.yaml"
+  },
+  {
+   "nom": "InstanceFileSyncService:GetSyncedInstance",
+   "details": "GetSyncedInstance(filePath: string): Instance? : l'instance liée à un chemin de fichier ABSOLU, ou nil si le chemin n'est pas mappé. PluginSecurity, Unsafe. Le format du chemin sous Windows (backslashes ou non) n'est pas précisé.",
+   "source": "reference/engine/classes/InstanceFileSyncService.yaml"
+  },
+  {
+   "nom": "InstanceFileSyncService.StatusChanged",
+   "details": "Événement StatusChanged(instance: Instance, status: Enum.InstanceFileSyncStatus). PluginSecurity.",
+   "source": "reference/engine/classes/InstanceFileSyncService.yaml"
+  },
+  {
+   "nom": "Enum.InstanceFileSyncStatus",
+   "details": "NotSynced = 0 (non synchronisé ou en erreur), Errored = 1 (racine en erreur, sync arrêtée), SyncedAsRoot = 2 (racine d'un arbre synchronisé, valeur attendue pour un service lié), SyncedAsDescendant = 3 (descendant d'une racine), AncestorErrored = 4 (non synchronisé car la racine est Errored). Pas de tag de dépréciation.",
+   "source": "reference/engine/enums/InstanceFileSyncStatus.yaml"
+  },
+  {
+   "nom": "Réglages Studio de Script Sync",
+   "details": "Studio.ActionOnStopSync : Enum.ActionOnStopSync (AlwaysAsk = 0, KeepLocalFiles = 1, DeleteLocalFiles = 2), lecture et écriture PluginSecurity. Studio.AutoResumeSyncOnPlaceOpen : boolean, RobloxEngineSecurity. Studio.DefaultScriptSyncFileType : Enum.DefaultScriptSyncFileType (Lua = 0, Luau = 1, défaut Luau), RobloxScriptSecurity. Studio.\"Show FileSyncService\" : boolean, PluginSecurity. Accès via settings().Studio : settings() est un global qui renvoie GlobalSettings.",
+   "source": "reference/engine/classes/Studio.yaml ; reference/engine/enums/ActionOnStopSync.yaml ; reference/engine/enums/DefaultScriptSyncFileType.yaml ; reference/engine/globals/RobloxGlobals.yaml (settings)"
+  },
+  {
+   "nom": "StudioDeviceSimulatorService",
+   "details": "Méthodes, toutes PluginSecurity et avec yield : CreateDeviceAsync(config: Dictionary) -> string (champs requis Name, Width 1–7680, Height 1–4320, PixelDensity 72–10000 ; optionnels DeviceForm, ResolutionScale, PortraitKeyboardHeight, LandscapeKeyboardHeight), GetDeviceAsync() -> string (\"default\" si aucun appareil), GetDeviceInfoAsync, GetDeviceListAsync, GetOrientationAsync, GetPixelDensityAsync, GetResolutionAsync, GetScalingModeAsync, RemoveDeviceAsync, SetDeviceAsync, SetOrientationAsync, SetPixelDensityAsync, SetResolutionAsync, SetScalingModeAsync, StopSimulationAsync, UpdateDeviceAsync. Événement ConfigurationChanged. Fonctionne en Edit et en Play Client ; les Set*/Stop échouent en PlayServer ; les presets intégrés ne sont pas modifiables.",
+   "source": "reference/engine/classes/StudioDeviceSimulatorService.yaml"
+  },
+  {
+   "nom": "StudioService:GetUserId / StudioService.StudioLocaleId",
+   "details": "GetUserId(): int64 renvoie l'UserId connecté dans Studio, ou 0 sans connexion ; PluginSecurity. StudioLocaleId : string, tags ReadOnly et NotReplicated, sécurité None (ex. en_US) ; utile pour savoir si l'interface est traduite.",
+   "source": "reference/engine/classes/StudioService.yaml"
+  },
+  {
+   "nom": "version() et RunService:IsStudio/IsEdit/IsRunning/IsRunMode/IsClient/IsServer",
+   "details": "version() est un global qui renvoie la version de Roblox (generation.version.patch.commit). Les méthodes RunService citées ont toutes la sécurité None. DataModel.PlaceId et DataModel.GameId se lisent en sécurité None.",
+   "source": "reference/engine/globals/RobloxGlobals.yaml (version) ; reference/engine/classes/RunService.yaml ; reference/engine/classes/DataModel.yaml"
+  },
+  {
+   "nom": "Outils du MCP Studio (serveur Roblox_Studio)",
+   "details": "Scripts : script_read, multi_edit (datamodel_type Edit, crée le script s'il manque), script_search (10 résultats max), script_grep (50 max). Génération : generate_mesh, generate_material, generate_procedural_model, wait_job_finished, search_asset, insert_asset (ID numérique), upload_image (URL HTTP), store_image (fichier local). Data model : subagent (types explore et playtest), search_game_tree, inspect_instance. Exécution : execute_luau (datamodel_type Edit, Client ou Server). Playtest : get_studio_state, start_stop_play, get_console_output, screen_capture (caméra optionnelle). Entrées simulées : character_navigation, user_keyboard_input, user_mouse_input. Docs : http_get, skill. Session : list_roblox_studios. Chaque outil prend studio_id. Dans Claude Code, les noms deviennent mcp__Roblox_Studio__<outil>.",
+   "source": "content/en-us/studio/mcp.md"
+  },
+  {
+   "nom": "Outils du MCP Blender Lab (serveur nommé blender)",
+   "details": "execute_blender_code, execute_blender_code_for_cli, get_objects_summary, get_blendfile_summary_datablocks (+ _for_cli), get_screenshot_of_area_as_image, get_screenshot_of_window_as_image, get_screenshot_of_window_as_json, jump_to_tab_by_name, jump_to_tab_by_space_type, jump_to_view3d_object_by_name, search_api_docs, search_manual_docs, get_python_api_docs. Liste issue de résumés de recherche, à confirmer avec /mcp. Côté add-on, requête {\"type\": \"execute\", \"code\": …, \"strict_json\": …} et réponse {\"status\": \"ok\"|\"error\", \"result\": …}, une connexion par requête, port 9876 par défaut.",
+   "source": "https://projects.blender.org/lab/blender_mcp/src/branch/main/readme_tools.rst (résumé WebSearch) ; README rcollina (Why this exists)"
+  },
+  {
+   "nom": "Champs d'un hook command dans Claude Code",
+   "details": "type: \"command\" ; command (chaîne shell, ou exécutable si args est présent) ; args (forme exec, sans shell) ; shell: \"bash\"|\"powershell\" (défaut bash, ou powershell sous Windows sans Git Bash) ; timeout en secondes (défaut 600) ; async ; asyncRewake ; onFailure: \"continue\"|\"block\" (v2.1.295+) ; if ; once. matcher : une suite de lettres, chiffres, _, -, espaces, virgules et | forme une liste exacte (Edit|Write) ; tout autre caractère en fait une expression régulière JS non ancrée.",
+   "source": "https://code.claude.com/docs/en/hooks (Hook handler fields, Command hook fields, Matcher patterns)"
+  },
+  {
+   "nom": "Clés de settings de Claude Code utiles au panel",
+   "details": "enabledMcpjsonServers: string[] ; enableAllProjectMcpServers: boolean ; disabledMcpjsonServers ; env.CLAUDE_CODE_GIT_BASH_PATH ; env.CLAUDE_CODE_USE_POWERSHELL_TOOL ; disableAllHooks ; autoUpdatesChannel: \"latest\"|\"stable\" ; minimumVersion ; permissions.allow, ask et deny (règles mcp__<serveur>__*). Les approbations MCP sont écrites dans .claude/settings.local.json.",
+   "source": "https://code.claude.com/docs/en/settings-reference ; https://code.claude.com/docs/en/setup ; https://code.claude.com/docs/en/permissions"
+  },
+  {
+   "nom": "CLI et commandes slash de Claude Code",
+   "details": "CLI : claude, claude --version, claude doctor (diagnostic en lecture seule), claude update, claude --debug et --debug-file <f>, claude mcp add [--transport stdio] [--scope local|project|user] [--env K=V] <nom> -- <cmd> [args], claude mcp add-json, claude mcp list, get, remove, reset-project-choices, add-from-claude-desktop (macOS/WSL seulement). Slash : /mcp [reconnect|enable|disable <serveur>|all], /hooks, /skills, /reload-skills, /permissions, /status, /doctor, /config, /login.",
+   "source": "https://code.claude.com/docs/en/setup ; https://code.claude.com/docs/en/mcp ; https://code.claude.com/docs/en/commands"
+  },
+  {
+   "nom": "Frontmatter SKILL.md",
+   "details": "name, description, when_to_use, argument-hint, arguments, disable-model-invocation, user-invocable, allowed-tools (chaîne séparée par espaces ou virgules, ou liste YAML ; ex. Bash(git status *) mcp__Roblox_Studio__list_roblox_studios), disallowed-tools, model, effort, context: fork, agent, background, hooks, paths, shell: bash|powershell, metadata, license, compatibility. Pour un upload claude.ai ou l'API Skills, seuls name, description, license, compatibility, metadata et allowed-tools sont acceptés.",
+   "source": "https://code.claude.com/docs/en/skills (Frontmatter reference, Using skill frontmatter outside Claude Code)"
+  },
+  {
+   "nom": "Selene : configuration et CLI",
+   "details": "selene.toml : std = \"roblox\" (chaînable avec + : roblox+testez), roblox-std-source = \"floating\"|\"pinned\", exclude = [globs], [lints] nom = \"allow\"|\"warn\"|\"deny\", [config]. CLI : selene [--display-style json|json2|rich|quiet] [-q] [--allow-warnings] [--config f] [--pattern glob] <fichiers> ; sous-commandes generate-roblox-std, update-roblox-std, upgrade-std.",
+   "source": "selene docs/src/usage/configuration.md ; docs/src/roblox.md ; docs/src/cli/usage.md"
+  },
+  {
+   "nom": "Rokit : CLI",
+   "details": "rokit init ; rokit add <owner/repo>[@version] [alias] [--global] [--force] ; rokit list ; rokit install [--no-trust-check] [--force] ; rokit update ; rokit authenticate ; rokit self-update ; rokit self-install. Manifeste rokit.toml, section [tools], lignes alias = \"Owner/Repo@x.y.z\". Variable ROKIT_ROOT.",
+   "source": "rojo-rbx/rokit README.md ; src/cli/*.rs ; lib/storage/home.rs ; content/en-us/projects/external-tools.md"
+  },
+  {
+   "nom": "Studio : arguments de ligne de commande",
+   "details": "--task EditFile --localPlaceFile <abs>, ou le chemin seul en premier argument ; --task EditPlace|EditPlaceRevision --placeId --universeId [--placeVersion] ; --openScriptPath ou --openScriptFromId [--startLine --endLine --startCharacter --endCharacter] ; --task RunScript --runScriptFile <abs> [--outputFile] [--quitAfterExecution] ; --task TryAsset --assetId ; --api|--fullApi|--apiV2 <fichier>.",
+   "source": "content/en-us/studio/cli.md"
+  },
+  {
+   "nom": "Blender Python pour la vérification (de mémoire, à confirmer)",
+   "details": "bpy.app.version (tuple), bpy.app.version_string, bpy.app.binary_path, bpy.app.online_access (depuis 4.2), addon_utils.check(\"io_scene_fbx\") -> (chargé par défaut, chargé), bpy.context.preferences.addons.keys() pour repérer les doublons de l'add-on mcp. Seul le module io_scene_fbx est vérifié dans blender-src ; les autres noms ne figurent pas dans le clone partiel.",
+   "source": "blender-src scripts/addons_core/io_scene_fbx ; README stefancrm (snippet bpy.context.preferences.addons) ; reste [inféré, de mémoire]"
+  }
+ ],
+ "recommandations": [
+  "Démarrage minimal, à décrire dans docs/INSTALLATION.md et à contrôler par /verifier-setup. L'utilisateur ne tape que ceci dans PowerShell : winget install --id Git.Git -e --source winget, puis irm https://claude.ai/install.ps1 | iex. Il ouvre un nouveau terminal, fait git clone <dépôt> C:\\Dev\\Roblox-Dev-Panel, cd C:\\Dev\\Roblox-Dev-Panel, puis claude. Il se connecte dans le navigateur, accepte le dialogue de confiance et approuve Roblox_Studio et blender. Claude fait tout le reste (Rokit, outils, uv, clone du MCP Blender, vérifications), après accord.",
+  "Rendre Git for Windows obligatoire pour le panel, même si Claude Code le dit optionnel : le hook est en bash, comme les scripts des skills et graphify. verifier-setup vérifie d'abord la présence de Git Bash (outil Bash disponible, bash --version). S'il manque, il lance le winget Git via l'outil PowerShell et demande une nouvelle session.",
+  "Proposition pour .claude/settings.json (fichier du lead). Garder la forme shell, mais avec \"command\": \"bash \\\"${CLAUDE_PROJECT_DIR}/.claude/hooks/luau-qualite.sh\\\"\", plus \"shell\": \"bash\" et \"timeout\": 120. Matcher Edit|Write : MultiEdit n'existe plus. Ne pas passer en forme exec avec bash : sous Windows, le bash trouvé dans le PATH peut être celui de WSL [inféré]. Ajouter \"enabledMcpjsonServers\": [\"Roblox_Studio\", \"blender\"], effectif dès que le dossier est de confiance.",
+  "Proposition pour luau-qualite.sh : ajouter en tête PATH=\"$HOME/.rokit/bin:$PATH\". Après l'installation de Rokit, le PATH reste périmé tant que Claude Code (voire le PC) n'a pas redémarré ; sans cette ligne, le hook ne trouve pas stylua et saute le lint sans rien dire. Garder la normalisation des backslashes (conforme à la doc) et exit 2.",
+  "Ajouter rokit.toml à la racine, versions figées : [tools] stylua = \"JohnnyMorganz/StyLua@2.6.0\", selene = \"Kampfkarren/selene@0.32.0\", et en option luau-lsp = \"JohnnyMorganz/luau-lsp@1.70.1\". Installation par Claude : Rokit via la commande PowerShell officielle, puis rokit install --no-trust-check. Ce flag est nécessaire car le terminal de Claude n'est pas interactif ; montrer la liste des outils à l'utilisateur avant. Vérifier ensuite par \"$HOME/.rokit/bin/stylua\" --version et selene --version lancé depuis la racine.",
+  "stylua.toml : ajouter syntax = \"Luau\" pour lever l'ambiguïté :: ; le reste est valide. Ajouter un .gitattributes avec *.luau text eol=lf et *.lua text eol=lf, pour aligner Git for Windows (autocrlf), Studio et line_endings = \"Unix\" [inféré : évite les réécritures de fins de ligne].",
+  "selene.toml : garder std = \"roblox\". verifier-setup amorce le cache avec selene update-roblox-std : internet est requis une fois, ensuite le cache tient 6 h et sert de repli. Pour un mode strictement hors ligne : roblox-std-source = \"pinned\", roblox.yml ignoré par git et régénéré par verifier-setup. Test de fumée : linter un fichier qui appelle game:GetService(\"Players\") ; une erreur de standard library signale un mauvais binaire (selene-light).",
+  "Proposition pour .mcp.json (fichier du lead) : garder l'entrée officielle Roblox_Studio pour Windows et ajouter \"blender\": {\"command\": \"uv\", \"args\": [\"--directory\", \"C:\\\\blender_mcp\\\\mcp\", \"run\", \"blender-mcp\"]}, avec le chemin du wiki Blender Lab. Si uv est introuvable, mettre le chemin absolu de uv.exe. Sur macOS, surcharger en portée locale avec le même nom, car local passe avant project : claude mcp add --scope local Roblox_Studio -- /Applications/RobloxStudio.app/Contents/MacOS/StudioMCP, et pour blender command sh avec args [-c, cd \"$HOME/blender_mcp/mcp\" && uv run blender-mcp].",
+  "Permissions, à mettre dans .claude/settings.json (effectif après confiance) pour éviter un clic par appel. En allow : mcp__Roblox_Studio__ list_roblox_studios, get_studio_state, search_game_tree, inspect_instance, script_read, script_search, script_grep, get_console_output, screen_capture, start_stop_play, execute_luau, multi_edit, character_navigation, user_keyboard_input, user_mouse_input, http_get, skill, subagent, ainsi que les outils de mcp__blender__. Laisser en ask generate_mesh, generate_material, generate_procedural_model (quota de 50 par 24 h glissantes), insert_asset, upload_image et store_image. La règle de CLAUDE.md « décrire puis attendre l'accord avant une modification lourde » reste le garde-fou.",
+  "Skill verifier-setup : frontmatter avec name: verifier-setup et une description en français du type « Vérifie et répare l'installation du panel : Claude Code, Git Bash, Rokit/StyLua/Selene, Studio avec MCP et Script Sync, Blender avec MCP Blender Lab. À utiliser au premier lancement, après une mise à jour, ou quand un outil MCP ou le hook échoue. » Ajouter des allowed-tools pour les scripts fournis (Bash(${CLAUDE_SKILL_DIR}/verifier.sh*)) et pour les outils MCP en lecture. Fichiers fournis : verifier.sh (contrôles locaux, chaque test suivi de || true, sortie en tableau OK/KO en français), verif_studio.luau (code passé à execute_luau en Edit), verif_blender.py (code passé à execute_blender_code). Éviter les injections ! : un code non nul abandonne tout le skill.",
+  "Ordre des contrôles de verifier-setup. (1) Local : claude --version, claude doctor, git --version, bash --version, rokit --version, stylua et selene lancés depuis la racine, uv --version, puis présence de %LOCALAPPDATA%\\Roblox\\mcp.bat, de RobloxStudioBeta.exe (dernier dossier Versions\\*), de blender.exe Steam et de C:\\blender_mcp\\mcp. (2) claude mcp list : Roblox_Studio et blender doivent être ✔ Connected. Sinon, ⏸ signale une approbation manquante et ✘ un problème de Studio, d'uv ou de chemin. Vérifier aussi qu'il n'y a pas de doublon Roblox_Studio créé par Quick connect. (3) Studio : list_roblox_studios, studio_id, get_studio_state, puis execute_luau en Edit avec version(), StudioService:GetUserId() (doit valoir ≠ 0), StudioLocaleId, PlaceId, GetStatus des 4 racines (SyncedAsRoot attendu), #GetAllInstances() et settings().Studio.ActionOnStopSync. (4) Aller-retour Script Sync. (5) Blender : execute_blender_code (version ≥ 5.1, 5.2 attendue, binary_path, io_scene_fbx actif, une seule copie de l'add-on mcp), puis get_objects_summary. (6) Rapport en français et liste des clics qui restent.",
+  "Test aller-retour de Script Sync. Disque vers Studio : écrire jeux/<Jeu>/ServerScriptService/__VerifSync.server.luau qui affiche un marqueur, attendre environ 2 s, puis vérifier par execute_luau FindFirstChild et GetStatus = SyncedAsDescendant. Studio vers disque : créer par execute_luau un ModuleScript __VerifSync2 dans ReplicatedStorage et vérifier l'apparition de __VerifSync2.luau, ce qui contrôle aussi l'extension .luau. Lancer start_stop_play, retrouver le marqueur dans get_console_output, arrêter. Nettoyer des deux côtés. Tester aussi GetSyncedInstance avec le chemin Windows absolu obtenu par cygpath -w.",
+  "Moins de clics au quotidien. Claude lance Studio lui-même : RobloxStudioBeta.exe --task EditFile --localPlaceFile \"<chemin absolu>\" (dernier dossier %LOCALAPPDATA%\\Roblox\\Versions\\*), détaché via PowerShell Start-Process, car Studio écrit beaucoup sur stdout. Script Sync reprend seul grâce à Auto resume. Blender : start steam://rungameid/365670 (ou blender.exe de steamapps\\common\\Blender) avec l'add-on en Auto Start, et le MCP est prêt sans clic [inféré, à tester].",
+  "Lister les étapes manuelles dans docs/INSTALLATION.md, en français, avec les chemins de menus exacts. Une seule fois : connexion à Studio ; Assistant › … › Manage MCP Servers › Enable Studio as MCP server ; File › Beta Features › Playtest Agent (et New Device Simulator si besoin), Save, redémarrage. Blender : Allow Online Access si demandé, installation de l'extension MCP (Get Extensions « MCP », ou lien glissé deux fois), activation, Auto Start, Start MCP Server. Steam : Properties › Betas › branche v5.2 LTS. Claude Code : login, confiance, approbation MCP. Pour chaque jeu : File › Save to File la première fois, puis Script Sync › Sync to… quatre fois (ServerScriptService, ReplicatedStorage, StarterPlayer › StarterPlayerScripts, StarterPlayer › StarterCharacterScripts) en choisissant jeux/<Jeu>/, et résoudre le dialogue de conflit s'il apparaît. Ces liaisons restent manuelles : InstanceFileSyncService n'a aucune méthode pour en créer.",
+  "Sécurité de Script Sync : conseiller de régler « Keep local files/directories after sync » sur la conservation des fichiers (KeepLocalFiles). verifier-setup lit settings().Studio.ActionOnStopSync et alerte si la valeur est DeleteLocalFiles. Ne jamais supprimer sur disque une racine synchronisée : faire Stop Sync d'abord.",
+  "Règles à transmettre à nouveau-jeu et aux kits. Pas d'attributs ni de tags sur les scripts. Éviter les instances non-script dans les services synchronisés : le serveur crée les RemoteEvents à l'exécution ; les gabarits VFX et les modèles vont dans ServerStorage ou Workspace, ou restent acceptés comme « préservés mais versionnés seulement dans le .rbxlx ». Un .gitkeep dans chaque dossier vide, puisqu'un dossier sans script n'est pas synchronisé. Des noms uniques et valides sous Windows.",
+  "Formulation du piège de require pour les skills : « require met en cache par environnement Luau (documenté). La persistance de cet environnement entre deux appels execute_luau ne l'est pas. Pour tester un module modifié en Edit, cloner tout ReplicatedStorage.Kit dans un Folder temporaire sous ServerStorage, jamais sous un service synchronisé : Script Sync écrirait le clone sur disque et refuse les doublons. Faire require sur le clone, puis Destroy. require(module:Clone()) seul casse script.Parent, qui vaut nil. Pour le comportement en jeu, relancer le playtest, qui part de simulations neuves. »",
+  "Commentaires des kits : les API PluginSecurity (InstanceFileSyncService, StudioDeviceSimulatorService, StudioService:GetUserId, settings().Studio.*) ne s'appellent que via execute_luau, en Edit (ou en Play Client pour le simulateur), jamais dans les Scripts ou LocalScripts du jeu.",
+  "MCP Blender : n'utiliser que le serveur officiel Blender Lab, qui exige Blender ≥ 5.1.0 (5.2 LTS est installée). Claude installe uv avec la commande officielle, fait git clone https://projects.blender.org/lab/blender_mcp.git C:\\blender_mcp (si l'hôte est joignable depuis le PC), puis lance une première fois uv --directory C:\\blender_mcp\\mcp run blender-mcp pour télécharger les dépendances. Interdire uvx blender-mcp, qui installe le paquet communautaire. Ne passer à mcp-for-blender que si l'officiel est cassé, jamais en même temps (même port 9876), et avec l'avertissement CVE. Travailler sur des copies de .blend.",
+  "Steam : épingler la branche LTS dans Betas pour éviter le passage automatique à 5.3. Ce passage changerait de dossier de configuration (extension MCP à réinstaller ou migrer) et pourrait changer l'API Python. verifier-setup avertit si bpy.app.version[:2] ≠ (5, 2).",
+  "Graphify : le présenter comme outil optionnel pour les gros jeux : /graphify jeux/<Jeu>, puis --update. Les sorties vont dans graphify-out/, déjà ignoré par git. Prérequis Windows : Python ≥ 3.10 accessible sous le nom python3 dans Git Bash (à vérifier [inféré] : l'alias Microsoft Store « python3 » peut ouvrir le Store au lieu de Python) et pip install graphifyy (paquet tiers exécuté en local). Ajouter un .graphifyignore qui exclut ReplicatedStorage/Kit/ si l'on veut la carte du jeu seul.",
+  "Emplacement du dépôt sous Windows : un dossier court, sans espaces et hors OneDrive, par exemple C:\\Dev\\Roblox-Dev-Panel [inféré]. Tester tôt si le nom d'utilisateur Windows contient un espace (cmd /c %LOCALAPPDATA%…).",
+  "Langue de Studio : les docs Roblox donnent les libellés anglais. verifier-setup lit StudioService.StudioLocaleId et prévient que les menus peuvent être traduits (fr_FR).",
+  "Sans contrôle, ne pas cumuler Quick connect et .mcp.json. Après un Quick connect, claude mcp list doit montrer un seul Roblox_Studio ; supprimer un doublon de nom différent avec claude mcp remove <nom> --scope <portée>. Supprimer aussi l'ancien serveur open source et son plugin Studio s'ils sont présents [inféré].",
+  ".rbxlx : le starter officiel l'exclut de git, alors que notre layout le place dans jeux/<Jeu>/. À trancher : le versionner en fait la seule sauvegarde des modèles et de StarterGui, qui ne sont pas synchronisés, mais c'est un gros XML qui duplique les scripts. Garder *.rbxlx.lock ignoré.",
+  "Plus tard, en option : luau-lsp analyze, avec les définitions Roblox et un sourcemap.json produit par un script du kit, pour vérifier le code --!strict hors de Studio."
+ ],
+ "incertitudes": [
+  "Format de CLAUDE_PROJECT_DIR sous Windows (backslashes ou non) et comportement de cd ou de bash \"C:\\…\" dans Git Bash : non documentés. Tester le hook sur un .luau dès verifier-setup ; le debug log doit contenir « Hooks: PostToolUse:Edit … finished with status ».",
+  "cmd.exe /c %LOCALAPPDATA%\\Roblox\\mcp.bat quand le chemin contient un espace (nom d'utilisateur) : cmd risque de couper la commande [inféré]. Roblox ne documente pas ce cas ; repli : Quick connect.",
+  "Ce que Quick connect écrit pour Claude Code (portée, nom du serveur) n'est pas documenté : risque de doublon avec .mcp.json.",
+  "Comportement de mcp.bat/StudioMCP quand Studio est fermé au lancement de Claude Code, et détection d'un Studio ouvert plus tard : non documentés. Prévoir /mcp reconnect Roblox_Studio.",
+  "Niveau de sécurité d'execute_luau : mcp.md ne le précise pas. Le « niveau plugin » n'est qu'impliqué, parce que coding-harness.md fait appeler GetStatus (PluginSecurity) via le MCP. Le niveau en Client et Server n'est pas documenté non plus.",
+  "Persistance de l'environnement Luau entre deux appels execute_luau (cache de require) et invalidation après une modification de Source : non documentées.",
+  "Où Studio garde la liaison Script Sync (dans le fichier place ou dans les réglages locaux) : inconnu. On ne sait donc pas si une place gabarit copiée garde ses liens. Le réglage Studio.\"Show FileSyncService\" laisse supposer une instance FileSyncService, absente de la référence API.",
+  "Script Sync figure-t-il encore dans Beta Features ? coding-harness.md (Step 5) le dit, la Full Release de juin 2026 dit le contraire : vérifier dans Studio.",
+  "Liste exacte des outils du serveur Blender Lab : 15 selon un annuaire (add-on v1.0.3), 26 selon le kit communautaire (serveur 1.28.1). Les noms viennent de résumés de recherche : les confirmer avec /mcp une fois connecté. execute_blender_code_for_cli a sans doute besoin du chemin de blender.exe (Steam), non documenté ici.",
+  "Allow Online Access est-il requis pour démarrer le serveur de l'add-on ? Un guide tiers le dit. Libellés exacts « Start MCP Server » et « Auto Start », et choix entre lien glissé deux fois et Get Extensions : non vérifiés, blender.org et projects.blender.org étant injoignables d'ici.",
+  "La page Blender Lab annonce « To be released in Blender 5.2 LTS » : l'add-on est-il désormais embarqué ou listé sur extensions.blender.org ? Non confirmé. Le tutoriel Claude demande Blender 4.2+ alors que le manifeste exige 5.1.0 : la doc semble en retard, sans impact ici.",
+  "Libellé exact de la branche Steam (« v5.2 - Stable - LTS » ou « v5.2 - Stable - Stable ») et date de sortie de Blender 5.3 : non confirmés.",
+  "Sources inaccessibles depuis cette session : academy.claude.com et dev.classmethod.jp (échec DNS ; à autoriser dans les réglages réseau de la session pour vérifier directement), blender.org, projects.blender.org et extensions.blender.org. Le DevForum n'a pas été tenté. Les infos sur Blender Lab et le DevForum viennent de READMEs GitHub tiers (stefancrm, rcollina) et de résumés WebSearch.",
+  "StudioDeviceSimulatorService fonctionne-t-il sans la bêta New Device Simulator ? Non précisé.",
+  "Graphify sous Windows : résolution de python3 dans Git Bash, et analyse par tree-sitter-lua de la syntaxe de types Luau : non vérifiées.",
+  "Rokit demande de redémarrer l'ordinateur ; un simple redémarrage de Claude Code ou du terminal suffit peut-être. Non vérifié.",
+  "Valeur par défaut de Studio.ActionOnStopSync : non documentée, probablement AlwaysAsk.",
+  "Libellés des menus Studio en français : non vérifiés, les docs locales n'existent qu'en en-us.",
+  "L'installeur standalone d'uv utiliserait %USERPROFILE%\\.local\\bin, le même dossier que Claude Code natif (de mémoire) : à vérifier sur le PC."
+ ]
+}

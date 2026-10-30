@@ -1,0 +1,656 @@
+{
+ "area": "modele3d",
+ "facts": [
+  {
+   "sujet": "Limite géométrie import",
+   "fait": "Un maillage individuel ne doit pas dépasser 20 000 triangles (les budgets avatar sont à part). Il doit aussi être watertight (sans trous ni backfaces exposées), sans n-gons (quads si possible), et avoir un volume non nul (pas d'épaisseur 0).",
+   "source": "creator-docs/content/en-us/art/modeling/specifications.md (section Geometry)"
+  },
+  {
+   "sujet": "Limite sommets import",
+   "fait": "Aucune limite de sommets n'est documentée pour l'import 3D. Seul EditableMesh en documente une : 60 000 sommets et 20 000 triangles. Les modèles du Creator Store suivent aussi la règle des 20 000 triangles par mesh. En CSG, un résultat de plus de 20 000 triangles est simplifié à 20 000.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (Limitations) ; parts/models.md ; parts/solid-modeling.md (Behavior details)"
+  },
+  {
+   "sujet": "Limite taille fichiers",
+   "fait": "Aucune taille max de fichier .fbx/.glb n'est documentée localement. Limites voisines documentées : StudioService:PromptImportFileAsync renvoie nil au-delà de 100 Mo, et un fichier place est limité à 100 Mo.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StudioService.yaml ; projects/place-files.md"
+  },
+  {
+   "sujet": "Textures : formats et résolutions",
+   "fait": "Uploads séparés en .png/.jpg/.tga/.bmp ; l'Importer accepte aussi .gif. Maximum 4096×4096. Repères : 256² pour un objet de 5×5 studs, 512² pour 10×10, 1024² pour 20×20. Budget PBR : 256² par volume 2×2×2, 1024² max pour 8×8×8. Un seul matériau par mesh. Contradiction interne : la section UV de la même page donne 1024×1024 comme maximum.",
+   "source": "creator-docs/content/en-us/art/modeling/texture-specifications.md ; studio/importer.md"
+  },
+  {
+   "sujet": "UV",
+   "fait": "Un seul jeu d'UV par composant (Studio n'en accepte pas plusieurs), coordonnées dans l'espace 0:1, chevauchements autorisés. Sans UV mapping (fait hors Studio), un mesh ne peut pas être texturé.",
+   "source": "creator-docs/content/en-us/art/modeling/texture-specifications.md (UV mapping) ; reference/engine/classes/MeshPart.yaml (TextureContent)"
+  },
+  {
+   "sujet": "Formats d'import 3D",
+   "fait": "Formats acceptés : .fbx, .obj, .gltf ; le .glb est cité dans la section hiérarchie. .fbx et .gltf gèrent multi-objets, hiérarchies, textures simples et PBR, cages, rigs, composants avatar, animation et vertex colors. .obj n'est pas listé pour ces fonctions. Le .fbx est recommandé pour accéder à toutes les fonctions d'import.",
+   "source": "creator-docs/content/en-us/studio/importer.md (Supported file types) ; art/modeling/export-requirements.md"
+  },
+  {
+   "sujet": "Hiérarchie après import",
+   "fait": "FBX : un Model racine contenant directement les MeshPart. glTF/GLB : un Model racine contenant un Model par mesh, avec un MeshPart par primitive glTF. Une primitive correspond à un matériau (inférence). Si un nœud et son mesh ont le même nom, l'Importer ajoute _Node à l'un des deux.",
+   "source": "creator-docs/content/en-us/studio/importer.md (glTF import hierarchy)"
+  },
+  {
+   "sujet": "Conversions automatiques par suffixe",
+   "fait": "À l'import, un objet mesh suffixé _Att devient un Attachment, _OuterCage un WrapTarget, la paire _InnerCage/_OuterCage un WrapLayer. Une tête avec données FACS devient FaceControls.",
+   "source": "creator-docs/content/en-us/parts/meshes.md ; art/modeling/index.md"
+  },
+  {
+   "sujet": "Réglages de l'Importer et défauts",
+   "fait": "File General : Import Only As Model=on, Upload to Roblox=on, Import as Package=off, Add to Workspace=on (donne aussi au jeu la permission d'utiliser l'asset), Insert Using Scene Position=off, Set Pivot to Scene Origin=on, Anchored=off, Uses Cage=auto. File Transform : World Forward=Front, World Up=Top. File Geometry : Scale Unit=Studs, Merge Meshes=off, Invert Negative Faces=off. Par objet : Anchored=off, Use Imported Pivot=on, Make Double Sided=off (plus coûteux si activé), Ignore Vertex Colors=off. Presets : Studio Default et Last Imported, avec Save as new / Set as default.",
+   "source": "creator-docs/content/en-us/studio/importer.md (Import settings, Presets)"
+  },
+  {
+   "sujet": "Unités d'import",
+   "fait": "Enum.MeshScaleUnit : Stud=0 (aucune conversion), Meter=1, CM=2, MM=3, Foot=4, Inch=5. L'importeur l'utilise pour convertir en studs. Le réglage Scale Unit vaut Studs par défaut.",
+   "source": "creator-docs/content/en-us/reference/engine/enums/MeshScaleUnit.yaml ; studio/importer.md"
+  },
+  {
+   "sujet": "Réglages Blender recommandés par Roblox",
+   "fait": "Scene > Units : Unit System=None, Rotation=Degrees. Export : Limit to Selected Objects ; en FBX, Apply Scalings=FBX Unit Scale (méthode recommandée, toutes les autres échelles laissées à 1.0) ; Forward=Z Forward, Up=Y Up. Côté Studio : World Forward=Front, World Up=Top, Scale Unit=Stud, Insert Using Scene Position=on. Avec les réglages FBX par défaut de Blender, le modèle arrive beaucoup trop grand. Alternatives citées : Transform Scale=0.01 ou Scene Unit Scale=0.01, toutes deux sources de problèmes. Le glTF ne demande pas ces réglages d'échelle.",
+   "source": "creator-docs/content/en-us/art/blender.md (Configure units, Blender to Studio, Export settings, Adjust scale (FBX))"
+  },
+  {
+   "sujet": "Export FBX Roblox (checklist officielle)",
+   "fait": "Path Mode=Copy + Embed Textures ; Apply Scalings=FBX Unit Scale ; Armature > Add Leaf Bones=off ; Bake Animation=off sauf contenu animé. Une seule piste d'animation par export.",
+   "source": "creator-docs/content/en-us/art/modeling/export-requirements.md ; art/modeling/specifications.md (Animations)"
+  },
+  {
+   "sujet": "Pourquoi le FBX par défaut arrive x100",
+   "fait": "Le code source le confirme. Avec apply_unit_scale=True, unit_scale vaut 100 (units_blender_to_fbx_factor renvoie 100 si system=='NONE', sinon 100*scale_length). En 'FBX_SCALE_NONE' (défaut), la géométrie est multipliée par 100 et UnitScaleFactor=1. En 'FBX_SCALE_UNITS', la géométrie reste en unités Blender et UnitScaleFactor=100. C'est ce mode qui donne 1 unité Blender = 1 stud selon la doc Roblox.",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/export_fbx_bin.py L3542-3552 ; fbx_utils.py L216-217"
+  },
+  {
+   "sujet": "Axes FBX",
+   "fait": "L'opérateur exporte par défaut avec axis_forward='-Z', axis_up='Y' (décorateur orientation_helper). D'après le calcul de la matrice, le défaut envoie l'avant Blender (-Y) vers +Z, c'est-à-dire l'arrière Roblox. 'Z' Forward, que la doc Roblox recommande, l'envoie vers -Z, la face avant Roblox (LookVector). La transformation correspondante est (x,y,z)->(-x,z,y). Inférence, à confirmer par screen_capture.",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py L311 ; https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/io_utils.py (orientation_helper) ; creator-docs/content/en-us/art/blender.md"
+  },
+  {
+   "sujet": "Repères d'échelle",
+   "fait": "1 stud = 28 cm selon la table des unités physiques. Un avatar classique mesure environ 5 studs, un avatar aux proportions humanoïdes 6 à 6,5 studs. Modéliser avec 1 unité Blender = 1 stud.",
+   "source": "creator-docs/content/en-us/physics/units.md ; studio/avatar-settings.md"
+  },
+  {
+   "sujet": "Import sans dialogue : outils MCP",
+   "fait": "Aucun outil MCP n'importe un fichier 3D local. insert_asset exige un ID d'asset numérique déjà en ligne (models, meshes, images, audio, video, animations, packages). upload_image n'accepte que des URL HTTP. store_image charge une image locale et renvoie une URI destinée à d'autres outils (référence pour generate_procedural_model). Les autres outils font de la génération, du script, du Luau ou de l'inspection.",
+   "source": "creator-docs/content/en-us/studio/mcp.md"
+  },
+  {
+   "sujet": "Import sans dialogue : API plugin",
+   "fait": "StudioService:PromptImportFileAsync(fileTypeFilter) et PromptImportFilesAsync (PluginSecurity, Yields) ouvrent toujours un sélecteur de fichiers OS et renvoient des File (≤100 Mo) ; leurs versions sans Async sont Deprecated. File:GetBinaryContents() (PluginSecurity, AssetRead) renvoie les octets bruts. File:GetTemporaryId() renvoie un rbxtemp://, valable pour la session seulement et non partagé en Team Create. Plugin:ImportFbxRigAsync(isR15) et ImportFbxAnimationAsync(rigModel,isR15) (PluginSecurity) ouvrent eux aussi un dialogue. PluginManagerInterface:ExportPlace/ExportSelection ne font que de l'export .obj, via un dialogue de sauvegarde (filePath ignoré).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StudioService.yaml ; File.yaml ; Plugin.yaml ; PluginManager.yaml ; PluginManagerInterface.yaml"
+  },
+  {
+   "sujet": "Import sans dialogue : recherche exhaustive",
+   "fait": "Grep de reference/engine/classes : aucune classe AssetImportService ni AssetImportSession documentée. Les seules méthodes contenant Import sont AssetService:PromptImportAnimationClipFromVideoAsync, Plugin:ImportFbx* et StudioService:PromptImportFile*. Une éventuelle classe interne non documentée n'est pas utilisable de façon fiable (inférence).",
+   "source": "grep -E 'Import' creator-docs/content/en-us/reference/engine/classes/*.yaml"
+  },
+  {
+   "sujet": "Import sans dialogue : CLI",
+   "fait": "La CLI Studio propose --task EditPlace/EditPlaceRevision/EditFile/RunScript/TryAsset (TryAsset par assetId), --api/--fullApi/--apiV2, --openScriptPath. RunScript exécute un .luau avec les permissions du Command Bar. Aucun argument d'import 3D.",
+   "source": "creator-docs/content/en-us/studio/cli.md"
+  },
+  {
+   "sujet": "Import sans dialogue : Script Sync",
+   "fait": "Script Sync ne synchronise que Script, LocalScript, ModuleScript et Folder ; les autres instances sont ignorées. Limites : 10 000 scripts par racine, 128 racines. C'est une beta (File > Beta Features). C'est le seul canal disque vers Studio sans clic : un mesh ne peut y passer que sous forme de données Luau dans un ModuleScript.",
+   "source": "creator-docs/content/en-us/scripting/sync.md (Limits, Key tips) ; ai/coding-harness.md (Step 5)"
+  },
+  {
+   "sujet": "Reimport",
+   "fait": "Le Reimport met à jour un Model importé sans recréer les instances. Commande : clic droit > Reimport ou Alt+Shift+R. Le chemin, le preset et la cible d'upload sont mémorisés localement par appareil (jamais dans le fichier place, via un Reimport ID). Correspondance par path/name des meshes ; CollisionFidelity et RenderFidelity sont préservés. Les textures sont détectées par suffixe : color/col/diffuse/albedo/base, metal/metallic/mtl, rough/roughness/rgh, normal/nor/nrm, emissive/emission/glow…",
+   "source": "creator-docs/content/en-us/art/modeling/reimport.md"
+  },
+  {
+   "sujet": "Upload sans prompt",
+   "fait": "AssetService:CreateAssetAsync(object, assetType, requestParameters?) : « can only be used in locally loaded plugins and uploads assets without prompting first ». Types acceptés : Model, Plugin, Mesh (racine EditableMesh), Image (EditableImage), Audio. Renvoie (Enum.CreateAssetResult, assetId). CreateAssetVersionAsync(object, assetType, assetId, params) publie une nouvelle version. Capability AssetCreateUpdate. Le contexte Open Cloud Luau Execution est aussi supporté.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "sujet": "Plugin Blender Roblox",
+   "fait": "Le plugin Blender officiel repose sur Open Cloud : il est exclu par les contraintes du projet (et n'a pas de MCP).",
+   "source": "creator-docs/content/en-us/art/modeling/roblox-blender-plugin.md"
+  },
+  {
+   "sujet": "EditableMesh : création",
+   "fait": "AssetService:CreateEditableMesh(options?) n'a aucune option et renvoie nil si le budget mémoire de l'appareil est épuisé (capability DynamicGeneration). AssetService:CreateEditableMeshAsync(content, {FixedSize=true par défaut}) part d'un asset, d'un MeshPart.MeshContent ou d'un autre EditableMesh. Un mesh FixedSize consomme moins de mémoire mais interdit l'ajout et la suppression. Permissions : asset possédé ou partagé (propriétaire du jeu, utilisateur Studio, joueur côté client, ou rôle de groupe), sinon erreur.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml ; EditableMesh.yaml (Permissions, Fixed-size meshes)"
+  },
+  {
+   "sujet": "EditableMesh : affichage et collision",
+   "fait": "Un EditableMesh s'affiche via AssetService:CreateMeshPartAsync(Content.fromObject(em), {CollisionFidelity, RenderFidelity, FluidFidelity}) (Yields). Défauts : Default, Automatic, Automatic. MeshPart:ApplyMesh(src) copie MeshContent, TextureContent, RenderFidelity, CollisionFidelity (avec sa géométrie), FluidFidelity et MeshSize. Les changements visuels sont immédiats ; la collision ne se recalcule qu'en refaisant CreateMeshPartAsync + ApplyMesh, à faire en fin d'édition. Plusieurs MeshPart peuvent référencer le même EditableMesh.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (Creation and display) ; AssetService.yaml ; MeshPart.yaml"
+  },
+  {
+   "sujet": "EditableMesh : limites",
+   "fait": "60 000 sommets et 20 000 triangles par EditableMesh ; un quad compte pour 2 triangles. Dépasser ces limites lève une erreur (AddVertex échoue à 60 000). Un mesh flat non soudé de 20 000 triangles utilise exactement 60 000 sommets.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (Limitations, AddVertex)"
+  },
+  {
+   "sujet": "EditableMesh : attributs",
+   "fait": "La position est stockée par sommet ; normale, UV et couleur+alpha par coin de face, avec des IDs stables (non contigus, à itérer via GetVertices/GetFaces). AddFace accepte 3 ou 4 IDs ; AddTriangle 3. Un coin de sommet déjà utilisé réutilise les attributs existants (lissage). Un sommet neuf reçoit une normale auto, un UV (0,0) et du blanc. Pour créer des seams : AddNormal()/AddUV/AddColor puis SetFaceNormals/SetFaceUVs/SetFaceColors. Ordre anti-horaire = face avant ; MeshPart.DoubleSided pour afficher les deux faces.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (Stable IDs, Split vertex attributes, Winding, AddFace)"
+  },
+  {
+   "sujet": "EditableMesh : batch",
+   "fait": "BatchAdd(Enum.MeshAttribute.Vertex|Normal|UV|Color|Face, data[, alphas]) renvoie les IDs dans l'ordre de l'entrée. BatchSetValues(ids, values), BatchSetFaceAttributes(faceIds, {{ids…}}) et BatchGet*. La doc qualifie le batch de « typically much more performant » que les appels unitaires. Un ID invalide arrête le traitement à cet endroit.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (Batching, BatchAdd) ; enums/MeshAttribute.yaml"
+  },
+  {
+   "sujet": "EditableMesh : mémoire",
+   "fait": "Budgets mémoire stricts côté client, non chiffrés dans la doc ; le serveur, Studio et les plugins sont illimités. FixedSize et le multi-référencement réduisent la mémoire. Destroy() libère la mémoire immédiatement.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (Memory limits, Destroy)"
+  },
+  {
+   "sujet": "EditableMesh : jeux publiés",
+   "fait": "Désactivé par défaut dans un jeu publié. Activation : Creator Dashboard > Configure > Settings > Enable Mesh / Image APIs, ou dans Studio Experience Settings > Security > Allow Mesh / Image APIs, après lecture des Terms of Use. Aucune propriété scriptable correspondante trouvée : c'est un clic manuel unique.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml ; EditableImage.yaml ; grep YAML négatif"
+  },
+  {
+   "sujet": "EditableMesh : réplication",
+   "fait": "Les valeurs Content.Object ne sont pas répliquées. Un Instance serveur qui référence un EditableMesh ou EditableImage apparaît chez le client comme un placeholder inutilisable (damier cyan/magenta). Doc : « do not use EditableImage or EditableMesh as Content on the server on an Instance that can replicate to clients ». GenerationService le confirme : « editable meshes are not replicated ».",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/Content.yaml (Warning) ; reference/engine/classes/GenerationService.yaml (LoadGeneratedMeshAsync)"
+  },
+  {
+   "sujet": "Contenu éphémère DataModel",
+   "fait": "AssetService:CreateDataModelContentAsync(content, options?) accepte uniquement un Content qui enveloppe un EditableMesh ou un EditableImage. Il renvoie (Enum.CreateContentResult, Content de type Opaque), décrit comme « ephemeral, DataModel-scoped ». Résultat StorageLimitExceeded si le budget de stockage serveur est épuisé. Capability DynamicGeneration. La doc locale ne dit rien de sa réplication ni de sa persistance.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml ; enums/CreateContentResult.yaml ; enums/ContentSourceType.yaml"
+  },
+  {
+   "sujet": "EditableMesh : persistance à la sauvegarde",
+   "fait": "La doc locale ne dit rien explicitement. EditableMesh hérite d'Object (pas d'Instance) et MeshContent ne peut que le référencer : pas de sérialisation dans le place (inférence). Annonce beta sur le devforum (lue via un résumé de recherche web, devforum injoignable depuis cette session) : « In order to persist the changes, you would need to publish the EditableMesh or the newly created MeshPart instance and get back an asset ID. »",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml (inherits Object) ; https://devforum.roblox.com/t/2725284"
+  },
+  {
+   "sujet": "MeshPart : propriétés en lecture seule",
+   "fait": "MeshContent et MeshId sont en écriture NotAccessibleSecurity, plugins compris. Il faut passer par AssetService:CreateMeshPartAsync, InsertService:CreateMeshPartAsync(meshId, collisionFidelity, renderFidelity) ou ApplyMesh. TextureContent et TextureID sont en écriture None : modifiables en jeu, avec une asset URI ou un EditableImage (rafraîchi en direct).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/MeshPart.yaml ; InsertService.yaml"
+  },
+  {
+   "sujet": "Couleurs de faces et MeshPart.Color",
+   "fait": "Pour les MeshPart issus du solid modeling, Color vaut blanc et les couleurs de faces sont multipliées par BasePart.Color. Hypothèse : même comportement pour les vertex colors d'un EditableMesh ; garder Color=blanc.",
+   "source": "creator-docs/content/en-us/parts/solid-modeling.md (Colors and UVs)"
+  },
+  {
+   "sujet": "EditableImage",
+   "fait": "Taille max 1024×1024, non redimensionnable. Un seul EditableImage affiché mis à jour par frame. WritePixelsBuffer(position, size, buffer RGBA 4 octets). Mêmes permissions, même toggle publié et mêmes budgets client qu'EditableMesh.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableImage.yaml"
+  },
+  {
+   "sujet": "Encodage de données",
+   "fait": "EncodingService:Base64Decode(buffer) et Base64Encode ; CompressBuffer et DecompressBuffer avec Enum.CompressionAlgorithm.Zstd comme seul algorithme. Sécurité None, thread-safe : utilisable par le kit en jeu. buffer.fromstring convertit une chaîne en buffer.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EncodingService.yaml ; enums/CompressionAlgorithm.yaml"
+  },
+  {
+   "sujet": "Cache de require",
+   "fait": "Doc : un ModuleScript « run once and only once per Luau environment » et renvoie la même valeur aux appels suivants. Script, LocalScript et Command Bar sont des environnements séparés. Inférences : modifier Source ne relance pas le module dans le même environnement ; require(module:Clone()) force une exécution neuve, mais script.Parent vaut nil dans le clone tant qu'il n'est pas parenté.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/ModuleScript.yaml ; scripting/module.md"
+  },
+  {
+   "sujet": "Sécurité d'execute_luau",
+   "fait": "Indice indirect : le guide coding-harness fait exécuter par l'agent, via MCP, game:GetService('InstanceFileSyncService'):GetStatus(instance), alors que la méthode est PluginSecurity. Le contexte Edit d'execute_luau a donc au moins le niveau PluginSecurity. Aucune doc ne dit si ce contexte compte comme « locally loaded plugin ».",
+   "source": "creator-docs/content/en-us/ai/coding-harness.md (Step 10) ; reference/engine/classes/InstanceFileSyncService.yaml"
+  },
+  {
+   "sujet": "generate_mesh",
+   "fait": "MCP : « Generates a textured 3D mesh from a text prompt using AI », produit un MeshPart texturé. Assistant : prompt texte OU image (pas les deux) ; une Part sélectionnée sert de boîte englobante (taille et position) ; nombre max de triangles optionnel, 10 000 par défaut (plus bas = plus low-poly) ; segmentation jusqu'à 8 parties. Conseils de prompt : nommer l'objet puis ajouter les détails, sans fond, angle de caméra, éclairage ni « high quality/4K ».",
+   "source": "creator-docs/content/en-us/studio/mcp.md ; assistant/guide.md (Meshes, Segmentation) ; ai/accelerated-workflows.md ; assistant/prompt-engineering.md"
+  },
+  {
+   "sujet": "GenerationService (moteur)",
+   "fait": "Repose sur le modèle Cube 3D. GenerateModelAsync(inputs{TextPrompt, Image (Content), Size, MaxTriangles, GenerateTextures=true}, schema{PredefinedSchema 'Car5'|'Body1' ou SchemaDefinition{Groups}}) renvoie (Model, métadonnées) ; les objets générés en jeu sont répliqués à tous. GenerateMeshAsync est marqué « scheduled for future deprecation » (appel serveur) et LoadGeneratedMeshAsync (client) renvoie un EditableMesh non répliqué. SegmentMeshAsync s'appelle en Studio uniquement (edit ou plugin) et exige la permission d'édition. Capability DynamicGeneration ; un rate limit par minute existe.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/GenerationService.yaml ; parts/model-generation.md"
+  },
+  {
+   "sujet": "generate_procedural_model",
+   "fait": "Construit un ProceduralModel à partir de primitives (blocs, sphères, cylindres, wedges) avec des attributs configurables ; supporte images de référence et schémas de parties. wait_job_finished attend la fin du job. Limite Assistant : 50 modèles procéduraux par fenêtre glissante de 24 h. Image de référence : .png, bonne lumière, fond simple, vue isométrique ou 3/4, éviter le style low-poly, plusieurs vues possibles dans une même image. Expliciter dans le prompt les paramètres voulus.",
+   "source": "creator-docs/content/en-us/studio/mcp.md ; assistant/guide.md (Procedural models) ; assistant/prompt-engineering.md"
+  },
+  {
+   "sujet": "ProceduralModel (éditable et persistant)",
+   "fait": "Hérite de Model. Generator pointe un ModuleScript qui expose Attributes et OnGenerate(params{Size, Attributes, Pause}, targetContainer). Régénère quand Size, les attributs, le code source ou le sandboxing changent ; le résultat va dans un GeneratedFolder (SetPrimaryPart). Méthodes ForceGeneration() et WaitForGenerationAsync() ; erreurs dans GenerationError. Fonctionne en édition comme en jeu. Limites : pas dans un Actor, pas convertible en package, joints des draggers perdus à la régénération. Tout est Instance + Luau, donc persiste et se modifie (inférence).",
+   "source": "creator-docs/content/en-us/parts/procedural-models.md ; reference/engine/classes/ProceduralModel.yaml ; GeneratedFolder.yaml"
+  },
+  {
+   "sujet": "generate_material",
+   "fait": "Crée un MaterialVariant et renvoie le matériau de base et le nom du variant, à appliquer via BasePart.Material + BasePart.MaterialVariant. Le Material Generator produit des images tuilables (Studs Per Tile, Organic, Base Material pour les propriétés physiques) ; écrire « grayscale » dans le prompt rend le matériau teintable. Un MaterialVariant ne fonctionne que sous MaterialService.",
+   "source": "creator-docs/content/en-us/studio/mcp.md ; studio/material-generator.md ; reference/engine/classes/MaterialVariant.yaml"
+  },
+  {
+   "sujet": "Texture Generator",
+   "fait": "Disponible via l'outil Studio, la commande Assistant /generate_texture « ou via Roblox Studio MCP », mais aucun outil n'apparaît dans le tableau de mcp.md. Mode Fast : diffuse 1K posée en texture ID. Mode Quality : PBR 4K via un SurfaceAppearance. Exige un mesh sélectionné ; ne pas modifier l'asset pendant la génération ; un Model reçoit une texture par MeshPart.",
+   "source": "creator-docs/content/en-us/studio/texture-generator.md"
+  },
+  {
+   "sujet": "Segmentation de meshes importés",
+   "fait": "Commande Assistant /segment_mesh sur un MeshPart importé, jusqu'à 5 noms de parties par passe (relancer pour en faire plus). Preview précoce ; noms recommandés selon le type d'objet.",
+   "source": "creator-docs/content/en-us/assistant/guide.md (Segment imported meshes)"
+  },
+  {
+   "sujet": "Build (mobile)",
+   "fait": "ai/build.md décrit Build, un outil mobile pour jeux 2D/2.5D, hors sujet ici. Modifier un jeu Build dans Studio le convertit définitivement en jeu Studio.",
+   "source": "creator-docs/content/en-us/ai/build.md"
+  },
+  {
+   "sujet": "CollisionFidelity",
+   "fait": "Valeurs : Box (petits objets, non interactifs), Hull (enveloppe convexe), Default (décomposition convexe voxel, gère le concave), PreciseConvexDecomposition (HACD, le plus coûteux), Tunable (+CollisionPrecision 0..1, écriture PluginSecurity ; précision par défaut choisie selon la taille). Propriété « cannot be read or manipulated by scripts during runtime », NotReplicated. En jeu, la fixer via l'option de CreateMeshPartAsync.",
+   "source": "creator-docs/content/en-us/parts/meshes.md ; reference/engine/classes/TriangleMeshPart.yaml ; enums/CollisionFidelity.yaml"
+  },
+  {
+   "sujet": "Collisions et performance",
+   "fait": "Box pour les petites pièces ancrées ; Box ou Hull pour les petits et moyens objets ; collisions custom en parts invisibles pour les grands meshes complexes. Pour le décor, CanCollide, CanTouch et CanQuery à false, plus Box ou Hull, car la géométrie de collision reste stockée en mémoire. Default et Precise coûtent nettement plus de mémoire (PhysicsParts). Le filtre Explorer CollisionFidelity=PreciseConvexDecomposition permet de les compter.",
+   "source": "creator-docs/content/en-us/performance-optimization/improve.md (Physics computation, Physics memory usage)"
+  },
+  {
+   "sujet": "RenderFidelity",
+   "fait": "Automatic (défaut) donne un LOD selon la distance : Highest sous 250 studs, Medium de 250 à 500, Lowest au-delà de 500. Precise force toujours le plus haut niveau ; Performance sacrifie l'apparence si nécessaire. Trop de meshes en Precise pèse sur les performances. NotReplicated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/MeshPart.yaml ; enums/RenderFidelity.yaml ; performance-optimization/improve.md"
+  },
+  {
+   "sujet": "BasePart : flags",
+   "fait": "Anchored : immobile face à la physique ; un mesh importé est non ancré par défaut et tombe à l'exécution. CanQuery ne prend effet que si CanCollide=false. CanTouch=false + CanCollide=false apporte un petit gain : aucun calcul de collision. CastShadow n'est pas un réglage de performance, sauf usage ciblé (risque d'artefacts). Taille de part : 0.001 à 2048 studs, physique minimale 0.05.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/BasePart.yaml (Anchored, CanCollide, CanQuery, CanTouch, CastShadow, Size)"
+  },
+  {
+   "sujet": "Instancing des draw calls",
+   "fait": "Des meshes au MeshContent identique sont rendus en un seul draw call si leurs SurfaceAppearance sont identiques, sinon leurs TextureContent, sinon leurs matériaux. Importer chaque mesh unique une fois puis le dupliquer dans Studio ; ne pas importer une scène entière, ce qui duplique les asset IDs. Packages recommandés pour la réutilisation.",
+   "source": "creator-docs/content/en-us/performance-optimization/improve.md (Draw calls, Mitigation)"
+  },
+  {
+   "sujet": "Model : pivot et PrimaryPart",
+   "fait": "PrimaryPart sert pour les modèles soudés ou physiques. Un modèle statique ancré n'en a pas besoin et n'en tire aucun bénéfice. WorldPivot fixe le pivot en l'absence de PrimaryPart ; avant son premier réglage, le pivot est le centre de la boîte englobante. Méthodes : PivotTo, ScaleTo (facteur > 0), GetBoundingBox, GetExtentsSize. SetPrimaryPartCFrame et GetModelCFrame sont Deprecated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Model.yaml ; PVInstance.yaml ; parts/models.md"
+  },
+  {
+   "sujet": "StreamingEnabled",
+   "fait": "Le streaming ne concerne que les descendants de Workspace. ModelStreamingMode : Default, Atomic, Persistent, PersistentPerPlayer, Nonatomic ; à régler dans Studio ou un Script, jamais dans un LocalScript. Atomic transmet le modèle en bloc ; Persistent est réservé aux cas rares. LevelOfDetail=SLIM exige StreamingEnabled ; StreamingMesh ne supporte pas les textures.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Model.yaml ; workspace/streaming/index.md ; workspace/streaming/slim.md"
+  },
+  {
+   "sujet": "SurfaceAppearance : cartes",
+   "fait": "5 cartes : ColorMap (albedo RGB 24 bits, alpha possible), NormalMap (OpenGL, tangent space, mesh avec tangentes obligatoires), RoughnessMap, MetalnessMap et EmissiveMaskContent (gris 8 bits), plus EmissiveStrength (0-40 pour le Marketplace) et EmissiveTint. AlphaMode : Overlay (défaut), Transparency, TintMask, Opaque (beta). Color est une teinte multiplicative. Le SurfaceAppearance remplace TextureID ; s'il coexiste avec un MaterialVariant, ses cartes l'emportent.",
+   "source": "creator-docs/content/en-us/art/modeling/surface-appearance.md ; texture-specifications.md ; reference/engine/classes/SurfaceAppearance.yaml ; parts/meshes.md"
+  },
+  {
+   "sujet": "SurfaceAppearance : sécurité",
+   "fait": "ColorMap, NormalMap, RoughnessMap et MetalnessMap (ContentId) sont en lecture/écriture PluginSecurity ; les variantes *MapContent et EmissiveMaskContent en écriture PluginSecurity. AlphaMode, Color, EmissiveStrength et EmissiveTint sont en None. Hors plugin, il faut AssetService:CreateSurfaceAppearanceAsync(map de EditableImage) ; les EditableImage ne peuvent plus être échangés ensuite.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/SurfaceAppearance.yaml ; AssetService.yaml"
+  },
+  {
+   "sujet": "Espaces couleur Blender",
+   "fait": "La doc Roblox demande la normal map en NonColor dans Blender ; elle repasse en sRGB quand on remplace la texture. Branchements : Base Color pour la couleur, Metallic, Roughness, et Normal via un nœud Normal Map. Albedo en sRGB, cartes de données en Non-Color (inférence standard PBR).",
+   "source": "creator-docs/content/en-us/art/characters/creating/blender-configurations.md L72 ; art/modeling/assign-textures.md"
+  },
+  {
+   "sujet": "Transparence",
+   "fait": "Avec AlphaMode=Transparency : MeshPart.Transparency=0 donne une découpe nette avec occlusion correcte ; ≥0.02 donne des dégradés doux mais ne supporte pas tous les effets.",
+   "source": "creator-docs/content/en-us/art/modeling/surface-appearance.md (Transparency)"
+  },
+  {
+   "sujet": "Vertex painting",
+   "fait": "Ajouter un color attribute avec Domain=Vertex et Data Type=Color. Courant en style stylisé : économise mémoire texture et draw calls ; se combine avec les matériaux par défaut, les MaterialVariant et les SurfaceAppearance. L'Importer lit les vertex colors FBX et glTF.",
+   "source": "creator-docs/content/en-us/art/blender.md (Vertex painting) ; studio/importer.md"
+  },
+  {
+   "sujet": "Solid modeling sur meshes",
+   "fait": "GeometryService UnionAsync, SubtractAsync, IntersectAsync, SweepPartAsync et FragmentAsync fonctionnent en jeu, dans un plugin et en Studio. Le CSG sur meshes, sweep et fragment est une beta (Solid Modeling On Meshes). Géométrie watertight exigée. Côté client : seulement sur des objets créés par le client, sans réplication.",
+   "source": "creator-docs/content/en-us/parts/solid-modeling.md"
+  },
+  {
+   "sujet": "FBX Blender : opérateur",
+   "fait": "Opérateur bpy.ops.export_scene.fbx (class ExportFBX, add-on io_scene_fbx version 5.15.0). Dans le menu, l'import Python s'appelle « FBX (.fbx) (Legacy) ». Appelé par script, il exécute directement execute() sans dialogue ; filepath obligatoire sinon Exception('filepath not set').",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py L5-17, L312-316, L599-603, L716-720"
+  },
+  {
+   "sujet": "FBX Blender : propriétés et défauts",
+   "fait": "filepath='' ; check_existing=True (caché) ; use_selection=False ; use_visible=False ; use_active_collection=False ; collection='' (exporte une collection sans dépendre de la sélection) ; global_scale=1.0 (0.001-1000) ; apply_unit_scale=True. apply_scale_options : FBX_SCALE_NONE (défaut, premier item), FBX_SCALE_UNITS, FBX_SCALE_CUSTOM, FBX_SCALE_ALL. use_space_transform=True ; bake_space_transform=False (expérimental) ; object_types={EMPTY,CAMERA,LIGHT,ARMATURE,MESH,OTHER} ; use_mesh_modifiers=True ; use_mesh_modifiers_render=True. mesh_smooth_type : 'OFF' (défaut, Normals Only), FACE, EDGE, SMOOTH_GROUP. colors_type : 'SRGB' (défaut), NONE, LINEAR. prioritize_active_color=False ; use_subsurf=False ; use_mesh_edges=False ; use_tspace=False (tris/quads uniquement) ; use_triangles=False ; use_custom_props=False ; add_leaf_bones=True ; primary_bone_axis='Y' ; secondary_bone_axis='X' ; use_armature_deform_only=False ; armature_nodetype='NULL' ; bake_anim=True (+use_all_bones, use_nla_strips, use_all_actions, force_startend_keying=True, step=1.0, simplify_factor=1.0) ; embed_textures=False (COPY uniquement) ; batch_mode='OFF' ; use_batch_own_dir=True ; use_metadata=True (caché) ; axis_forward='-Z' ; axis_up='Y'.",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py L311-570 ; https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/io_utils.py (ExportHelper, orientation_helper)"
+  },
+  {
+   "sujet": "FBX Blender : path_mode",
+   "fait": "path_mode=path_reference_mode : 'AUTO' (défaut), ABSOLUTE, RELATIVE, MATCH, STRIP, COPY. embed_textures n'agit qu'avec 'COPY'.",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/io_utils.py L539-554 ; blender-src/scripts/addons_core/io_scene_fbx/export_fbx_bin.py"
+  },
+  {
+   "sujet": "glTF Blender (absent du sparse)",
+   "fait": "bpy.ops.export_scene.gltf. export_format : 'GLB' (défaut, index 0) ou 'GLTF_SEPARATE'. export_yup=True ; export_apply=False (modificateurs non appliqués par défaut) ; export_tangents=False ; export_normals=True ; export_texcoords=True. export_vertex_color='MATERIAL' (défaut ; aussi ACTIVE, NAME, NONE) : exporte la couleur seulement si le matériau l'utilise. export_materials='EXPORT' ; export_image_format='AUTO' ; export_animations=True ; use_selection=False ; collection='' ; export_draco_mesh_compression_enable=False.",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/addons_core/io_scene_gltf2/__init__.py L327-692, L1888-1904"
+  },
+  {
+   "sujet": "transform_apply",
+   "fait": "bpy.ops.object.transform_apply(location=True, rotation=True, scale=True, properties=True, corrective_flip_normals=True, isolate_users=False [caché]). Poll ED_operator_objectmode : mode Objet requis.",
+   "source": "blender-src/source/blender/editors/object/object_transform.cc L1190-1225"
+  },
+  {
+   "sujet": "origin_set",
+   "fait": "bpy.ops.object.origin_set(type, center). type : 'GEOMETRY_ORIGIN' (valeur 0, défaut), 'ORIGIN_GEOMETRY', 'ORIGIN_CURSOR', 'ORIGIN_CENTER_OF_MASS', 'ORIGIN_CENTER_OF_VOLUME'. center : 'MEDIAN' (défaut) ou 'BOUNDS'. Agit sur les objets sélectionnés éditables ; poll ED_operator_scene_editable.",
+   "source": "blender-src/source/blender/editors/object/object_transform.cc L1272-1277, L1877-1934"
+  },
+  {
+   "sujet": "Merge by Distance",
+   "fait": "bpy.ops.mesh.remove_doubles(threshold=1e-4 (1e-6..50), use_centroid=True, use_unselected=False, use_sharp_edge_from_normals=False). Mode Édition requis (ED_operator_editmesh).",
+   "source": "blender-src/source/blender/editors/mesh/editmesh_tools.cc L3747-3786"
+  },
+  {
+   "sujet": "Recalcul des normales",
+   "fait": "bpy.ops.mesh.normals_make_consistent(inside=False), libellé « Recalculate Normals », mode Édition.",
+   "source": "blender-src/source/blender/editors/mesh/editmesh_tools.cc L2711+"
+  },
+  {
+   "sujet": "Triangulation (opérateur et modificateur)",
+   "fait": "bpy.ops.mesh.quads_convert_to_tris(quad_method='BEAUTY', ngon_method='BEAUTY'), mode Édition. Modificateur : obj.modifiers.new(name, type='TRIANGULATE') donne un TriangulateModifier avec quad_method (BEAUTY, FIXED, FIXED_ALTERNATE, SHORTEST_DIAGONAL, LONGEST_DIAGONAL), ngon_method (BEAUTY, CLIP), min_vertices (≥4) et keep_custom_normals.",
+   "source": "blender-src/source/blender/editors/mesh/editmesh_tools.cc L5584-5606 ; makesrna/intern/rna_modifier.cc L449-490, ~L7030-7060 ; rna_object.cc L2548-2560"
+  },
+  {
+   "sujet": "Decimate",
+   "fait": "Modificateur type 'DECIMATE' : decimate_type COLLAPSE, UNSUBDIV ou DISSOLVE ; ratio de 0 à 1 (Collapse uniquement) ; iterations ; angle_limit ; use_collapse_triangulate ; use_symmetry/symmetry_axis ; face_count en lecture seule (faces après réduction).",
+   "source": "blender-src/source/blender/makesrna/intern/rna_modifier.cc L3359-3440"
+  },
+  {
+   "sujet": "Appliquer les modificateurs",
+   "fait": "bpy.ops.object.modifier_apply(modifier='', report=False, merge_customdata=True, single_user=False [caché], all_keyframes=False [caché], use_selected_objects=False [caché]). Sans opérateur : bpy.data.meshes.new_from_object(obj_evalué, preserve_all_data_layers=False, depsgraph=None) renvoie la géométrie finale avec modificateurs ; ou Object.to_mesh(preserve_all_data_layers, depsgraph), mesh temporaire, puis to_mesh_clear().",
+   "source": "blender-src/source/blender/editors/object/object_modifier.cc (OBJECT_OT_modifier_apply, L1388-1397, L1578-1590) ; makesrna/intern/rna_main_api.cc L1159-1186 ; rna_object_api.cc L1081-1105"
+  },
+  {
+   "sujet": "Join et convert",
+   "fait": "bpy.ops.object.join() ne prend aucun paramètre : il joint les objets sélectionnés dans l'actif. bpy.ops.object.convert(target='MESH', keep_original=False, merge_customdata=True, …).",
+   "source": "blender-src/source/blender/editors/object/object_add.cc L4896, L5528-5541"
+  },
+  {
+   "sujet": "bmesh : primitives",
+   "fait": "Signatures : bmesh.ops.create_cube(bm, size, matrix, calc_uvs) avec size = arête ; create_cone(bm, cap_ends, cap_tris, segments, radius1, radius2, depth, matrix, calc_uvs) avec depth = longueur totale ; create_uvsphere(bm, u_segments, v_segments, radius, matrix, calc_uvs) ; create_icosphere(bm, subdivisions, radius, matrix, calc_uvs) ; create_grid(bm, x_segments, y_segments, size, matrix, calc_uvs) avec size = demi-largeur (sommets de -size à +size) ; create_circle(bm, cap_ends, cap_tris, segments, radius, matrix, calc_uvs). Toutes renvoient {'verts': [...]}. calc_uvs n'agit que si une couche UV existe déjà.",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/bmesh/intern/bmesh_opdefines.cc L2154-2370 ; .../bmesh/operators/bmo_primitive.cc L719-750, L1363-1370, L1617-1639"
+  },
+  {
+   "sujet": "bmesh : nettoyage",
+   "fait": "bmesh.ops.triangulate(bm, faces, quad_method, ngon_method) : enums 'BEAUTY', 'FIXED', 'ALTERNATE', 'SHORT_EDGE', 'LONG_EDGE' et 'BEAUTY', 'EAR_CLIP', noms différents de ceux du modificateur ; sorties faces.out, edges.out, face_map.out, face_map_double.out. bmesh.ops.remove_doubles(bm, verts, use_connected, dist). bmesh.ops.recalc_face_normals(bm, faces).",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/bmesh/intern/bmesh_opdefines.cc L215, L474-500, L1610-1665"
+  },
+  {
+   "sujet": "bmesh : API de base",
+   "fait": "bmesh.new(*, use_operators=True) ; bm.from_mesh(mesh, *, face_normals=True, vertex_normals=True, use_shape_key=False, shape_key_index=0) ; bm.to_mesh(mesh) écrit dans un Mesh existant ; bm.free() ; bm.calc_loop_triangles() renvoie une liste de triplets de BMLoop. Couches de coin : bm.loops.layers.color (BYTE_COLOR), .float_color (FLOAT_COLOR), .uv (FLOAT2).",
+   "source": "blender-src/source/blender/python/bmesh/bmesh_py_api.cc L39-45 ; bmesh_py_types.cc L1355, L1514-1527, L2252-2260, L3955-3970 ; bmesh_py_types_customdata.cc L99-135, L225-385"
+  },
+  {
+   "sujet": "Color attributes 5.2",
+   "fait": "mesh.color_attributes.new(name, type, domain), trois paramètres obligatoires. type : 'BYTE_COLOR' ou 'FLOAT_COLOR'. domain : 'POINT' ou 'CORNER'. Le premier attribut couleur devient actif et par défaut. Valeurs : .data[i].color (scene linear) et .color_srgb (sRGB). Accès en masse : foreach_get/foreach_set. Mesh.vertex_colors est Deprecated (legacy).",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/makesrna/intern/rna_attribute.cc L32-52, L100-107, L250-253, L826-866, L1536-1600, L2019-2045, L2298-2310 ; blender-src/source/blender/makesrna/intern/rna_mesh.cc L3141-3156 ; blender-src/doc/python_api/examples/bpy.types.Attribute.0.py"
+  },
+  {
+   "sujet": "Comptage des triangles",
+   "fait": "mesh.calc_loop_triangles() (« supports editmode too »), puis len(mesh.loop_triangles). MeshLoopTriangle expose vertices, loops, polygon_index, normal, split_normals, area, index, material_index, use_smooth. Pour le compte final avec modificateurs, travailler sur l'objet évalué via to_mesh. mesh.calc_tangents(uvmap='') vérifie l'espace tangent.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_mesh.cc L2154-2210, L3048-3061 ; rna_mesh_api.cc L297-317"
+  },
+  {
+   "sujet": "Matériaux 5.2",
+   "fait": "bpy.data.materials.new(name) crée d'emblée le node tree par défaut (node_tree_shader_default : Principled BSDF + sortie). Material.use_nodes est déprécié depuis 5.0, suppression prévue en 6.0 : l'écrire est sans effet et sa lecture renvoie toujours True. Principled BSDF : idname 'ShaderNodeBsdfPrincipled', entrées 'Base Color', 'Metallic', 'Roughness', 'IOR', 'Alpha', 'Normal', 'Emission Color', 'Emission Strength'…, sortie 'BSDF'. Autres nœuds : 'ShaderNodeVertexColor' (Color Attribute, prop layer_name), 'ShaderNodeTexImage', 'ShaderNodeNormalMap'.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_main_api.cc L286-299 ; rna_material.cc L1264-1273 ; https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/nodes/shader/nodes/node_shader_bsdf_principled.cc ; .../node_shader_vertex_color.cc ; .../node_shader_tex_image.cc ; .../node_shader_normal_map.cc"
+  },
+  {
+   "sujet": "Unités de scène Blender",
+   "fait": "scene.unit_settings.system : 'NONE', 'METRIC' ou 'IMPERIAL'. system_rotation : 'DEGREES' ou 'RADIANS'. scale_length de 1e-9 à 1e9 ; length_unit.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_scene.cc (rna_def_unit_settings)"
+  },
+  {
+   "sujet": "Opérateurs et contexte Blender",
+   "fait": "Le poll d'un opérateur échoue (« context is incorrect ») hors du bon contexte : mode, sélection, objet actif. Context.temp_override existe pour y remédier. Pour éditer la géométrie, BMesh reste la voie la plus flexible.",
+   "source": "blender-src/doc/python_api/rst/info_gotchas_operators.rst ; info_gotchas_meshes.rst"
+  }
+ ],
+ "apis": [
+  {
+   "nom": "MeshPart",
+   "details": "Hérite de TriangleMeshPart. MeshContent (Content) et MeshId (ContentId) : lecture None, écriture NotAccessibleSecurity. TextureContent (Content : asset URI ou EditableImage) et TextureID : écriture None. DoubleSided (bool, None). RenderFidelity (Enum.RenderFidelity, NotReplicated). HasSkinnedMesh (Hidden, lecture seule). JointOffset et HasJointOffset Deprecated. ApplyMesh(meshPart) (None) copie MeshContent, TextureContent, RenderFidelity, CollisionFidelity+géométrie, FluidFidelity et MeshSize.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/MeshPart.yaml"
+  },
+  {
+   "nom": "TriangleMeshPart",
+   "details": "CollisionFidelity (Enum.CollisionFidelity, NotReplicated, can_save=false ; « cannot be read or manipulated by scripts during runtime »). CollisionPrecision (float 0..1, écriture PluginSecurity, pour Tunable). FluidFidelity (Automatic, UseCollisionGeometry, UsePreciseGeometry). MeshSize (Vector3, lecture seule).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/TriangleMeshPart.yaml"
+  },
+  {
+   "nom": "AssetService:CreateEditableMesh",
+   "details": "CreateEditableMesh(editableMeshOptions: Dictionary?) → EditableMesh? : nil si le budget mémoire est épuisé ; aucune option disponible. Sécurité None, capability DynamicGeneration, ne yield pas.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "nom": "AssetService:CreateEditableMeshAsync",
+   "details": "CreateEditableMeshAsync(content: Content, editableMeshOptions: Dictionary? {FixedSize=true}) → EditableMesh. Yields ; sécurité None ; capability AssetRead. Asset possédé ou partagé requis, sinon erreur.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "nom": "AssetService:CreateMeshPartAsync",
+   "details": "CreateMeshPartAsync(meshContent: Content, options: Dictionary? {CollisionFidelity=Default, RenderFidelity=Automatic, FluidFidelity=Automatic}) → MeshPart. Yields ; sécurité None ; capability Basic ; lève une erreur en cas d'échec. Accepte Content.fromObject(EditableMesh) et Content.fromAssetId/fromUri.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "nom": "AssetService:CreateAssetAsync / CreateAssetVersionAsync",
+   "details": "CreateAssetAsync(object, assetType: Enum.AssetType, requestParameters: Dictionary? {Name, Description, CreatorId, CreatorType, IsPackage}) → (Enum.CreateAssetResult, assetId). CreateAssetVersionAsync(object, assetType, assetId, requestParameters?) → (CreateAssetResult, numéro de version). Types : Model, Plugin, Mesh (EditableMesh), Image (EditableImage), Audio (AudioTextToSpeech, Create uniquement). « only in locally loaded plugins », sans prompt. Sécurité affichée None ; capability AssetCreateUpdate ; Yields. CreateAssetResult : Success, PermissionDenied, UploadFailed, Unknown.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml ; enums/CreateAssetResult.yaml"
+  },
+  {
+   "nom": "AssetService:CreateDataModelContentAsync",
+   "details": "CreateDataModelContentAsync(content: Content (EditableMesh/EditableImage), options: Dictionary?) → (Enum.CreateContentResult {Success, PermissionDenied, UploadFailed, StorageLimitExceeded, Unknown}, Content Opaque). Contenu « ephemeral, DataModel-scoped ». Yields ; sécurité None ; capability DynamicGeneration.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml ; enums/CreateContentResult.yaml"
+  },
+  {
+   "nom": "AssetService:CreateSurfaceAppearanceAsync",
+   "details": "CreateSurfaceAppearanceAsync(content: {ColorMap, MetalnessMap, NormalMap, RoughnessMap, EmissiveMask} : Content d'EditableImage uniquement) → SurfaceAppearance. Pour Metalness, Roughness et Emissive, seul le canal R est lu. Les cartes ne peuvent plus être remplacées ensuite. Yields ; sécurité None. Pour partir d'un asset : CreateEditableImageAsync(Content.fromUri(uri)).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "nom": "AssetService:CreateEditableImage / CreateEditableImageAsync",
+   "details": "CreateEditableImage({Size: Vector2}?) → EditableImage? (512² par défaut, nil si budget épuisé). CreateEditableImageAsync(content, options?) → EditableImage (Yields, AssetRead, permission sur l'asset). EditableImage.Size : 1024×1024 maximum, lecture seule.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml ; EditableImage.yaml"
+  },
+  {
+   "nom": "AssetService:LoadAssetAsync",
+   "details": "LoadAssetAsync(assetId: int64) → Model sandboxé, sans capabilities de script. Les assets tiers exigent le réglage Allow Loading Third Party Assets. Yields ; capability LoadUnownedAsset. Remplace InsertService:LoadAsset.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "nom": "InsertService:CreateMeshPartAsync",
+   "details": "CreateMeshPartAsync(meshId: ContentId, collisionFidelity: Enum.CollisionFidelity, renderFidelity: Enum.RenderFidelity) → MeshPart. Yields ; sécurité None ; non déprécié. Version plus ancienne que celle d'AssetService, qui accepte un Content.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/InsertService.yaml"
+  },
+  {
+   "nom": "EditableMesh (création de géométrie)",
+   "details": "Hérite d'Object, NotCreatable. Méthodes : AddVertex(p: Vector3): int64 ; AddTriangle(v0, v1, v2): int64 ; AddFace(ids {3|4}) ; AddNormal(normal: Vector3?) (auto si nil) ; AddUV(uv: Vector2) ; AddColor(color: Color3, alpha: number) ; SetFaceNormals, SetFaceUVs, SetFaceColors(faceId, ids) ; SetPosition, SetNormal, SetUV, SetColor, SetColorAlpha ; RemoveFace ; RemoveUnused(): Array ; MergeVertices(mergeTolerance): Map ; Triangulate() ; Clear() (interdit si FixedSize) ; Destroy(). Lecture : GetSize(), GetCenter(), GetVertices(), GetFaces(), GetFaceVertices(), RaycastLocal, FindClosestPointOnSurface. FixedSize : bool, lecture seule. Tout en sécurité None, capability DynamicGeneration. GetFacesWithAttribute et GetVerticesWithAttribute Deprecated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml"
+  },
+  {
+   "nom": "EditableMesh (batch)",
+   "details": "BatchAdd(attr: Enum.MeshAttribute, data: Array[, alphas]) → Array d'IDs ; BatchSetValues(ids, values|nil) (nil sur des normales les remet en auto) ; BatchSetFaceAttributes(faceIds, attrIdArrays) ; BatchSetVertexFaceAttributes ; BatchGetValues ; BatchGetFaceAttributes ; BatchGetVertexAttributes ; BatchRemove. Tag CustomLuaState. Enum.MeshAttribute : Vertex, Normal, Color, UV, Face.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EditableMesh.yaml ; enums/MeshAttribute.yaml"
+  },
+  {
+   "nom": "Content (datatype)",
+   "details": "Constructeurs : Content.fromUri(uri) (chaîne vide → none), Content.fromAssetId(number) (0 → none ; erreur si non fini), Content.fromObject(object) (référence forte, erreur si nil) ; constante Content.none. Propriétés : SourceType (Enum.ContentSourceType : None, Uri, Object, Opaque), Uri, Object, Opaque. Les valeurs Object ne sont pas répliquées : placeholder côté client.",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/Content.yaml ; enums/ContentSourceType.yaml"
+  },
+  {
+   "nom": "SurfaceAppearance",
+   "details": "AlphaMode (Enum.AlphaMode : Overlay=0, Transparency=1, TintMask=2, Opaque=3), Color, EmissiveStrength, EmissiveTint, ResampleMode : écriture None. ColorMap, NormalMap, RoughnessMap, MetalnessMap (ContentId) : lecture/écriture PluginSecurity. ColorMapContent, NormalMapContent, RoughnessMapContent, MetalnessMapContent, EmissiveMaskContent (Content) : lecture None, écriture PluginSecurity. TexturePackContent : RobloxScript/RobloxEngine. Les propriétés de cartes ne sont pas modifiables par script en jeu.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/SurfaceAppearance.yaml"
+  },
+  {
+   "nom": "MaterialVariant / MaterialService",
+   "details": "MaterialVariant : actif seulement sous MaterialService. BaseMaterial, ColorMap/NormalMap/RoughnessMap/MetalnessMap et leurs *Content, EmissiveMaskContent : PluginSecurity. StudsPerTile, MaterialPattern (Regular, Organic), AlphaMode, CustomPhysicalProperties, EmissiveStrength et EmissiveTint : None. MaterialService : GetMaterialVariant(material, name), GetBaseMaterialOverride(material) et SetBaseMaterialOverride(material, name) en None. Les propriétés <Material>Name sont RobloxEngineSecurity ; Use2022Materials est RobloxScriptSecurity. Côté pièce : BasePart.MaterialVariant (nom) + BasePart.Material.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/MaterialVariant.yaml ; MaterialService.yaml ; BasePart.yaml"
+  },
+  {
+   "nom": "ProceduralModel",
+   "details": "Hérite de Model. Generator (ModuleScript, None) ; Size (Vector3, entrée de génération, affectée par ScaleTo) ; GenerationError (string, lecture seule, NotReplicated). ForceGeneration(): boolean (erreur si appelé dans OnGenerate) ; WaitForGenerationAsync(): boolean (Yields ; erreur hors DataModel). Module générateur : {Attributes = {...}, OnGenerate(params: {Size, Attributes, Pause}, targetContainer: GeneratedFolder)}. GeneratedFolder:SetPrimaryPart(part).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/ProceduralModel.yaml ; GeneratedFolder.yaml ; parts/procedural-models.md"
+  },
+  {
+   "nom": "GenerationService",
+   "details": "GenerateModelAsync(inputs {TextPrompt, Image: Content, Size: Vector3, MaxTriangles: int, GenerateTextures: bool=true}, schema {PredefinedSchema: 'Car5'|'Body1'} | {SchemaDefinition: {Groups: {string}}}, options?) → (Model, {UUID…}), à entourer de pcall. GenerateMeshAsync(inputs{Prompt}, player, options{SuggestedSize}, intermediateResultCallback?) : serveur, future dépréciation. LoadGeneratedMeshAsync(generationId) : client, MeshPart avec EditableMesh non répliqué. SegmentMeshAsync(meshPart, schema, options?) → (Model, {UUID}) : Studio edit/plugin uniquement. Sécurité None, capability DynamicGeneration, Yields.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/GenerationService.yaml"
+  },
+  {
+   "nom": "StudioService (import de fichiers)",
+   "details": "PromptImportFileAsync(fileTypeFilter: Array = {}) → File? ; PromptImportFilesAsync(fileTypeFilter) → {File}? (erreur si filtre vide ; nil si un fichier dépasse 100 Mo). PluginSecurity ; Yields ; dialogue OS obligatoire. Les variantes sans Async sont Deprecated. GetUserId() et GetClassIcon() en PluginSecurity. Service NotReplicated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StudioService.yaml"
+  },
+  {
+   "nom": "File",
+   "details": "Classe NotCreatable et NotReplicated. Size : int64, Hidden, PluginSecurity. GetBinaryContents(): string et GetTemporaryId(): ContentId (rbxtemp://, détruit en fin de session ou avec le File) : PluginSecurity, capability AssetRead.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/File.yaml"
+  },
+  {
+   "nom": "Plugin:ImportFbxRigAsync / ImportFbxAnimationAsync",
+   "details": "ImportFbxRigAsync(isR15: boolean = true) → Instance : rig chargé dans Workspace, parties uploadées en meshes. ImportFbxAnimationAsync(rigModel: Instance, isR15 = true) → KeyframeSequence. Les deux ouvrent un dialogue fichier ; PluginSecurity ; Yields. ImportFbxRig et ImportFbxAnimation sont Deprecated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Plugin.yaml"
+  },
+  {
+   "nom": "PluginManagerInterface:ExportPlace / ExportSelection",
+   "details": "ExportPlace(filePath) et ExportSelection(filePath) exportent en .obj via un dialogue de sauvegarde (filePath ignoré). PluginSecurity. PluginManager():CreatePlugin() est Deprecated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/PluginManagerInterface.yaml ; PluginManager.yaml"
+  },
+  {
+   "nom": "DataModel:GetObjects",
+   "details": "GetObjects(url: ContentId) → Instances. PluginSecurity (plugins et Command Bar uniquement). deprecation_message : « This item is deprecated. Do not use it for new work. » À ne pas utiliser.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/DataModel.yaml"
+  },
+  {
+   "nom": "InstanceFileSyncService",
+   "details": "GetStatus(instance), GetSyncedInstance(...), GetAllInstances() et l'événement StatusChanged : tous en PluginSecurity. Sert à vérifier la synchro Script Sync d'un module de données.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/InstanceFileSyncService.yaml"
+  },
+  {
+   "nom": "EncodingService",
+   "details": "Base64Encode(buffer): buffer ; Base64Decode(buffer): buffer (erreur si l'entrée n'est pas du base64) ; CompressBuffer(buffer, Enum.CompressionAlgorithm.Zstd, level?) ; DecompressBuffer(buffer, algorithm) (max 1 Go) ; GetDecompressedBufferSize ; ComputeBufferHash ; ComputeStringHash. Tout en sécurité None, thread_safety Safe.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/EncodingService.yaml ; enums/CompressionAlgorithm.yaml"
+  },
+  {
+   "nom": "BasePart (flags)",
+   "details": "Anchored, CanCollide, CanQuery (n'agit que si CanCollide=false), CanTouch, CastShadow, Size (0.001 à 2048 ; physique minimale 0.05), Material, MaterialVariant, Color : tous en None.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/BasePart.yaml"
+  },
+  {
+   "nom": "Model / PVInstance",
+   "details": "Model : PrimaryPart, WorldPivot, Scale, ModelStreamingMode (Default, Atomic, Persistent, PersistentPerPlayer, Nonatomic), LevelOfDetail (Automatic, StreamingMesh, Disabled, SLIM). Méthodes : ScaleTo(n), GetScale(), GetBoundingBox(), GetExtentsSize(), MoveTo(), TranslateBy(). PVInstance:PivotTo(cframe) et GetPivot(). Deprecated : SetPrimaryPartCFrame, GetPrimaryPartCFrame, GetModelCFrame, GetModelSize, MakeJoints, BreakJoints.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Model.yaml ; PVInstance.yaml ; enums/ModelStreamingMode.yaml ; enums/ModelLevelOfDetail.yaml"
+  },
+  {
+   "nom": "Enum.CollisionFidelity / RenderFidelity / FluidFidelity",
+   "details": "CollisionFidelity : Default=0, Hull=1, Box=2, PreciseConvexDecomposition=3, Tunable=4. RenderFidelity : Automatic=0, Precise=1, Performance=2. FluidFidelity : Automatic=0, UseCollisionGeometry=1, UsePreciseGeometry=2.",
+   "source": "creator-docs/content/en-us/reference/engine/enums/CollisionFidelity.yaml ; RenderFidelity.yaml ; FluidFidelity.yaml"
+  },
+  {
+   "nom": "Enum.Material (parts)",
+   "details": "Items courants : Plastic=256, SmoothPlastic=272, Neon=288, Wood, WoodPlanks, Marble, Basalt, Slate, CrackedLava, Concrete, Limestone, Granite, Pavement, Brick, Pebble, Cobblestone, Rock, Sandstone, CorrodedMetal, DiamondPlate, Foil, Metal, Grass, LeafyGrass, Sand, Fabric, Snow, Mud, Ground, Asphalt, Salt, Ice, Glacier, Glass, ForceField, Cardboard, Carpet, CeramicTiles, ClayRoofTiles, RoofShingles, Leather, Plaster, Rubber. Air et Water sont NotBrowsable.",
+   "source": "creator-docs/content/en-us/reference/engine/enums/Material.yaml"
+  },
+  {
+   "nom": "RunService:IsEdit / IsStudio / IsClient",
+   "details": "Sécurité None. Permet au kit de savoir s'il tourne en édition (configuration Studio) ou en jeu (construction client).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/RunService.yaml"
+  },
+  {
+   "nom": "Studio MCP (outils modèles 3D)",
+   "details": "Génération : generate_mesh, generate_material, generate_procedural_model, wait_job_finished, store_image (fichier local → URI d'image), upload_image (URL HTTP), insert_asset (ID numérique), search_asset. Contrôle : execute_luau (datamodel_type Edit, Client ou Server), inspect_instance, search_game_tree, screen_capture (position caméra et look-at optionnels), get_console_output, start_stop_play, user_keyboard_input et user_mouse_input (simulation de joueur). Chaque appel prend un studio_id.",
+   "source": "creator-docs/content/en-us/studio/mcp.md"
+  },
+  {
+   "nom": "bpy.ops.export_scene.fbx",
+   "details": "export_scene.fbx(filepath, use_selection=False, use_visible=False, use_active_collection=False, collection='', global_scale=1.0, apply_unit_scale=True, apply_scale_options='FBX_SCALE_NONE'|'FBX_SCALE_UNITS'|'FBX_SCALE_CUSTOM'|'FBX_SCALE_ALL', use_space_transform=True, bake_space_transform=False, object_types={'EMPTY','CAMERA','LIGHT','ARMATURE','MESH','OTHER'}, use_mesh_modifiers=True, use_mesh_modifiers_render=True, mesh_smooth_type='OFF'|'FACE'|'EDGE'|'SMOOTH_GROUP', colors_type='SRGB'|'NONE'|'LINEAR', prioritize_active_color=False, use_subsurf=False, use_mesh_edges=False, use_tspace=False, use_triangles=False, use_custom_props=False, add_leaf_bones=True, primary_bone_axis='Y', secondary_bone_axis='X', use_armature_deform_only=False, armature_nodetype='NULL'|'ROOT'|'LIMBNODE', bake_anim=True, bake_anim_use_all_bones=True, bake_anim_use_nla_strips=True, bake_anim_use_all_actions=True, bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=1.0, path_mode='AUTO'|'ABSOLUTE'|'RELATIVE'|'MATCH'|'STRIP'|'COPY', embed_textures=False, batch_mode='OFF', use_batch_own_dir=True, axis_forward='-Z', axis_up='Y')",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py L311-570 ; io_utils.py v5.2.3 (GitHub)"
+  },
+  {
+   "nom": "bpy.ops.export_scene.gltf",
+   "details": "export_scene.gltf(filepath, export_format='GLB'|'GLTF_SEPARATE', use_selection=False, collection='', export_apply=False, export_yup=True, export_normals=True, export_texcoords=True, export_tangents=False, export_materials='EXPORT', export_image_format='AUTO', export_vertex_color='MATERIAL'|'ACTIVE'|'NAME'|'NONE', export_animations=True, export_draco_mesh_compression_enable=False, …)",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/addons_core/io_scene_gltf2/__init__.py"
+  },
+  {
+   "nom": "bpy.ops.object.transform_apply",
+   "details": "transform_apply(location=True, rotation=True, scale=True, properties=True, corrective_flip_normals=True, isolate_users=False). Mode Objet requis.",
+   "source": "blender-src/source/blender/editors/object/object_transform.cc L1190-1225"
+  },
+  {
+   "nom": "bpy.ops.object.origin_set",
+   "details": "origin_set(type='GEOMETRY_ORIGIN'|'ORIGIN_GEOMETRY'|'ORIGIN_CURSOR'|'ORIGIN_CENTER_OF_MASS'|'ORIGIN_CENTER_OF_VOLUME', center='MEDIAN'|'BOUNDS'). Défauts : GEOMETRY_ORIGIN, MEDIAN.",
+   "source": "blender-src/source/blender/editors/object/object_transform.cc L1877-1934"
+  },
+  {
+   "nom": "bpy.ops.mesh.remove_doubles / normals_make_consistent / quads_convert_to_tris",
+   "details": "remove_doubles(threshold=0.0001, use_centroid=True, use_unselected=False, use_sharp_edge_from_normals=False) ; normals_make_consistent(inside=False) ; quads_convert_to_tris(quad_method='BEAUTY'|'FIXED'|'FIXED_ALTERNATE'|'SHORTEST_DIAGONAL'|'LONGEST_DIAGONAL', ngon_method='BEAUTY'|'CLIP'). Tous exigent le mode Édition.",
+   "source": "blender-src/source/blender/editors/mesh/editmesh_tools.cc L2711, L3747-3786, L5584-5606 ; makesrna/intern/rna_modifier.cc L449-490"
+  },
+  {
+   "nom": "bpy.ops.object.modifier_apply / Object.modifiers.new",
+   "details": "modifier_apply(modifier='Nom', report=False, merge_customdata=True). Object.modifiers.new(name: str, type: str) → Modifier, par exemple type='TRIANGULATE' (quad_method, ngon_method, min_vertices, keep_custom_normals) ou 'DECIMATE' (decimate_type, ratio, face_count en lecture seule).",
+   "source": "blender-src/source/blender/editors/object/object_modifier.cc ; makesrna/intern/rna_object.cc L2548-2560 ; rna_modifier.cc"
+  },
+  {
+   "nom": "bpy.data.meshes.new_from_object / Object.to_mesh",
+   "details": "new_from_object(object, preserve_all_data_layers=False, depsgraph=None) → Mesh (géométrie évaluée si l'objet est évalué) ; Object.to_mesh(preserve_all_data_layers=False, depsgraph=None) → Mesh temporaire, à libérer par to_mesh_clear().",
+   "source": "blender-src/source/blender/makesrna/intern/rna_main_api.cc L1159-1186 ; rna_object_api.cc L1081-1105"
+  },
+  {
+   "nom": "bmesh (création et nettoyage)",
+   "details": "bmesh.new(use_operators=True) ; bm.from_mesh(mesh, face_normals=True, vertex_normals=True, use_shape_key=False, shape_key_index=0) ; bm.to_mesh(mesh) ; bm.free() ; bm.calc_loop_triangles(). Primitives : bmesh.ops.create_cube(bm, size=, matrix=, calc_uvs=), create_cone(bm, cap_ends=, cap_tris=, segments=, radius1=, radius2=, depth=, matrix=, calc_uvs=), create_uvsphere(bm, u_segments=, v_segments=, radius=, matrix=, calc_uvs=), create_icosphere(bm, subdivisions=, radius=, matrix=, calc_uvs=), create_grid(bm, x_segments=, y_segments=, size=, matrix=, calc_uvs=), create_circle(bm, cap_ends=, cap_tris=, segments=, radius=, matrix=, calc_uvs=). Nettoyage : triangulate(bm, faces=, quad_method='BEAUTY'|'FIXED'|'ALTERNATE'|'SHORT_EDGE'|'LONG_EDGE', ngon_method='BEAUTY'|'EAR_CLIP'), remove_doubles(bm, verts=, use_connected=, dist=), recalc_face_normals(bm, faces=). Couches : bm.loops.layers.color, .float_color, .uv.",
+   "source": "blender-src/source/blender/python/bmesh/*.cc ; https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/bmesh/intern/bmesh_opdefines.cc ; .../bmesh/operators/bmo_primitive.cc"
+  },
+  {
+   "nom": "Mesh.color_attributes / attributes / loop_triangles",
+   "details": "mesh.color_attributes.new(name: str, type: 'BYTE_COLOR'|'FLOAT_COLOR', domain: 'POINT'|'CORNER') → Attribute, les trois paramètres obligatoires. Accès : .active_color, .active_color_name, .default_color_name, .render_color_index ; valeurs .data[i].color (linéaire) et .color_srgb. mesh.uv_layers.new(name='UVMap', do_init=…). mesh.calc_loop_triangles() puis mesh.loop_triangles. mesh.calc_tangents(uvmap='') ; mesh.set_sharp_from_angle(angle=π). mesh.vertex_colors est Deprecated.",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/makesrna/intern/rna_attribute.cc ; blender-src/source/blender/makesrna/intern/rna_mesh.cc ; rna_mesh_api.cc"
+  },
+  {
+   "nom": "bpy.data.materials.new + nœuds",
+   "details": "materials.new(name) crée Principled BSDF + Material Output. Material.use_nodes est Deprecated (5.0 → 6.0), sans effet. Nœuds : 'ShaderNodeBsdfPrincipled' (entrées 'Base Color', 'Metallic', 'Roughness', 'Alpha', 'Normal', 'Emission Color', 'Emission Strength'), 'ShaderNodeVertexColor' (layer_name), 'ShaderNodeTexImage', 'ShaderNodeNormalMap'. Couleur des images de données : image.colorspace_settings.name='Non-Color' (nom standard d'OCIO, non vérifié dans le sparse).",
+   "source": "blender-src/source/blender/makesrna/intern/rna_main_api.cc L286-299 ; rna_material.cc L1264-1273 ; nodes v5.2.3 (GitHub)"
+  },
+  {
+   "nom": "scene.unit_settings",
+   "details": "system='NONE'|'METRIC'|'IMPERIAL' ; system_rotation='DEGREES'|'RADIANS' ; scale_length (float) ; length_unit.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_scene.cc (rna_def_unit_settings)"
+  }
+ ],
+ "recommandations": [
+  "Pipeline principal (persistant, répliqué, collisions serveur) : Blender, export FBX, import via l'Importer. La skill modele-3d-blender annonce une seule action manuelle par nouveau fichier : File > Import 3D, choisir le fichier, Import, en gardant le preset Claude. Pour les itérations suivantes : Reimport (clic droit > Reimport ou Alt+Shift+R), sans dialogue de réglages. Aucune voie documentée ne permet d'éviter ce dialogue.",
+  "Export FBX standard pour Roblox (kit/blender/modele/exporter_fbx.py) : bpy.ops.export_scene.fbx(filepath=chemin, collection='Export_<Nom>', object_types={'MESH'}, use_mesh_modifiers=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', global_scale=1.0, axis_forward='Z', axis_up='Y', use_triangles=True, use_tspace=<True si normal map>, colors_type='SRGB', path_mode='COPY', embed_textures=True, add_leaf_bones=False, bake_anim=False, use_custom_props=False). Ajouter 'ARMATURE' dans object_types et bake_anim=True seulement pour le rig et l'animation. Passer par collection= évite de dépendre de la sélection active dans le contexte MCP.",
+  "Profil GLB de secours (si l'échelle ou les axes posent problème) : bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', collection='Export_<Nom>', export_apply=True, export_yup=True, export_tangents=<si normal map>, export_vertex_color='ACTIVE', export_animations=False). L'orientation de l'avant en glTF est à vérifier par screen_capture.",
+  "Préparation Blender systématique (kit/blender/modele/preparer.py) : unit_settings.system='NONE' et system_rotation='DEGREES', modélisation à 1 unité Blender = 1 stud (repère avatar : 5 à 6,5 studs). Ensuite : un objet par MeshPart voulu, avec des noms uniques et stables (le Reimport fait la correspondance par nom) ; transform_apply(location=False, rotation=True, scale=True) ; origine en bas au centre (pivot Roblox), objet placé à l'origine du monde. Le nettoyage passe par bmesh (triangulate BEAUTY, remove_doubles dist=1e-4, recalc_face_normals) plutôt que par bpy.ops en mode Édition. Préférer partout bmesh et l'API data à bpy.ops : bpy.ops dépend du contexte et son poll échoue facilement.",
+  "Script de validation Blender (kit/blender/modele/verifier.py), qui renvoie un rapport JSON à Claude : triangles par objet évalué ≤ 20 000 (viser 500 à 5 000 pour un prop, au plus 10 000 pour un héros), zéro n-gon, zéro arête non manifold, au plus un matériau par objet, une seule couche UV dans 0..1, dimensions en studs. Les objets suffixés _Att servent d'Attachments, par exemple pour ancrer des VFX.",
+  "Textures PBR : fichiers nommés <Nom>_Color, _Normal, _Rough, _Metal et _Emissive (reconnus par le Reimport). Albedo en sRGB, cartes de données en 'Non-Color', normal map au format OpenGL avec export des tangentes. 1024² maximum sauf héros, et 256² par volume 2×2×2. Pour le style low-poly, préférer les vertex colors : color_attributes.new('Col', 'BYTE_COLOR', 'CORNER') branché sur Base Color via ShaderNodeVertexColor. C'est visible dans Blender et c'est exporté en FBX comme en glTF ('MATERIAL').",
+  "Post-import piloté par Claude via execute_luau (Edit) : fonction Modele3D.Configurer(cible: Instance, profil: Profil) avec 4 profils. Decor : Anchored=true, CanCollide/CanTouch/CanQuery=false, CollisionFidelity=Box, RenderFidelity=Automatic. Obstacle : Anchored, CanCollide=true, Hull pour une forme convexe, Default pour une forme concave. Interactif : Default ou Tunable + CollisionPrecision. Dynamique : non ancré, PrimaryPart et WeldConstraint. PreciseConvexDecomposition n'est jamais utilisé par défaut. CollisionFidelity ne s'écrit qu'en Edit ; en jeu, passer par l'option de CreateMeshPartAsync. Ensuite WorldPivot et PivotTo pour placer, et Model.LevelOfDetail=SLIM pour les grands décors si StreamingEnabled est activé.",
+  "Boucle de vérification obligatoire après chaque import, build ou génération : inspect_instance (Size et MeshSize, CollisionFidelity, Anchored), screen_capture avec une caméra calculée sur GetBoundingBox (face -Z et vue 3/4) pour contrôler l'orientation et l'échelle, get_console_output pour les avertissements. Si l'objet regarde +Z, corriger axis_forward plutôt que pivoter dans Studio.",
+  "Instancing : importer chaque mesh unique une seule fois, puis le dupliquer dans Studio ou en faire un package, plutôt que réimporter des scènes. Le kit expose Modele3D.Dupliquer(nom, cframe), qui clone un modèle maître rangé dans ServerStorage ou ReplicatedStorage, pour garder MeshContent et SurfaceAppearance identiques et donc un seul draw call.",
+  "Pipeline secondaire « mesh comme données Luau », zéro clic, pour l'aperçu instantané en Edit et le décor client. Côté Blender (kit/blender/modele/exporter_luau.py) : le script écrit lui-même jeux/<Jeu>/ReplicatedStorage/Modeles3D/<Nom>.luau, que Script Sync synchronise. Écrit par Blender et non par l'outil Write de Claude, ce fichier échappe au hook StyLua/Selene. Côté kit : Modele3D.Construire(donnees: DonneesMaillage, options: OptionsConstruction?): MeshPart? s'appuie sur CreateEditableMesh, BatchAdd(Vertex), BatchAdd(Face), BatchAdd(Color) + BatchSetFaceAttributes, puis CreateMeshPartAsync(Content.fromObject(em), {CollisionFidelity=Enum.CollisionFidelity.Box}). Il gère le cas nil (budget mémoire), garde Color=blanc et appelle Destroy() à la libération.",
+  "Format DonneesMaillage (export type, --!strict) : {version: number, nom: string, nbSommets: number, nbTriangles: number, taille: Vector3, pivot: Vector3, positions: string, indices: string?, couleurs: string?, uvs: string?}. Les champs string contiennent du base64 de buffers little-endian : f32 pour les positions, u16 ou u32 pour les indices, u8×3 par face pour les couleurs. Décodage par EncodingService:Base64Decode(buffer.fromstring(s)) puis buffer.readf32/readu16/readu8. Mode flat : sommets non soudés (3 par triangle) et normales automatiques. Conversion des axes Blender vers Roblox : (x,y,z) → (-x, z, y) en conservant l'ordre des sommets (anti-horaire), à valider visuellement une fois. Pas de Zstd côté Blender : compression.zstd n'existe qu'à partir de Python 3.14.",
+  "Bornes du pipeline données : limites dures de 20 000 triangles et 60 000 sommets par mesh ; viser au plus environ 5 000 triangles par mesh et peu de maillages uniques par place, à cause des budgets mémoire client non documentés. Garder chaque module sous environ 200 Ko : limites de taille de source non documentées, et le place est plafonné à 100 Mo. Contreparties : géométrie non sauvegardée avec le place (à reconstruire à chaque lancement), invisible pour les clients si elle est créée côté serveur, toggle Allow Mesh / Image APIs requis en jeu publié (un clic manuel, à annoncer), coût CPU à la construction.",
+  "Architecture d'autorité pour le décor EditableMesh : le serveur ne pose que des ancres, des Parts invisibles et ancrées avec un tag CollectionService 'Modele3D' et un attribut 'Maillage'='<Nom>', plus des proxys de collision en Parts Box si le gameplay en a besoin. Un LocalScript client (kit/exemples/DemoModele3D.client.luau) construit le visuel à l'arrivée de l'ancre (gestion du streaming) avec un seul EditableMesh par module, référencé par plusieurs MeshPart, et le détruit à la sortie. Les meshes clients ont CanCollide, CanQuery et CanTouch à false : aucun gameplay ne dépend d'une géométrie cliente.",
+  "Persistance automatique, à tester avant de l'exposer : exécuter AssetService:CreateAssetAsync(em, Enum.AssetType.Mesh, {Name=...}) dans un pcall. Le test se fait dans verifier-setup avec l'accord explicite de l'utilisateur, parce qu'il crée un asset sur son compte. S'il échoue depuis execute_luau (contexte non « locally loaded plugin »), proposer un petit plugin local écrit par Claude dans le dossier Plugins de Studio, qui sert de pont : il lit des requêtes dans un dossier ServerStorage, appelle CreateAssetAsync ou CreateAssetVersionAsync, puis renvoie l'assetId. Ensuite CreateMeshPartAsync(Content.fromAssetId(id)) donne un MeshPart normal : persistant, répliqué, sans toggle. Même principe pour les textures avec EditableImage et Enum.AssetType.Image.",
+  "Outils IA Studio dans la skill. generate_procedural_model pour le blockout et les props paramétriques : persistant, éditable par le code du générateur et les attributs. On peut lui passer une référence Blender : rendu PNG 3/4 sur disque, puis store_image, en restant sous 50 générations par 24 h. generate_mesh pour les props organiques, avec une Part de bornage et un nombre max de triangles bas (1 000 à 5 000), puis /segment_mesh ou GenerationService:SegmentMeshAsync en Edit pour découper. generate_material pour les grandes surfaces (Material + MaterialVariant), et Texture Generator Fast (1K) ou Quality (PBR 4K) si l'outil MCP existe. Toujours lire le schéma de l'outil au moment de l'appel (paramètres non documentés), puis passer à la boucle de vérification.",
+  "Cache require pour les modules régénérés par Blender et Script Sync : dans execute_luau, utiliser require(module:Clone()) pour les modules de données purs. Pour un module du kit qui requiert des siblings via script.Parent, cloner tout le dossier Kit dans un Folder temporaire, faire le require, puis Destroy. Vérifier d'abord la synchro avec InstanceFileSyncService:GetStatus(module) (PluginSecurity, accessible depuis execute_luau en Edit).",
+  "Organisation des fichiers : jeux/<Jeu>/modeles/<nom>.blend, .fbx, .glb et textures, dossier non relié à un service et donc non synchronisé. Les modules de données vont dans jeux/<Jeu>/ReplicatedStorage/Modeles3D/<Nom>.luau, avec un en-tête « -- Généré par kit/blender/modele/exporter_luau.py, ne pas éditer ». Ne jamais mettre d'instances non-script dans un dossier synchronisé.",
+  "Clics manuels à lister explicitement dans la skill : (1) File > Import 3D + Import pour la première importation de chaque fichier ; (2) Reimport (Alt+Shift+R) pour les mises à jour ; (3) Experience Settings > Security > Allow Mesh / Image APIs, une seule fois et seulement si des EditableMesh sont construits en jeu publié ; (4) File > Beta Features pour Script Sync (et glTF Export si utilisé), une fois ; (5) sauvegarde du place (File > Save to File), aucun outil MCP ne sauvegarde ; (6) consentement à l'upload si le pont CreateAssetAsync est utilisé.",
+  "Code d'exemple du kit : kit/exemples/DemoModele3D.client.luau construit un cube flat coloré depuis un module de données, au-dessus de la SpawnLocation. Il sert aussi de test d'installation : affichage, budget, couleurs, orientation. Ne pas mettre d'EditableMesh dans du code serveur."
+ ],
+ "incertitudes": [
+  "Inconnu : l'execute_luau du MCP compte-t-il comme « locally loaded plugin » pour AssetService:CreateAssetAsync ? La doc limite cette API aux plugins locaux (et à Open Cloud Luau Execution). Il faut tester, avec consentement puisque le test crée un asset.",
+  "Persistance des MeshPart issus d'un EditableMesh après sauvegarde, rechargement ou démarrage d'un playtest : la doc locale ne dit rien. Seul l'extrait devforum (t/2725284, lu via un résumé de recherche, devforum injoignable ici) indique qu'il faut publier pour persister. Non-persistance attendue ; à vérifier en sauvegardant un .rbxlx et en lisant le XML.",
+  "CreateDataModelContentAsync : la réplication vers les clients et la durée de vie du contenu Opaque ne sont pas documentées localement. Une source tierce non vérifiée parle d'un appel serveur et d'une durée de vie jusqu'à l'arrêt du serveur.",
+  "generate_mesh via MCP : le schéma réel des paramètres (max triangles, Part de bornage, image) n'est documenté que pour l'UI Assistant. Inconnu : le résultat est-il un asset uploadé (MeshId persistant) ou un EditableMesh ? Vérifier avec inspect_instance (SourceType de MeshContent).",
+  "Texture Generator : texture-generator.md le dit utilisable via le MCP, mais aucun outil generate_texture ne figure dans le tableau de studio/mcp.md. À vérifier dans la liste des outils au moment de l'exécution.",
+  "Orientation : 'Z' Forward (doc Roblox) donne-t-il bien l'avant Blender (-Y) sur le -Z Roblox (calcul matriciel) ? Le glTF (avant +Z) est-il retourné par l'Importer avec World Forward=Front ? La conversion (x,y,z)→(-x,z,y) du pipeline données est une inférence. À confirmer par screen_capture.",
+  "Inconnu : placement local d'un MeshPart créé depuis un EditableMesh (centré sur la boîte englobante ou sur l'origine locale ?) et égalité Size = MeshSize. À tester pour poser le pivot.",
+  "Inconnu : les vertex colors d'un EditableMesh sont-elles multipliées par MeshPart.Color ? C'est documenté seulement pour le solid modeling. Inconnu aussi : sont-elles conservées lors d'un upload CreateAssetAsync en Enum.AssetType.Mesh ?",
+  "Budgets mémoire client d'EditableMesh et d'EditableImage non chiffrés ; taille max de fichier FBX ou GLB à l'import non documentée ; limite de taille de source d'un ModuleScript et comportement de Script Sync sur des fichiers de plusieurs centaines de Ko non documentés.",
+  "Inconnu : user_keyboard_input peut-il déclencher un raccourci Studio (Alt+Shift+R pour le Reimport) en mode Edit ? La doc le présente comme une simulation d'input joueur. Ne pas compter dessus.",
+  "Pont par plugin local : le chemin du dossier Plugins (%LOCALAPPDATA%\\Roblox\\Plugins sur Windows) et le rechargement à chaud d'un plugin déposé par fichier ne sont pas documentés localement (seul « Save as Local Plugin » l'est). Un redémarrage de Studio pourrait être nécessaire.",
+  "Contradiction de la doc sur la taille max des textures : 4096×4096 d'un côté, « up to 1024×1024 pixel spaces » dans la section UV de la même page. Le Texture Generator Quality produit du 4K.",
+  "Inconnu : un MeshPart cloné (Clone()) dont le MeshContent référence un EditableMesh partage-t-il ce contenu ? Le multi-référencement documenté passe par CreateMeshPartAsync ou ApplyMesh.",
+  "Écrire CollisionFidelity via execute_luau en Edit devrait recalculer la géométrie comme le fait la fenêtre Properties (inférence : la doc n'interdit que le runtime). À vérifier par la visualisation Collision fidelity ou une capture.",
+  "Version de Python dans Blender 5.2 non vérifiée (le sparse ne contient pas les fichiers de build) : on suppose que compression.zstd est absent et on se limite à base64/struct.",
+  "Les sources Blender absentes du sparse (rna_attribute.cc, bmesh_opdefines.cc, bmo_primitive.cc, io_scene_gltf2, bpy_extras/io_utils.py, nœuds shader) viennent du miroir GitHub blender/blender au tag v5.2.3 : même version annoncée, mais non vérifiée par hash contre le sparse local."
+ ]
+}

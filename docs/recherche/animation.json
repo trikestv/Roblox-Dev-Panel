@@ -1,0 +1,486 @@
+{
+ "area": "animation",
+ "facts": [
+  {
+   "sujet": "R15 – hiérarchie exacte des Pose",
+   "fait": "Keyframe > Pose HumanoidRootPart > Pose LowerTorso > [Pose UpperTorso > (Pose Head ; Pose LeftUpperArm > LeftLowerArm > LeftHand ; Pose RightUpperArm > RightLowerArm > RightHand) ; Pose LeftUpperLeg > LeftLowerLeg > LeftFoot ; Pose RightUpperLeg > RightLowerLeg > RightFoot]. Documenté : chaque Pose porte le Name d'une BasePart et est enfant de la Pose de la part à laquelle elle est attachée (hiérarchie des joints) ; racine R15 = HumanoidRootPart. L'arbre complet est déduit de la hiérarchie R15 standard (Head = base du cou).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Pose.yaml (description 'Poses, joints and hierarchy') ; creator-docs/content/en-us/reference/engine/classes/Keyframe.yaml (description 'Structure') ; creator-docs/content/en-us/avatar/character-bodies/specifications.md#standard-r15-rigs"
+  },
+  {
+   "sujet": "Pose.CFrame = Motor6D.Transform relatif au repos",
+   "fait": "Le CFrame d'une Pose nommée X est appliqué au Motor6D reliant la part de la Pose parente à X, en manipulant Motor6D.Transform ; C0 et C1 ne changent pas. Exemple documenté : Pose LowerTorso → motor 'Root' (HumanoidRootPart→LowerTorso), pas la part elle-même. Transform = identité = pose de repos : l'exemple officiel StepAnimations réinitialise avec Transform = CFrame.new().",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Pose.yaml (Pose.CFrame + 'Pose CFrame') ; creator-docs/content/en-us/reference/engine/classes/Animator.yaml (Animator:StepAnimations, code sample Animator-StepAnimations) ; https://create.roblox.com/docs/reference/engine/classes/Animator (résumé recherche web)"
+  },
+  {
+   "sujet": "Correspondance pose ↔ joint par noms de parts",
+   "fait": "Motor6D.ChildName (= Part1.Name) et Motor6D.ParentName (= Part0.Name) sont ReadOnly, NotReplicated, NotScriptable : 'The animation system uses this name to match the joint against the corresponding pose channel'. Keyframe : 'animations require distinct part names to play correctly'. Inféré : le Name de l'instance Motor6D n'intervient pas dans le matching.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Motor6D.yaml (Motor6D.ChildName, Motor6D.ParentName) ; creator-docs/content/en-us/reference/engine/classes/Keyframe.yaml"
+  },
+  {
+   "sujet": "Noms standard des joints",
+   "fait": "R15 (15) : Root, Waist, Neck, LeftShoulder, LeftElbow, LeftWrist, RightShoulder, RightElbow, RightWrist, LeftHip, LeftKnee, LeftAnkle, RightHip, RightKnee, RightAnkle. R6 (6) : Root, Neck, LeftShoulder, RightShoulder, LeftHip, RightHip (noms standard HumanoidRigDescription, pas forcément les noms d'instances R6). 22 joints standard : + Spine, Chest, HeadBase, LeftClavicle, RightClavicle, LeftToeBase, RightToeBase ; rigs avancés : jusqu'à 37 os optionnels (doigts Thumb/Index/Middle/Ring/Pinky 1-3).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/HumanoidRigDescription.yaml (GetR15JointNames, GetR6JointNames, GetJointNames) ; creator-docs/content/en-us/avatar/character-bodies/specifications.md#advanced-r15-rigs"
+  },
+  {
+   "sujet": "Emplacement des Motor6D R15 (convention)",
+   "fait": "Non listé tel quel dans les docs (convention à vérifier par search_game_tree) : Motor6D enfant de Part1 – LowerTorso.Root (Part0 HumanoidRootPart), UpperTorso.Waist (Part0 LowerTorso), Head.Neck (UpperTorso), LeftUpperArm.LeftShoulder (UpperTorso), LeftLowerArm.LeftElbow (LeftUpperArm), LeftHand.LeftWrist (LeftLowerArm), LeftUpperLeg.LeftHip (LowerTorso), LeftLowerLeg.LeftKnee, LeftFoot.LeftAnkle, idem Right*. Documenté : BuildRigFromAttachments crée un Motor6D par paire d'Attachments dont le nom finit par RigAttachment (ex. LeftElbowRigAttachment présent dans LeftUpperArm et LeftLowerArm).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Humanoid.yaml (Humanoid:BuildRigFromAttachments) ; creator-docs/content/en-us/animation/inverse-kinematics.md (Elbow, Wrists) ; creator-docs/content/en-us/reference/engine/classes/Pose.yaml"
+  },
+  {
+   "sujet": "Relation géométrique C0/C1/Transform",
+   "fait": "Documenté pour Weld : part1.CFrame * C1 == Part0.CFrame * C0. Inféré (standard) pour Motor6D : Part1.CFrame * C1 = Part0.CFrame * C0 * Transform → Transform est exprimé dans le repère du joint (C0 dans Part0). AnimationConstraint : C0, C1, Part0, Part1 sont des alias lecture seule de Attachment0.CFrame, Attachment1.CFrame, Attachment0.Parent, Attachment1.Parent ; animer via Transform plutôt que C0/C1.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Weld.yaml (description) ; creator-docs/content/en-us/reference/engine/classes/JointInstance.yaml (C0, C1) ; creator-docs/content/en-us/reference/engine/classes/AnimationConstraint.yaml ('Migrating from Motor6D')"
+  },
+  {
+   "sujet": "Avatar Joint Upgrade (état 2026)",
+   "fait": "Avec StarterPlayer.AvatarJointUpgrade activé (défaut des nouvelles expériences), les personnages R15 des joueurs spawnent avec AnimationConstraint (+ BallSocketConstraint) au lieu de Motor6D : FindFirstChildOfClass('Motor6D') et IsA('Motor6D') ne trouvent plus les joints ; chercher AnimationConstraint puis repli Motor6D. Transform marche à l'identique (l'Animator l'écrit chaque frame) ; IsKinematic = true ≡ Motor6D ; ne pas modifier RigAttachment.CFrame. AvatarJointUpgrade : type RolloutState, NotReplicated, RobloxScriptSecurity en lecture ET écriture (même execute_luau Edit ne peut pas le lire). Motor6D reste adapté aux rigs mécaniques non-avatar.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationConstraint.yaml ; creator-docs/content/en-us/reference/engine/classes/Motor6D.yaml (description) ; creator-docs/content/en-us/reference/engine/classes/StarterPlayer.yaml (StarterPlayer.AvatarJointUpgrade) ; creator-docs/content/en-us/characters/index.md"
+  },
+  {
+   "sujet": "Pose.Weight",
+   "fait": "PoseBase.Weight (float) : description vide, deprecation_message 'Use AnimationTrack:AdjustWeight() when blending multiple animations', mais aucun tag Deprecated et toujours sérialisé (can_load/can_save true). Pose.MaskWeight est tagué Deprecated. L'exemple officiel KeyframeSequence-Instantiation crée Pose HumanoidRootPart avec Weight = 0 et sous-Pose LowerTorso avec Weight = 1 (lu via recherche web ; échantillon absent du clone local). Inféré (convention de l'Animation Editor) : Weight 0 = pose structurelle non clé qui ne pilote pas son joint.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/PoseBase.yaml (PoseBase.Weight) ; creator-docs/content/en-us/reference/engine/classes/Pose.yaml (Pose.MaskWeight) ; creator-docs/content/en-us/reference/engine/classes/KeyframeSequence.yaml (code_samples KeyframeSequence-Instantiation) ; https://create.roblox.com/docs/en-us/reference/engine/classes/KeyframeSequence.md"
+  },
+  {
+   "sujet": "Poses intermédiaires obligatoires ?",
+   "fait": "KeyframeSequence : la structure est hiérarchique, donc pour animer LeftHand il faut la chaîne complète HumanoidRootPart > LowerTorso > UpperTorso > LeftUpperArm > LeftLowerArm > LeftHand ; aucune doc ne décrit de correspondance partielle pour KeyframeSequence. CurveAnimation : correspondance partielle documentée ('not all joints need to be present') et relative (le premier Folder peut être UpperTorso).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Keyframe.yaml (Structure) ; creator-docs/content/en-us/reference/engine/classes/CurveAnimation.yaml ('Partial matching of hierarchy')"
+  },
+  {
+   "sujet": "Longueur, boucle, image 'End'",
+   "fait": "La Keyframe au Time le plus élevé fixe la longueur. AnimationClip.Length et AnimationTrack.Length valent 0 tant que l'anim n'est pas chargée. Une anim en boucle n'interpole pas dernière → première image : dupliquer la première image en dernière. Pour remplacer une anim par défaut (course, saut…), renommer la dernière Keyframe 'End' (sensible à la casse) avant export. Keyframe.Name ne peut pas être changé par script sur une animation existante avant lecture.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/KeyframeSequence.yaml ; creator-docs/content/en-us/reference/engine/classes/Keyframe.yaml (Keyframe.Time, 'More about Keyframes') ; creator-docs/content/en-us/reference/engine/classes/AnimationClip.yaml (Length) ; creator-docs/content/en-us/animation/editor.md#loop-an-animation et #export-an-animation"
+  },
+  {
+   "sujet": "Easing des Pose",
+   "fait": "PoseBase.EasingStyle/EasingDirection = easing vers la Pose suivante. Enum.PoseEasingStyle : Linear 0, Constant 1, Elastic 2, Cubic 3 (déprécié : direction inversée entre éditeur et runtime), Bounce 4, CubicV2 5 (à utiliser). Enum.PoseEasingDirection : In 0, Out 1, InOut 2 – In/Out inversés par rapport à TweenService (héritage).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/PoseBase.yaml ; creator-docs/content/en-us/reference/engine/enums/PoseEasingStyle.yaml ; creator-docs/content/en-us/reference/engine/enums/PoseEasingDirection.yaml"
+  },
+  {
+   "sujet": "Priorités et mélange",
+   "fait": "Enum.AnimationPriority : Idle 0, Movement 1, Action 2, Action2 3, Action3 4, Action4 5, Core 1000 ; ordre Action4 > Action3 > Action2 > Action > Movement > Idle > Core. Évaluation par joint, de haute à basse priorité tant que la somme des poids < 1 ; même priorité → mélange proportionnel aux poids. Anims par défaut Roblox et packs catalogue jouent en Core ; Idle..Action4 pour les devs (Idle pour idle, Movement pour locomotion, Action pour actions). AnimationClip.Loop/Priority donnent les valeurs par défaut d'AnimationTrack.Looped/Priority, modifiables.",
+   "source": "creator-docs/content/en-us/reference/engine/enums/AnimationPriority.yaml ; creator-docs/content/en-us/reference/engine/classes/AnimationClip.yaml (Loop, Priority) ; creator-docs/content/en-us/reference/engine/classes/AnimationTrack.yaml (Priority, Looped)"
+  },
+  {
+   "sujet": "Jouer un clip créé par script sans publier",
+   "fait": "AnimationClipProvider:RegisterAnimationClip(clip) → ContentId (hash) et RegisterActiveAnimationClip(clip) → ContentId active:// ; équivalents KeyframeSequenceProvider:RegisterKeyframeSequence / RegisterActiveKeyframeSequence. Sécurité None (Script, LocalScript, plugin). L'ID se met dans Animation.AnimationId pour test local ; 'temporary and cannot be used outside of Studio' → inutilisable en jeu publié ; pour un ID en ligne il faut uploader. Le service KeyframeSequenceProvider porte une deprecation_message de classe (ne gère pas AnimationClip) : utiliser AnimationClipProvider, qui accepte KeyframeSequence et CurveAnimation.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationClipProvider.yaml (RegisterAnimationClip, RegisterActiveAnimationClip) ; creator-docs/content/en-us/reference/engine/classes/KeyframeSequenceProvider.yaml (classe, RegisterKeyframeSequence, RegisterActiveKeyframeSequence) ; creator-docs/content/en-us/reference/engine/classes/CurveAnimation.yaml ('Usage when making animations')"
+  },
+  {
+   "sujet": "Chargement, lecture, réplication",
+   "fait": "Animator:LoadAnimation exige que l'Animator soit dans Workspace (sinon erreur, AnimationClipProvider introuvable) et crée toujours une NOUVELLE AnimationTrack (retrouver avec GetTrackByAnimationId). Animator dans le Character d'un joueur : lancer côté client réplique au serveur et aux autres clients ; Animator hors personnage joueur (PNJ) : charger et lancer côté serveur. L'Animator doit être créé côté serveur ; créé localement → pistes non répliquées. Humanoid:LoadAnimation et AnimationController:LoadAnimation sont Deprecated.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Animator.yaml (LoadAnimation, GetTrackByAnimationId) ; creator-docs/content/en-us/reference/engine/classes/Animation.yaml ; creator-docs/content/en-us/reference/engine/classes/Humanoid.yaml (Humanoid:LoadAnimation) ; creator-docs/content/en-us/reference/engine/classes/AnimationController.yaml"
+  },
+  {
+   "sujet": "Aperçu en mode Edit",
+   "fait": "Animator:StepAnimations(deltaTime: float) incrémente TimePosition de toutes les pistes jouées et applique les offsets au modèle ; 'For use in the command bar or by plugins only', niveau Plugin requis (champ security du YAML = None, capability PluginOrOpenCloud) ; erreur si appelé pendant un jeu en cours. Exemple officiel : LoadAnimation, Play, boucle StepAnimations(dt) jusqu'à Length, puis Stop(0), StepAnimations(0) et, pour chaque Motor6D, CurrentAngle = 0 et Transform = CFrame.new() : la réinitialisation des joints est manuelle.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Animator.yaml (Animator:StepAnimations, sample Animator-StepAnimations) ; https://create.roblox.com/docs/reference/engine/classes/Animator (résumé recherche web)"
+  },
+  {
+   "sujet": "Figer une image précise",
+   "fait": "AnimationTrack.TimePosition (NotReplicated) n'est réglable que si la piste joue ; avec AdjustSpeed(0) il fige l'animation à l'instant voulu. Play(fadeTime=0.1, weight=1, speed=1) ; pour démarrer à une TimePosition, appeler Play d'abord.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationTrack.yaml (TimePosition, Play, AdjustSpeed)"
+  },
+  {
+   "sujet": "Clips sauvegardés par l'Animation Editor",
+   "fait": "Save/Save As enregistre une KeyframeSequence (ou CurveAnimation) dans ServerStorage > RBX_ANIMSAVES > [rig], référencée par l'ObjectValue rig.AnimSaves (rig.AnimSaves.Value.<Clip>). ServerStorage ne réplique pas : déplacer le clip et ses descendants dans ReplicatedStorage si le client en a besoin. Loop se règle aussi dans Properties du clip sauvegardé.",
+   "source": "creator-docs/content/en-us/animation/editor.md#save-an-animation ; creator-docs/content/en-us/avatar/animation-packs.md#configure-clip-looping"
+  },
+  {
+   "sujet": "Publication : obtenir un ID permanent",
+   "fait": "Deux chemins, tous deux MANUELS : (a) Animation Editor ⋯ > Publish to Roblox > Asset Configuration : titre, description, Creator = le groupe si le jeu appartient à un groupe > Submit (Save) → ID copiable ; (b) Explorer : clic droit sur le clip (ServerStorage > RBX_ANIMSAVES > [rig]) > Save to Roblox > Title, Creator (compte ou groupe), Set Animation Properties (optionnel, packs) > Save → 'Successfully submitted' avec le nouvel ID. ID aussi visible dans Toolbox et Creator Dashboard (Development Items > Animations).",
+   "source": "creator-docs/content/en-us/animation/editor.md#export-an-animation ; creator-docs/content/en-us/avatar/animation-packs.md#upload-animation-clips ; creator-docs/content/en-us/avatar/emotes/import.md#generate-asset-id ; creator-docs/content/en-us/reference/engine/classes/Animation.yaml (AnimationId)"
+  },
+  {
+   "sujet": "Pas d'upload d'animation scriptable",
+   "fait": "AssetService:CreateAssetAsync(object, assetType, requestParameters) – plugins chargés localement, sans prompt – ne supporte que Model, Plugin, Mesh (EditableMesh), Image (EditableImage), Audio (AudioTextToSpeech) : pas Animation. Plugin:SaveSelectedToRoblox() (PluginSecurity) ne fait qu'ouvrir la fenêtre d'upload de la sélection.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AssetService.yaml (CreateAssetAsync, CreateAssetVersionAsync) ; creator-docs/content/en-us/reference/engine/classes/Plugin.yaml (SaveSelectedToRoblox)"
+  },
+  {
+   "sujet": "Propriété et permissions des animations",
+   "fait": "Vos assets sont toujours utilisables dans vos propres jeux publiés. Jeu de groupe : publier l'anim avec Creator = le groupe. Partage : Creator Dashboard > Development Items > Animations > asset > Permissions : onglet Collaborators (amis, ou groupes où l'on a la permission d'éditer les univers) et onglet Experiences (universe IDs ; octroi à un jeu irrévocable). Le réglage Asset Privacy ne concerne pas les Animations. Sans permission, l'asset ne charge pas et Output affiche une erreur cliquable.",
+   "source": "creator-docs/content/en-us/animation/editor.md#export-an-animation (champ Creator) ; creator-docs/content/en-us/projects/assets/privacy.md"
+  },
+  {
+   "sujet": "Import d'une animation FBX dans l'Animation Editor",
+   "fait": "Docs récentes : Avatar > Character (Rig Type R15) pour insérer un rig ; Avatar > Clip Editor ; sélectionner le rig, nommer, Create ; ⋯ (à côté du nom du rig / contrôles de lecture) > Import > From File > choisir le .fbx ; prompt Import Settings : choisir Imported Rig comme root pose source ; Import → clés dans la timeline. Tutoriel Maya (plus ancien) : ⋯ > Import > From FBX Animation. Toujours une boîte de dialogue fichier. Plugin:ImportFbxAnimationAsync(rigModel, isR15=true) (PluginSecurity, Yields) ouvre aussi un sélecteur de fichier et insère une KeyframeSequence dans Workspace ; Plugin:ImportFbxAnimation est Deprecated.",
+   "source": "creator-docs/content/en-us/avatar/animation-packs.md#import-an-animation-clip ; creator-docs/content/en-us/avatar/emotes/import.md#import-into-studio ; creator-docs/content/en-us/art/characters/export-avatar-animations-from-maya.md#test-the-animation-in-studio ; creator-docs/content/en-us/reference/engine/classes/Plugin.yaml (ImportFbxAnimationAsync)"
+  },
+  {
+   "sujet": "Exigences rig/anim pour l'import",
+   "fait": "Hiérarchie et noms R15 exacts (spec : Root > HumanoidRootNode > LowerTorso > UpperTorso > Head / LeftUpperArm > LeftLowerArm > LeftHand / RightUpperArm…, LowerTorso > LeftUpperLeg…/RightUpperLeg… ; doc Maya : Root, HumanoidRootPart, LowerTorso…). Les anims avatar ne déplacent pas le personnage : couper la translation de la racine (sur place). Start/End de la timeline couvrent toutes les clés. Une seule piste d'animation par export. Os figés rotation 0 / échelle 1 ; root, LowerTorso et Root à 0,0,0 ; aucune influence sur Root/HumanoidRootNode ; ≤ 4 influences par vertex ; pose I/A/T.",
+   "source": "creator-docs/content/en-us/avatar/character-bodies/specifications.md#rigging ; creator-docs/content/en-us/art/characters/export-avatar-animations-from-maya.md ; creator-docs/content/en-us/art/modeling/specifications.md (Rigging and skinning, Animations) ; creator-docs/content/en-us/art/modeling/rig-a-humanoid-model.md"
+  },
+  {
+   "sujet": "Réglages d'export FBX Blender exigés par Roblox",
+   "fait": "File > Export > FBX : Path Mode = Copy + Embed Textures ; Include : Custom Properties ; Transform : Apply Scalings = FBX Unit Scale (méthode recommandée, autres échelles à 1.0) ; Armature : décocher Add Leaf Bones ; Animation activée : décocher NLA Strips, All Actions, Force Start/End Keyframes ; Simplify = 0.0 ; sans anim : désactiver Bake Animation. Unités Blender : Scene > Units : Unit System None, Rotation Degrees ; import Studio : Scale Unit = Stud. Objets génériques : Forward = Z Forward, Up = Y Up (non précisé pour avatars/émotes).",
+   "source": "creator-docs/content/en-us/avatar/emotes/export.md#blender-export-settings ; creator-docs/content/en-us/avatar/character-bodies/export.md ; creator-docs/content/en-us/art/characters/creating/export-character.md ; creator-docs/content/en-us/art/modeling/export-requirements.md ; creator-docs/content/en-us/art/blender.md (Configure units, Export settings, Adjust scale)"
+  },
+  {
+   "sujet": "KeyframeSequence vs CurveAnimation en 2026",
+   "fait": "AnimationClip a deux sous-types 'current' : KeyframeSequence et CurveAnimation, aucun déprécié ; pour un jeu, les deux se publient et se jouent pareil. CurveAnimation est obligatoire pour les émotes Marketplace et les packs d'animation ('The upload process doesn't accept KeyframeSequence data'). Conversion via le bouton Curve Editor, irréversible ; avec Default Rotation Type = Euler les quaternions deviennent Euler (gimbal possible) ; KeyframeSequence = quaternions ; Bounce/Elastic n'existent pas en interpolation de courbe (générés en clés).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationClip.yaml ; creator-docs/content/en-us/avatar/animation-packs.md#requirements-and-limitations ; creator-docs/content/en-us/avatar/emotes/specifications.md ; creator-docs/content/en-us/animation/curve-editor.md"
+  },
+  {
+   "sujet": "Structure d'une CurveAnimation",
+   "fait": "Sous la CurveAnimation : hiérarchie de Folder représentant les joints (même hiérarchie que les Motor6D/Bone du modèle) ; dans un Folder : 'Position' (Vector3Curve → FloatCurve X/Y/Z) pilote la translation locale, 'Rotation' (EulerRotationCurve ou RotationCurve) la rotation locale. FACS : Folder nommé comme l'instance FaceControls, avec des FloatCurve nommées d'après ses propriétés.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/CurveAnimation.yaml (Structure, Animating miscellaneous channels)"
+  },
+  {
+   "sujet": "Clés de courbes",
+   "fait": "FloatCurveKey.new(time, value, Interpolation: Enum.KeyInterpolationMode) ; RotationCurveKey.new(time, cframe, Interpolation). KeyInterpolationMode : Constant 0, Linear 1, Cubic 2 ; tangentes seulement en Cubic (RightTangent sur une clé non Cubic → erreur runtime). InsertKey remplace une clé au même temps ; SetKeys trie et retire les doublons. MarkerCurve:InsertMarkerAtTime(time, marker) : chaîne ≤ 64 caractères imprimables.",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/FloatCurveKey.yaml ; creator-docs/content/en-us/reference/engine/datatypes/RotationCurveKey.yaml ; creator-docs/content/en-us/reference/engine/enums/KeyInterpolationMode.yaml ; creator-docs/content/en-us/reference/engine/classes/FloatCurve.yaml ; creator-docs/content/en-us/reference/engine/classes/RotationCurve.yaml ; creator-docs/content/en-us/reference/engine/classes/MarkerCurve.yaml"
+  },
+  {
+   "sujet": "Événements d'animation",
+   "fait": "KeyframeMarker (enfant d'une Keyframe, Name = nom d'événement, Value: string) → AnimationTrack:GetMarkerReachedSignal(name) passe Value au callback ; noms non uniques (déclenchement pour chaque marqueur). AnimationTrack.KeyframeReached porte une deprecation_message ('superseded by GetMarkerReachedSignal').",
+   "source": "creator-docs/content/en-us/reference/engine/classes/KeyframeMarker.yaml ; creator-docs/content/en-us/reference/engine/classes/AnimationTrack.yaml (GetMarkerReachedSignal, KeyframeReached) ; creator-docs/content/en-us/animation/events.md"
+  },
+  {
+   "sujet": "Remplacer marche/course/saut par défaut",
+   "fait": "Méthode documentée : Script dans ServerScriptService ; Players.PlayerAdded → player.CharacterAppearanceLoaded → humanoid:WaitForChild('Animator') ; stopper toutes les pistes (animator:GetPlayingAnimationTracks(), Stop(0)) ; character:WaitForChild('Animate') puis AnimationId de run.RunAnim, walk.WalkAnim, jump.JumpAnim, idle.Animation1, idle.Animation2, fall.FallAnim, swim.Swim, swimidle.SwimIdle, climb.ClimbAnim. Variantes idle : idle.AnimationN.Weight.Value, probabilité = poids / total. Alternative : un LocalScript nommé Animate dans StarterCharacterScripts remplace entièrement le script par défaut.",
+   "source": "creator-docs/content/en-us/animation/using.md#replace-default-animations et #set-animation-weights ; creator-docs/content/en-us/reference/engine/classes/StarterCharacterScripts.yaml"
+  },
+  {
+   "sujet": "Avatar Settings (UI seulement)",
+   "fait": "Avatar Settings > Movement : Animation Packs (Player Choice par défaut / Standard R15 / Standard R6) ; Animation Clips (Player Choice / Custom Clips : remplace un type d'anim par un ID, appliqué par-dessus le pack). Ces réglages ne sont 'not visible outside of the settings interface or accessible with scripts' → clics manuels. Enum.AvatarSettingsAnimationClipsMode : PlayerChoice et CustomClips tagués Deprecated dans l'API.",
+   "source": "creator-docs/content/en-us/studio/avatar-settings.md (Movement) ; creator-docs/content/en-us/reference/engine/enums/AvatarSettingsAnimationClipsMode.yaml ; creator-docs/content/en-us/reference/engine/enums/AvatarSettingsAnimationPacksMode.yaml"
+  },
+  {
+   "sujet": "IK procédural (IKControl)",
+   "fait": "Doit être enfant d'un Humanoid ou AnimationController ayant un Animator ; propriétés requises Type, EndEffector, Target, ChainRoot ; surcharge l'animation de toutes les parts entre ChainRoot et EndEffector ; Weight ∈ [0,1] (0 ne désactive pas : Enabled = false) ; SmoothTime 0.05 par défaut (ressort critique) ; Priority int 0 (valeur haute résolue plus tard) ; Pole optionnel (coude/genou auto pour Left/RightHand+UpperArm et Left/RightFoot+UpperLeg) ; ne pas prendre la racine du perso comme ChainRoot. Hinge/BallSocketConstraint utilisables si leurs attachments sont sur les parts Part0/Part1 du joint, aux positions C0/C1, dans le même Model. Ajoutable et testable en playtest.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/IKControl.yaml ; creator-docs/content/en-us/reference/engine/enums/IKControlType.yaml ; creator-docs/content/en-us/animation/inverse-kinematics.md"
+  },
+  {
+   "sujet": "Ordre par frame et animation procédurale",
+   "fait": "RunService.PreAnimation → l'Animator écrit Transform (après PreAnimation, avant PreSimulation) → RunService.PreSimulation, dernier événement Luau avant que Motor6D.Transform soit appliqué aux parts → physique. Toute modif procédurale de Transform se fait en PreSimulation (sinon écrasée) ; multiplier dans Transform pour superposer aux pistes ; sauter si Animator.EvaluationThrottled. Réplication côté serveur déconseillée : évaluer côté client et synchroniser via Attributes ou UnreliableRemoteEvent.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/RunService.yaml (PreAnimation, PreSimulation) ; creator-docs/content/en-us/reference/engine/classes/Motor6D.yaml (Transform, Timing) ; creator-docs/content/en-us/performance-optimization/microprofiler/task-scheduler.md ; creator-docs/content/en-us/reference/engine/classes/Animator.yaml (EvaluationThrottled) ; creator-docs/content/en-us/reference/engine/classes/AnimationConstraint.yaml"
+  },
+  {
+   "sujet": "Transform ni sauvegardé ni répliqué",
+   "fait": "Motor6D.Transform : Hidden, NotReplicated, serialization can_load/can_save false. Bone.Transform : NotReplicated ; 'bones are not replicated or serialized'. Les docs recommandent Transform plutôt que C0/C1 pour l'animation custom.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Motor6D.yaml (Motor6D.Transform) ; creator-docs/content/en-us/reference/engine/classes/Bone.yaml ; creator-docs/content/en-us/reference/engine/classes/JointInstance.yaml ; creator-docs/content/en-us/performance-optimization/improve.md"
+  },
+  {
+   "sujet": "Racine d'assemblage des rigs custom",
+   "fait": "Pour un rig Motor6D custom, BasePart.AssemblyRootPart doit être la part qui reste fixe ; PrimaryPart ne fixe pas la racine. Priorité : part ancrée > Massless = false > RootPriority plus élevé > taille (bonus aux parts nommées HumanoidRootPart).",
+   "source": "creator-docs/content/en-us/animation/editor.md (Create an animation, alerte) ; creator-docs/content/en-us/physics/assemblies.md#assembly-root-part"
+  },
+  {
+   "sujet": "Animation Editor : cadence et menus",
+   "fait": "Timeline en secondes:frames, 30 fps par défaut, 1 s affichée par défaut ; menu ⋯ : Save, Save As, Publish to Roblox, Set Animation Priority, Optimize Keyframes, Import (From File, Live Animation Creator) ; bouton Looping ; menu réglages : Timeline Unit, Frame Rate, Show Animation Events, Default Rotation Type. Ouverture : Avatar > Clip Editor (nom actuel du bouton) ou Window > Avatar.",
+   "source": "creator-docs/content/en-us/animation/editor.md ; creator-docs/content/en-us/animation/capture.md ; creator-docs/content/en-us/animation/curve-editor.md ; creator-docs/content/en-us/animation/events.md"
+  },
+  {
+   "sujet": "Cache de require()",
+   "fait": "Un ModuleScript s'exécute une seule fois par environnement Luau puis renvoie la même valeur ; les environnements (Scripts serveur, chaque client, Command Bar, plugins) sont indépendants. mcp.md ne dit pas si deux appels execute_luau partagent un environnement ; un clone est une nouvelle instance, donc ré-exécuté au require.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/ModuleScript.yaml (description) ; creator-docs/content/en-us/reference/engine/globals/LuaGlobals.yaml (require) ; creator-docs/content/en-us/studio/mcp.md"
+  },
+  {
+   "sujet": "Server authority",
+   "fait": "Sous Workspace.AuthorityMode = Server, l'état d'animation est prédit et rembobiné ; ne pas garder de références AnimationTrack entre frames : retrouver la piste avec Animator:GetTrackByAnimationId (motif getOrLoadTrack de la doc).",
+   "source": "creator-docs/content/en-us/projects/server-authority/index.md#animations ; creator-docs/content/en-us/projects/server-authority/techniques.md#writing-animation-code"
+  },
+  {
+   "sujet": "Animation faciale",
+   "fait": "NumberPose (Value: double, borné à [0,1]) rangées dans un Folder FaceControls enfant de la Pose Head ; les anims faciales ne s'importent pas (créées dans Studio ou par script).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/NumberPose.yaml ; creator-docs/content/en-us/art/characters/facial-animation/animate-heads.md"
+  },
+  {
+   "sujet": "Graph Editor",
+   "fait": "Avatar > Graph Editor crée un asset AnimationGraphDefinition publié avec un ID standard, chargé par Animator:LoadAnimation ; paramètres via AnimationTrack:SetParameter / GetParameter / GetParameterDefaults.",
+   "source": "creator-docs/content/en-us/animation/graph-editor.md#api-integration ; creator-docs/content/en-us/reference/engine/classes/AnimationTrack.yaml"
+  },
+  {
+   "sujet": "Rig de test sans clic",
+   "fait": "Players:CreateHumanoidModelFromDescriptionAsync(description, rigType, assetTypeVerification=Default) → Model (Yields, sécurité None) construit un personnage R6/R15 complet ; l'outil UI équivalent est Avatar > Character (Rig Generator).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Players.yaml ; creator-docs/content/en-us/studio/rig-builder.md"
+  },
+  {
+   "sujet": "Lire des animations existantes",
+   "fait": "AnimationClipProvider:GetAnimationClipAsync(assetId) (Yields, None, à mettre en pcall) renvoie l'AnimationClip (KeyframeSequence ou CurveAnimation) d'un ID publié, p. ex. Walk 507777826 ou Wave 507770239 cités par la doc ; GetClipEvaluatorAsync(assetId) → ClipEvaluator qui échantillonne un clip à un temps arbitraire sans Animator ; GetAnimationsAsync(userId) → InventoryPages des animations d'un utilisateur.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationClipProvider.yaml ; creator-docs/content/en-us/animation/graph-editor.md"
+  },
+  {
+   "sujet": "Divers AnimationTrack/Animator",
+   "fait": "Stop(0) déconseillé si les Motor6D ont Motor.MaxVelocity = 0 (joints figés). Animator.PreferLodEnabled (défaut true) laisse réduire l'évaluation des persos distants (false pour PNJ importants) ; global : Workspace.ClientAnimatorThrottling. Animator:ApplyJointVelocities(motors) transfère les vitesses des pistes à Part1 pour un ragdoll, seulement si les joints rigides ont été désactivés. AnimationRigData (enfant d'un clip) mémorise le rig R15 source ; KeyframeSequence.AuthoredHipHeight (Hidden, PluginSecurity, défaut 1.35).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationTrack.yaml (Stop) ; creator-docs/content/en-us/reference/engine/classes/Animator.yaml (PreferLodEnabled, ApplyJointVelocities) ; creator-docs/content/en-us/reference/engine/classes/Workspace.yaml (ClientAnimatorThrottling) ; creator-docs/content/en-us/reference/engine/classes/AnimationRigData.yaml ; creator-docs/content/en-us/reference/engine/classes/KeyframeSequence.yaml (AuthoredHipHeight)"
+  },
+  {
+   "sujet": "Blender 5.2.3 : Action.fcurves n'existe plus",
+   "fait": "Dans rna_action.cc (tag v5.2.3), la struct Action n'a plus de propriété fcurves, groups ni id_root. Elle expose is_empty, is_action_legacy ('Since Blender 4.4 actions are automatically updated to layered actions', vrai seulement si vide), is_action_layered (toujours true), slots, layers, pose_markers, use_frame_range, use_cyclic, frame_start, frame_end, frame_range, curve_frame_range, deselect_keys(), fcurve_ensure_for_datablock(datablock, data_path, index=0, group_name). Les F-Curves vivent dans ActionChannelbag.fcurves (layer → strip KEYFRAME → channelbag par slot) ; 1 layer max par Action, 1 strip à bornes infinies par layer.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_action.cc (rna_def_action, rna_def_action_layers, rna_def_ActionLayer_strips, rna_def_action_channelbag)"
+  },
+  {
+   "sujet": "Blender 5.2.3 : créer une action d'armature (bas niveau)",
+   "fait": "action = bpy.data.actions.new(name) ; slot = action.slots.new(id_type='OBJECT', name=obj.name) (identifier 'OB'+nom) ; strip = action.layers.new('Layer').strips.new(type='KEYFRAME') ; cb = strip.channelbag(slot, ensure=True) ; fc = cb.fcurves.new(data_path, index=0, group_name='') ; fc.keyframe_points.add(n) puis .co = (frame, valeur), ou keyframe_points.insert(frame, value, options={'FAST'}, keyframe_type='KEYFRAME') ; adt = obj.animation_data_create() ; adt.action = action ; adt.action_slot = slot (ou adt.action_suitable_slots[0]). strip.key_insert(slot, data_path, array_index, value, time) → bool. Aides bpy_extras.anim_utils : action_ensure_channelbag_for_slot(action, slot) (utilisé par l'import FBX), action_get_channelbag_for_slot(action, slot), animdata_get_channelbag_for_assigned_slot(anim_data), bake_action(obj, *, action, frames, bake_options).",
+   "source": "blender-src/doc/python_api/rst/info_quickstart.rst (Using low-level functions) ; blender-src/doc/python_api/examples/bpy.types.ActionSlot.2.py et .3.py ; blender-src/source/blender/makesrna/intern/rna_fcurve.cc (FCurveKeyframePoints) ; blender-src/scripts/addons_core/io_scene_fbx/import_fbx.py l.1090-1120 ; https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/anim_utils.py"
+  },
+  {
+   "sujet": "Blender 5.2.3 : keyframe_insert",
+   "fait": "Signature : keyframe_insert(data_path, *, index=-1, frame=None, group='', options=set(), keytype='KEYFRAME') → bool. Tout sauf data_path est keyword-only (appel positionnel = erreur). frame=None → scene.frame_current. Crée action, slot et F-Curves si nécessaire. options : INSERTKEY_NEEDED, INSERTKEY_VISUAL, INSERTKEY_REPLACE, INSERTKEY_AVAILABLE, INSERTKEY_CYCLE_AWARE. Sur un PoseBone le chemin est résolu depuis l'objet armature (pose.bones['Nom'].prop).",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/python/intern/bpy_rna_anim.cc (pyrna_struct_keyframe_insert_doc) ; blender-src/doc/python_api/examples/bpy.types.bpy_struct.keyframe_insert.0.py et .1.py"
+  },
+  {
+   "sujet": "Blender : PoseBone, Bone, scène",
+   "fait": "PoseBone.rotation_mode : QUATERNION, XYZ (défaut), XZY, YXZ, YZX, ZXY, ZYX, AXIS_ANGLE ('values from other rotation modes are not used') ; rotation_quaternion (WXYZ), rotation_euler, rotation_axis_angle, location, scale ; matrix_basis (relatif au parent et au repos) ; matrix ('Final 4x4 matrix after constraints and drivers', espace objet armature). Bone.matrix_local = matrice de repos relative à l'armature. Scène : render.fps (int), render.fps_base (float), frame_start, frame_end, frame_current, frame_set(frame, subframe=0.0) ; unit_settings.system NONE/METRIC/IMPERIAL, unit_settings.scale_length. edit_bones n'existent qu'en Edit-Mode ; ne pas garder de références EditBone après en être sorti (crash).",
+   "source": "blender-src/source/blender/makesrna/intern/rna_pose.cc ; blender-src/source/blender/makesrna/intern/rna_object.cc (rna_enum_object_rotation_mode_items) ; blender-src/source/blender/makesrna/intern/rna_armature.cc (Bone.matrix_local) ; blender-src/source/blender/makesrna/intern/rna_scene.cc (fps, fps_base, frame_*, UnitSettings) ; https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/makesrna/intern/rna_scene_api.cc (frame_set) ; blender-src/doc/python_api/rst/info_gotchas_armatures_and_bones.rst"
+  },
+  {
+   "sujet": "Blender : propriétés de l'exporteur FBX",
+   "fait": "bpy.ops.export_scene.fbx (classe ExportFBX, décorée @orientation_helper(axis_forward='-Z', axis_up='Y')). Défauts : use_selection False, use_visible False, use_active_collection False, collection '', global_scale 1.0 (0.001–1000), apply_unit_scale True, apply_scale_options sans default explicite → 1er item FBX_SCALE_NONE ('All Local' ; autres FBX_SCALE_UNITS 'FBX Units Scale', FBX_SCALE_CUSTOM, FBX_SCALE_ALL), use_space_transform True, bake_space_transform False ('known to be broken with armatures/animations'), object_types {EMPTY, CAMERA, LIGHT, ARMATURE, MESH, OTHER}, use_mesh_modifiers True, mesh_smooth_type OFF, colors_type SRGB, use_custom_props False, add_leaf_bones True, primary_bone_axis Y, secondary_bone_axis X, use_armature_deform_only False, armature_nodetype NULL (ou ROOT, LIMBNODE), bake_anim True, bake_anim_use_all_bones True, bake_anim_use_nla_strips True, bake_anim_use_all_actions True, bake_anim_force_startend_keying True, bake_anim_step 1.0 (0.01–100), bake_anim_simplify_factor 1.0 (0–100), path_mode AUTO, embed_textures False, batch_mode OFF. Sans NLA Strips ni All Actions, l'exporteur écrit une seule AnimStack globale sur la plage frame_start..frame_end de la scène.",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py (ExportFBX, l.312-600) ; blender-src/scripts/addons_core/io_scene_fbx/export_fbx_bin.py (l.2520-2620) ; https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/io_utils.py (path_reference_mode default AUTO)"
+  },
+  {
+   "sujet": "Axes Blender / FBX / Roblox",
+   "fait": "axis_conversion(from_forward='Y', from_up='Z', …) : avec les défauts FBX (-Z, Y), Blender +Y → FBX -Z et +Z → +Y, donc un perso tourné vers -Y dans Blender regarde +Z dans le fichier, conforme à la spec Roblox 'Characters must face positive Z and stand up in positive Y'. Côté Roblox : LookVector = -ZVector (avant), RightVector = +X.",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/io_utils.py (axis_conversion) ; blender-src/scripts/addons_core/io_scene_fbx/__init__.py (ExportFBX.execute) ; creator-docs/content/en-us/avatar/character-bodies/specifications.md#geometry ; creator-docs/content/en-us/reference/engine/datatypes/CFrame.yaml (LookVector, RightVector)"
+  },
+  {
+   "sujet": "Blender 5.2 : menus FBX",
+   "fait": "Le menu d'import de l'addon Python s'affiche 'FBX (.fbx) (Legacy)' ; l'export reste 'FBX (.fbx)' (export_scene.fbx) ; addon version (5, 15, 0). Opérateur utile : bpy.ops.object.transform_apply(location=True, rotation=True, scale=True, properties=True, …) pour figer les transformations.",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py (menu_func_import, menu_func_export, bl_info) ; blender-src/source/blender/editors/object/object_transform.cc (OBJECT_OT_transform_apply)"
+  },
+  {
+   "sujet": "Studio MCP – outils utiles à l'animation",
+   "fait": "execute_luau (datamodel_type Edit|Client|Server), get_studio_state, start_stop_play, get_console_output, screen_capture (position caméra + cible optionnelles), character_navigation, user_keyboard_input, search_game_tree, inspect_instance, insert_asset (animations incluses). mcp.md ne précise pas le niveau de sécurité d'execute_luau. Aucun outil Studio/Assistant de génération d'animation par IA n'est documenté.",
+   "source": "creator-docs/content/en-us/studio/mcp.md ; creator-docs/content/en-us/assistant/skills.md"
+  }
+ ],
+ "apis": [
+  {
+   "nom": "KeyframeSequence",
+   "details": "Classe créable, hérite AnimationClip. AddKeyframe(keyframe: Instance) → () ; GetKeyframes() → {Keyframe} ; RemoveKeyframe(keyframe: Instance) → () (sécurité None). AuthoredHipHeight: float [Hidden, PluginSecurity lecture/écriture, défaut 1.35]. Hérite Length: float [ReadOnly, NotReplicated, 0 tant que non chargé], Loop: boolean, Priority: Enum.AnimationPriority.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/KeyframeSequence.yaml ; creator-docs/content/en-us/reference/engine/classes/AnimationClip.yaml"
+  },
+  {
+   "nom": "Keyframe",
+   "details": "Time: float (s). AddPose(pose: Instance), RemovePose(pose: Instance), GetPoses() → {Pose}, AddMarker(marker: Instance), RemoveMarker(marker: Instance), GetMarkers() → {KeyframeMarker} ; sécurité None ; Name sert de nom d'image ('End' pour remplacer une anim par défaut).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Keyframe.yaml"
+  },
+  {
+   "nom": "Pose / PoseBase",
+   "details": "Pose.CFrame: CFrame (appliqué à Motor6D.Transform) ; Pose.MaskWeight: float [Deprecated, NotReplicated] ; AddSubPose(pose: Instance), GetSubPoses() → Instances (tous les enfants), RemoveSubPose(pose: Instance). PoseBase [NotCreatable] : EasingDirection: Enum.PoseEasingDirection, EasingStyle: Enum.PoseEasingStyle (défaut Linear), Weight: float (deprecation_message sans tag, sérialisé). Sécurité None.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Pose.yaml ; creator-docs/content/en-us/reference/engine/classes/PoseBase.yaml ; creator-docs/content/en-us/reference/engine/enums/PoseEasingStyle.yaml"
+  },
+  {
+   "nom": "NumberPose",
+   "details": "Hérite PoseBase. Value: double (borné [0,1] à l'évaluation). Pas imbriquable ; toutes dans un Folder 'FaceControls' enfant de la Pose Head ; Name = contrôle FACS.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/NumberPose.yaml"
+  },
+  {
+   "nom": "KeyframeMarker",
+   "details": "Enfant d'une Keyframe. Name = nom d'événement (non unique). Value: string passée au callback de GetMarkerReachedSignal.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/KeyframeMarker.yaml"
+  },
+  {
+   "nom": "KeyframeSequenceProvider (service)",
+   "details": "NotCreatable, Service, NotReplicated ; deprecation_message de classe : utiliser AnimationClipProvider. RegisterKeyframeSequence(keyframeSequence: Instance) → ContentId (hash) [None] ; RegisterActiveKeyframeSequence(keyframeSequence: Instance) → ContentId active:// [None] ; GetKeyframeSequenceAsync(assetId: ContentId) → Instance [Yields, None] ; GetKeyframeSequence(assetId) et GetKeyframeSequenceById(assetId: int64, useCache: boolean) [Deprecated, PluginSecurity] ; GetAnimationsAsync(userId) → InventoryPages [Yields] ; GetAnimations [Deprecated]. IDs temporaires 'cannot be used outside of Studio'.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/KeyframeSequenceProvider.yaml"
+  },
+  {
+   "nom": "AnimationClipProvider (service)",
+   "details": "RegisterAnimationClip(animationClip: AnimationClip) → ContentId (hash) [None] ; RegisterActiveAnimationClip(animationClip: AnimationClip) → ContentId active:// [None] ; GetAnimationClipAsync(assetId: ContentId) → AnimationClip [Yields, None, pcall] ; GetClipEvaluatorAsync(assetId: ContentId) → ClipEvaluator [Yields, None] ; GetAnimationsAsync(userId: User) → InventoryPages [Yields, None] ; GetAnimationClip(assetId) et GetAnimationClipById(assetId: int64, useCache: boolean) [Deprecated, PluginSecurity] ; GetAnimations [Deprecated]. IDs temporaires utilisables seulement dans Studio.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationClipProvider.yaml"
+  },
+  {
+   "nom": "CurveAnimation",
+   "details": "Hérite AnimationClip (Length, Loop, Priority), aucun membre propre. Enfants : Folder par joint (hiérarchie des Motor6D/Bone, correspondance partielle et relative) contenant 'Position' (Vector3Curve) et/ou 'Rotation' (RotationCurve ou EulerRotationCurve) ; FACS : Folder nommé comme FaceControls + FloatCurve par propriété.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/CurveAnimation.yaml"
+  },
+  {
+   "nom": "Vector3Curve / EulerRotationCurve",
+   "details": "Vector3Curve : X(), Y(), Z() → FloatCurve (premier enfant FloatCurve nommé X/Y/Z, créé vide sinon) ; GetValueAtTime(time: float) → {number?} (nil si canal vide). EulerRotationCurve : RotationOrder: Enum.RotationOrder ; X(), Y(), Z() → FloatCurve ; GetAnglesAtTime(time: float) → Array ; GetRotationAtTime(time: float) → CFrame (canaux vides = 0). Sécurité None.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Vector3Curve.yaml ; creator-docs/content/en-us/reference/engine/classes/EulerRotationCurve.yaml"
+  },
+  {
+   "nom": "RotationCurve / FloatCurve",
+   "details": "Length: int [ReadOnly, NotReplicated] ; InsertKey(key: RotationCurveKey|FloatCurveKey) → {added: boolean, index: number} (remplace une clé au même temps) ; SetKeys(keys: Array) → int (trie, dédoublonne, efface l'existant) ; GetKeys() → Array ; GetKeyAtIndex(index: int) ; GetKeyIndicesAtTime(time: float) → Array ; GetValueAtTime(time: float) → CFrame? (RotationCurve, vide = identité) / number? (FloatCurve) ; RemoveKeyAtIndex(startingIndex: int, count: int = 1) → int.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/RotationCurve.yaml ; creator-docs/content/en-us/reference/engine/classes/FloatCurve.yaml"
+  },
+  {
+   "nom": "MarkerCurve",
+   "details": "Length: int [ReadOnly] ; InsertMarkerAtTime(time: float, marker: string) → Array (≤ 64 caractères imprimables) ; GetMarkers() → Array ; GetMarkerAtIndex(index: int) → Dictionary (temps + valeur) ; RemoveMarkerAtIndex(startingIndex: int, count: int = 1) → int.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/MarkerCurve.yaml"
+  },
+  {
+   "nom": "FloatCurveKey / RotationCurveKey (datatypes)",
+   "details": "FloatCurveKey.new(time: number, value: number, Interpolation: Enum.KeyInterpolationMode) ; RotationCurveKey.new(time: number, cframe: CFrame, Interpolation: Enum.KeyInterpolationMode). Propriétés Time, Value (number | CFrame), Interpolation, LeftTangent, RightTangent (RightTangent seulement si Cubic, sinon erreur runtime ; LeftTangent toujours réglable).",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/FloatCurveKey.yaml ; creator-docs/content/en-us/reference/engine/datatypes/RotationCurveKey.yaml"
+  },
+  {
+   "nom": "Animator",
+   "details": "LoadAnimation(animation: Animation) → AnimationTrack [None ; Animator dans Workspace obligatoire ; nouvelle piste à chaque appel] ; GetTrackByAnimationId(animationId: ContentId) → AnimationTrack? ; GetPlayingAnimationTracks() → Array (inclut pistes en fondu) ; StepAnimations(deltaTime: float) → () [Command Bar / plugins uniquement, capability PluginOrOpenCloud, champ security None] ; ApplyJointVelocities(motors: Variant) → () ; EvaluationThrottled: boolean [ReadOnly, NotReplicated] ; PreferLodEnabled: boolean (défaut true) ; événement AnimationPlayed(animationTrack: AnimationTrack).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Animator.yaml"
+  },
+  {
+   "nom": "AnimationController",
+   "details": "Conteneur d'Animator pour modèles sans Humanoid. LoadAnimation(animation) [Deprecated → Animator:LoadAnimation], GetPlayingAnimationTracks() [Deprecated], AnimationPlayed [Deprecated].",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationController.yaml"
+  },
+  {
+   "nom": "AnimationTrack",
+   "details": "NotCreatable. Play(fadeTime: float = 0.1, weight: float = 1, speed: float = 1) ; Stop(fadeTime: float = 0.1) ; AdjustSpeed(speed: float = 1) (0 = pause, négatif = arrière) ; AdjustWeight(weight: float = 1, fadeTime: float = 0.1) ; GetMarkerReachedSignal(name: string) → RBXScriptSignal (param: string) ; GetTimeOfKeyframe(keyframeName: string) → double (erreur si absent ou non chargé) ; GetParameter(key), SetParameter(key, value), GetParameterDefaults() (graphes). Propriétés : Animation [ReadOnly], IsPlaying [ReadOnly], Length [ReadOnly, 0 tant que non chargé], Looped, Priority, Speed [ReadOnly], TimePosition [NotReplicated, réglable seulement en lecture], WeightCurrent [ReadOnly], WeightTarget [ReadOnly]. Événements DidLoop, Ended, Stopped, KeyframeReached(keyframeName) (deprecation_message → GetMarkerReachedSignal).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationTrack.yaml"
+  },
+  {
+   "nom": "Animation",
+   "details": "AnimationId: ContentId (rbxassetid://… ou ID temporaire) ; AnimationContent: Content (capability Animation, inaccessible aux scripts normaux).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Animation.yaml"
+  },
+  {
+   "nom": "Humanoid (animation)",
+   "details": "RigType: Enum.HumanoidRigType (R6 = 0, R15 = 1) ; HipHeight: float ; RootPart: BasePart [ReadOnly] ; RequiresNeck: boolean ; BuildRigFromAttachments() (Motor6D depuis les paires *RigAttachment) ; LoadAnimation [Deprecated] ; GetPlayingAnimationTracks [Deprecated] ; AnimationPlayed [Deprecated] ; EvaluateStateMachine: boolean.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Humanoid.yaml ; creator-docs/content/en-us/reference/engine/enums/HumanoidRigType.yaml"
+  },
+  {
+   "nom": "Motor6D / Motor / JointInstance",
+   "details": "Motor6D.Transform: CFrame [Hidden, NotReplicated, non sérialisé ; écrasé par l'Animator chaque frame ; appliqué après PreSimulation] ; Motor6D.ChildName / ParentName: string [ReadOnly, NotReplicated, NotScriptable]. Motor : CurrentAngle [NotReplicated], DesiredAngle, MaxVelocity, SetDesiredAngle(value). JointInstance : C0, C1: CFrame ; Part0, Part1: BasePart ; Enabled ; Active [ReadOnly].",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Motor6D.yaml ; creator-docs/content/en-us/reference/engine/classes/Motor.yaml ; creator-docs/content/en-us/reference/engine/classes/JointInstance.yaml"
+  },
+  {
+   "nom": "AnimationConstraint",
+   "details": "Hérite Constraint (Attachment0, Attachment1). Transform: CFrame (même rôle que Motor6D.Transform) ; IsKinematic: boolean (true = comportement Motor6D) ; MaxForce, MaxTorque, LinearStrength, AngularStrength, LinearDamping, AngularDamping (utilisés seulement si IsKinematic = false ; Workspace.ImprovedAnimationConstraint [NotScriptable]). C0/C1/Part0/Part1 = alias lecture seule (absents de la liste YAML).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/AnimationConstraint.yaml ; creator-docs/content/en-us/reference/engine/classes/Workspace.yaml"
+  },
+  {
+   "nom": "StarterPlayer.AvatarJointUpgrade",
+   "details": "Type Enum.RolloutState ; NotReplicated ; sécurité lecture RobloxScriptSecurity, écriture RobloxScriptSecurity ; serialization can_load/can_save false. Activé = personnages R15 avec AnimationConstraint + BallSocketConstraint.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StarterPlayer.yaml"
+  },
+  {
+   "nom": "Bone",
+   "details": "Hérite Attachment. Transform: CFrame [NotReplicated] (offset animé relatif à CFrame) ; TransformedCFrame: CFrame [Hidden, ReadOnly] ; TransformedWorldCFrame: CFrame [ReadOnly]. Non répliqué ni sérialisé.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Bone.yaml"
+  },
+  {
+   "nom": "IKControl",
+   "details": "Type: Enum.IKControlType ; EndEffector, Target, ChainRoot, Pole: Instance ; Enabled: boolean (true) ; Weight: float (1, tronqué à [0,1]) ; SmoothTime: float (0.05) ; Priority: int (0) ; Offset: CFrame ; EndEffectorOffset: CFrame. GetChainCount() → int ; GetChainLength() → float ; GetNodeLocalCFrame(index: int) → CFrame ; GetNodeWorldCFrame(index: int) → CFrame ; GetRawFinalTarget() → CFrame ; GetSmoothedFinalTarget() → CFrame. Sécurité None. Enum.IKControlType : Transform 0 (défaut), Position 1, Rotation 2, LookAt 3.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/IKControl.yaml ; creator-docs/content/en-us/reference/engine/enums/IKControlType.yaml"
+  },
+  {
+   "nom": "Enums d'animation",
+   "details": "Enum.AnimationPriority : Idle 0, Movement 1, Action 2, Action2 3, Action3 4, Action4 5, Core 1000. Enum.PoseEasingStyle : Linear 0, Constant 1, Elastic 2, Cubic 3 (déprécié), Bounce 4, CubicV2 5. Enum.PoseEasingDirection : In 0, Out 1, InOut 2 (inversés vs TweenService). Enum.KeyInterpolationMode : Constant 0, Linear 1, Cubic 2. Enum.RotationOrder : XYZ 0, XZY 1, YZX 2, YXZ 3, ZXY 4, ZYX 5.",
+   "source": "creator-docs/content/en-us/reference/engine/enums/AnimationPriority.yaml ; creator-docs/content/en-us/reference/engine/enums/PoseEasingStyle.yaml ; creator-docs/content/en-us/reference/engine/enums/PoseEasingDirection.yaml ; creator-docs/content/en-us/reference/engine/enums/KeyInterpolationMode.yaml ; creator-docs/content/en-us/reference/engine/enums/RotationOrder.yaml"
+  },
+  {
+   "nom": "HumanoidRigDescription",
+   "details": "GetJointFromName(name: string) → Instance (nom standard ou nom de part R15, insensible à la casse) ; GetJointNames() → 22 noms ; GetR15JointNames() → 15 ; GetR6JointNames() → 6 ; propriétés par joint (instance, RangeMin/RangeMax, Size, TposeAdjustment). Sécurité None. Nécessaire (avec DigitsRigDescription) pour rigs avancés et Adaptive Animation.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/HumanoidRigDescription.yaml ; creator-docs/content/en-us/characters/adaptive-animation.md"
+  },
+  {
+   "nom": "Plugin (import/upload) et services Studio",
+   "details": "Plugin:ImportFbxAnimationAsync(rigModel: Instance, isR15: boolean = true) → Instance [Yields, PluginSecurity, dialogue fichier] ; Plugin:ImportFbxAnimation [Deprecated] ; Plugin:ImportFbxRigAsync(isR15: boolean = true) [Yields, PluginSecurity] ; Plugin:SaveSelectedToRoblox() [PluginSecurity, ouvre la fenêtre d'upload]. Selection:Set(selection: Instances) [PluginSecurity]. StudioService:GetUserId() → int64 [PluginSecurity]. AssetService:CreateAssetAsync(object, assetType, requestParameters?) → (CreateAssetResult, assetId) : Model, Plugin, Mesh, Image, Audio seulement.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Plugin.yaml ; creator-docs/content/en-us/reference/engine/classes/Selection.yaml ; creator-docs/content/en-us/reference/engine/classes/StudioService.yaml ; creator-docs/content/en-us/reference/engine/classes/AssetService.yaml"
+  },
+  {
+   "nom": "Players:CreateHumanoidModelFromDescriptionAsync",
+   "details": "(description: HumanoidDescription, rigType: Enum.HumanoidRigType, assetTypeVerification: Enum.AssetTypeVerification = Default) → Model [Yields, sécurité None]. Remplace CreateHumanoidModelFromDescription.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Players.yaml"
+  },
+  {
+   "nom": "RunService.PreAnimation / PreSimulation",
+   "details": "PreAnimation(deltaTimeSim: double) : avant l'évaluation des animations (régler vitesse/priorité). PreSimulation(deltaTimeSim: double) : après l'écriture des Transform par l'Animator, avant la physique ; endroit où modifier Motor6D/AnimationConstraint.Transform.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/RunService.yaml"
+  },
+  {
+   "nom": "StarterCharacterScripts + Animate",
+   "details": "Un LocalScript nommé Animate (ou Sound, Health) placé dans StarterCharacterScripts remplace le script par défaut. Structure par défaut d'Animate : StringValue run/walk/jump/idle/fall/swim/swimidle/climb contenant des Animation (RunAnim, WalkAnim, JumpAnim, Animation1, Animation2 + NumberValue Weight, FallAnim, Swim, SwimIdle, ClimbAnim).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StarterCharacterScripts.yaml ; creator-docs/content/en-us/animation/using.md"
+  },
+  {
+   "nom": "CFrame (conversion de données)",
+   "details": "CFrame.new(x, y, z, qX, qY, qZ, qW) (quaternion) ; CFrame.new(x, y, z, R00, R01, R02, R10, R11, R12, R20, R21, R22) ; CFrame.fromMatrix(pos, vX, vY, vZ?) ; CFrame.fromEulerAngles(rx, ry, rz, order = Enum.RotationOrder.XYZ) ; CFrame.Angles = fromEulerAnglesXYZ ; :Lerp(goal, alpha), :GetComponents(), :ToEulerAngles(order). LookVector = -ZVector, RightVector = XVector.",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/CFrame.yaml"
+  },
+  {
+   "nom": "Blender Action (5.2.3)",
+   "details": "Propriétés : is_empty, is_action_legacy, is_action_layered [lecture seule], slots (ActionSlots : active, new(id_type, name) → ActionSlot, remove(action_slot)), layers (ActionLayers : new(name) → ActionLayer, remove(anim_layer) ; 1 layer max), pose_markers, use_frame_range, use_cyclic, frame_start, frame_end (float), frame_range (float[2], l'assigner fixe la plage manuelle), curve_frame_range [lecture seule]. Fonctions : deselect_keys(), fcurve_ensure_for_datablock(datablock: ID, data_path: str, index: int = 0, group_name: str = '') → FCurve (crée layer, strip et slot si besoin ; action déjà assignée). PAS de fcurves/groups/id_root.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_action.cc (rna_def_action, rna_def_action_slots, rna_def_action_layers)"
+  },
+  {
+   "nom": "Blender ActionSlot / ActionLayer / ActionKeyframeStrip / ActionChannelbag",
+   "details": "ActionSlot : identifier, target_id_type, name_display, handle, active, select, users(), duplicate(). ActionLayer : name, strips (new(type='KEYFRAME') → ActionStrip, remove(anim_strip) ; 1 strip infini). ActionKeyframeStrip : channelbags (new(slot), remove(channelbag)), channelbag(slot, ensure=False) → ActionChannelbag|None, key_insert(slot, data_path, array_index, value, time) → bool. ActionChannelbag : slot, slot_handle, fcurves (new(data_path, index=0, group_name=''), new_from_fcurve(source, data_path=''), ensure(data_path, index=0, group_name=''), find(data_path, index=0), remove(fcurve), clear()), groups (new(name), remove(action_group)).",
+   "source": "blender-src/source/blender/makesrna/intern/rna_action.cc (rna_def_action_slot, rna_def_action_layer, rna_def_action_keyframe_strip, rna_def_channelbag_fcurves, rna_def_channelbag_groups)"
+  },
+  {
+   "nom": "Blender AnimData",
+   "details": "action, action_slot (ActionSlot, éditable), action_slot_handle, last_slot_identifier, action_suitable_slots (slots compatibles après assignation), action_extrapolation, action_blend_type, action_influence, use_tweak_mode, nla_tracks. obj.animation_data_create() → AnimData.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_animation.cc (AnimData) ; blender-src/doc/python_api/examples/bpy.types.ActionSlot.3.py"
+  },
+  {
+   "nom": "Blender bpy_struct.keyframe_insert",
+   "details": "keyframe_insert(data_path, *, index=-1, frame=None, group='', options=set(), keytype='KEYFRAME') → bool ; keyword-only après data_path ; options {INSERTKEY_NEEDED, INSERTKEY_VISUAL, INSERTKEY_REPLACE, INSERTKEY_AVAILABLE, INSERTKEY_CYCLE_AWARE}. keyframe_delete(data_path, *, index=-1, frame=None, group='').",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/python/intern/bpy_rna_anim.cc"
+  },
+  {
+   "nom": "Blender FCurve / keyframe_points",
+   "details": "fcurve.keyframe_points.insert(frame: float, value: float, options=set() {REPLACE, NEEDED, FAST}, keyframe_type='KEYFRAME') → Keyframe ; add(count: int = 1) ; remove(keyframe, fast=False) ; clear() ; Keyframe.co = (frame, value), Keyframe.interpolation ; fcurve.update() ; fcurve.evaluate(frame).",
+   "source": "blender-src/source/blender/makesrna/intern/rna_fcurve.cc (FCurveKeyframePoints, evaluate, update)"
+  },
+  {
+   "nom": "Blender PoseBone / Bone / Scene",
+   "details": "PoseBone : rotation_mode ('QUATERNION','XYZ','XZY','YXZ','YZX','ZXY','ZYX','AXIS_ANGLE'), rotation_quaternion (w,x,y,z), rotation_euler, rotation_axis_angle, location, scale, matrix_basis, matrix (armature space, après contraintes), matrix_channel, head, tail, bone. Bone : matrix_local (repos, espace armature), matrix (3x3), head_local, tail_local, use_deform, use_connect, parent. Scene : render.fps, render.fps_base, frame_start, frame_end, frame_current, frame_set(frame: int, subframe: float = 0.0) ; unit_settings.system ('NONE','METRIC','IMPERIAL'), system_rotation ('DEGREES','RADIANS'), scale_length.",
+   "source": "blender-src/source/blender/makesrna/intern/rna_pose.cc ; blender-src/source/blender/makesrna/intern/rna_armature.cc ; blender-src/source/blender/makesrna/intern/rna_scene.cc ; https://raw.githubusercontent.com/blender/blender/v5.2.3/source/blender/makesrna/intern/rna_scene_api.cc"
+  },
+  {
+   "nom": "bpy.ops.export_scene.fbx (réglages Roblox)",
+   "details": "Appel recommandé : filepath=..., use_selection=True, object_types={'ARMATURE','MESH'}, use_custom_props=True, apply_scale_options='FBX_SCALE_UNITS', global_scale=1.0, apply_unit_scale=True, axis_forward='-Z', axis_up='Y', add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X', armature_nodetype='NULL', use_armature_deform_only=False, bake_anim=True, bake_anim_use_all_bones=True, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_force_startend_keying=False, bake_anim_step=1.0, bake_anim_simplify_factor=0.0, path_mode='COPY', embed_textures=True. Défauts Blender différents : add_leaf_bones True, NLA/All Actions/Force Start-End True, simplify 1.0, apply_scale_options FBX_SCALE_NONE, use_custom_props False, path_mode AUTO, embed_textures False.",
+   "source": "blender-src/scripts/addons_core/io_scene_fbx/__init__.py (ExportFBX) ; creator-docs/content/en-us/avatar/emotes/export.md#blender-export-settings"
+  },
+  {
+   "nom": "bpy_extras.anim_utils (5.2.3)",
+   "details": "action_get_channelbag_for_slot(action, slot) → ActionChannelbag|None ; action_ensure_channelbag_for_slot(action, slot) → ActionChannelbag (crée layer[0] et strip[0] si besoin) ; action_get_first_suitable_slot(action, target_id_type) → ActionSlot|None ; animdata_get_channelbag_for_assigned_slot(anim_data) → ActionChannelbag|None ; bake_action(obj, *, action, frames, bake_options: BakeOptions) → Action|None (BakeOptions : only_selected, do_pose, do_object, do_visual_keying, do_constraint_clear, do_parents_clear, do_clean, do_location, do_rotation, do_scale, do_bbone, do_custom_props).",
+   "source": "https://raw.githubusercontent.com/blender/blender/v5.2.3/scripts/modules/bpy_extras/anim_utils.py"
+  },
+  {
+   "nom": "bpy.ops.object.transform_apply",
+   "details": "location=True, rotation=True, scale=True, properties=True, corrective_flip_normals=True, isolate_users=False (caché) ; poll : Object Mode. Sert à figer rotation 0 / échelle 1 exigés par Roblox.",
+   "source": "blender-src/source/blender/editors/object/object_transform.cc (OBJECT_OT_transform_apply)"
+  }
+ ],
+ "recommandations": [
+  "Kit.Animation – découverte dynamique des articulations (jamais de liste codée en dur) : parcourir les descendants du modèle ; Motor6D → (Part0, Part1, C0, C1) ; AnimationConstraint → (Attachment0.Parent, Attachment1.Parent, Attachment0.CFrame, Attachment1.CFrame) ; Bone → hiérarchie de Bones ; indexer par nom de Part1 avec parent = nom de Part0 ; racine = HumanoidRootPart sinon AssemblyRootPart. Ne jamais se fier à FindFirstChildOfClass('Motor6D') seul (Avatar Joint Upgrade activé par défaut).",
+  "Source de vérité versionnée = ModuleScript de données Luau synchronisé par Script Sync, p. ex. jeux/<NomDuJeu>/ReplicatedStorage/Animations/<Nom>.luau : { Nom, Duree, Boucle, Priorite, Images = { { Temps, Poses = { [NomPart] = { x, y, z, qx, qy, qz, qw } }, Style?, Direction? } }, Marqueurs = { { Temps, Nom, Valeur } } } avec export type ; CFrame reconstruit par CFrame.new(x, y, z, qx, qy, qz, qw). Les KeyframeSequence/CurveAnimation ne se synchronisent pas : le kit les construit à partir de ces données.",
+  "API Luau en français : Animation.Construire(definition, modele, options?) → AnimationClip ; format 'Sequence' (KeyframeSequence, défaut) : chaîne complète depuis HumanoidRootPart, Poses structurelles Weight = 0, Poses clés Weight = 1 (convention de l'exemple officiel), EasingStyle Linear ou CubicV2 (jamais Cubic), traduction des directions In/Out en tenant compte de l'inversion héritée, dernière Keyframe nommée 'End' si le clip remplace une anim par défaut, première image dupliquée en fin si Boucle. Format 'Courbes' (CurveAnimation) : Folders seulement pour les joints animés, Rotation = RotationCurve (quaternions, pas d'Euler), Position = Vector3Curve.",
+  "Animation.IdTemporaire(clip) via AnimationClipProvider:RegisterAnimationClip (jamais KeyframeSequenceProvider, service déprécié) ; refuser hors Studio (RunService:IsStudio()) ; ne jamais écrire un ID temporaire dans un module de données ni dans une instance sauvegardée dans le .rbxlx.",
+  "Animation.Piste(animateur, animation) = Animator:GetTrackByAnimationId(id) sinon LoadAnimation (évite les pistes dupliquées, compatible server authority) ; Animation.Jouer(cible, idOuAnimation, { Fondu = 0.1, Poids = 1, Vitesse = 1, Priorite?, Boucle? }) → AnimationTrack ; Animation.SurMarqueur(piste, nom, rappel) → RBXScriptConnection ; nettoyage : Stop puis Destroy des pistes et Animation, Disconnect des connexions à CharacterRemoving/Destroying. Fondu par défaut > 0 (Stop(0) peut figer les joints si MaxVelocity = 0).",
+  "Réplication et sécurité : jouer côté client pour le personnage du joueur local, côté serveur pour les PNJ ; créer l'Animator côté serveur s'il manque ; aucune conséquence gameplay (dégâts, ressources) déclenchée par un marqueur reçu du client : le serveur calcule sa propre fenêtre d'impact à partir de l'action qu'il a validée.",
+  "Aperçu en Edit : Animation.Apercu(modele, clip, temps) réservé à execute_luau datamodel_type Edit (niveau plugin) : modèle dans Workspace, HumanoidRootPart ancré, Animator présent ; ID temporaire ; piste:Play(0, 1, 0) ; piste.TimePosition = temps ; animateur:StepAnimations(0). Animation.Reinitialiser(modele) : piste:Stop(0), StepAnimations(0), Transform = CFrame.identity sur chaque Motor6D, AnimationConstraint et Bone, CurrentAngle = 0 sur les Motor6D, Destroy de la piste. Toujours réinitialiser avant de rendre la main (les CFrame des parts sont sauvegardés).",
+  "Skill animation-roblox, protocole Edit : search_game_tree/inspect_instance pour vérifier noms de parts et classe des joints ; execute_luau Edit qui clone le dossier Kit (local kit = ReplicatedStorage.Kit:Clone(); require(kit.Animation) ; kit:Destroy() à la fin) pour éviter un module en cache et garder script.Parent valide ; construire le clip ; poses à t = 0, L/4, L/2, 3L/4 ; screen_capture avec caméra calculée depuis HumanoidRootPart (face : HRP.Position + HRP.CFrame.LookVector * 8 + Vector3.yAxis * 2 visant HRP.Position, puis profil via RightVector) ; réinitialiser.",
+  "Skill animation-roblox, protocole playtest : clip copié dans ReplicatedStorage ; start_stop_play ; get_studio_state jusqu'à disponibilité du DataModel Client ; execute_luau Client : RegisterAnimationClip côté client, LoadAnimation sur l'Animator du personnage local (ou du PNJ en lecture locale), Play, attendre Length > 0, puis pour chaque capture AdjustSpeed(0) + TimePosition = t + task.wait() ; prints des marqueurs via GetMarkerReachedSignal relus par get_console_output ; character_navigation et user_keyboard_input (Space) pour tester marche/course/saut remplacés ; start_stop_play pour arrêter.",
+  "Publication : le skill annonce explicitement le clic manuel inévitable. Claude range le clip dans ServerStorage.RBX_ANIMSAVES.<NomDuRig> et le sélectionne (Selection:Set) ; l'utilisateur fait clic droit > Save to Roblox (Creator = le groupe si le jeu appartient à un groupe, sinon son compte), puis colle l'ID affiché ; Claude l'écrit dans jeux/<NomDuJeu>/ReplicatedStorage/Animations/Ids.luau et remplace l'ID temporaire. Rappeler qu'une anim d'un compte ne se joue pas dans un jeu de groupe sans permission (Creator Dashboard > Animations > Permissions).",
+  "Anims par défaut : générer jeux/<NomDuJeu>/ServerScriptService/AnimationsParDefaut.server.luau d'après le modèle de using.md (PlayerAdded → CharacterAppearanceLoaded → Stop(0) des pistes → Animate.run.RunAnim, walk.WalkAnim, jump.JumpAnim, idle.Animation1/Animation2 (+ Weight.Value), fall.FallAnim, swim.Swim, swimidle.SwimIdle, climb.ClimbAnim) avec les IDs de Ids.luau. Clips de locomotion bouclés sauf saut, dernière image 'End', priorité Core comme les anims remplacées. Ne pas utiliser Avatar Settings > Custom Clips (UI non scriptable, enum tagué Deprecated).",
+  "Kit.Animation.Lecteur (lecture procédurale sans publication, seule voie 100 % sans clic en jeu publié) : évalue le module de données (interpolation CFrame:Lerp + easing) et écrit Transform dans RunService.PreSimulation côté client, en multipliant (couche additive) ou en remplaçant ; sauter la frame si Animator.EvaluationThrottled ; synchroniser l'état entre clients par attribut ou UnreliableRemoteEvent. Documenter ses limites : pas de réplication automatique, pas de mélange par priorité avec l'Animator.",
+  "IK : Animation.Regarder(personnage, cible) = IKControl Type LookAt (ChainRoot UpperTorso, EndEffector Head) ; Animation.Atteindre(personnage, 'Left'|'Right', cible) = IKControl Position ou Transform (ChainRoot <Côté>UpperArm, EndEffector <Côté>Hand, Pole optionnel) ; parent = Humanoid ou AnimationController doté d'un Animator, créé là où l'anim est jouée ; Enabled = false pour couper, SmoothTime exposé ; nettoyer l'IKControl et la cible.",
+  "kit/blender/animation/ : rig_depuis_roblox.py (lit un JSON produit par execute_luau : CFrame de repos de chaque part relatif à HumanoidRootPart + graphe des joints, puis crée une armature dont chaque os porte le nom de la part, plus des cubes témoins de taille part.Size) ; creer_action.py (render.fps = 30, fps_base = 1.0, frame_start = 0, rotation_mode = 'QUATERNION', action/slot/channelbag via bpy_extras.anim_utils.action_ensure_channelbag_for_slot, keyframe_insert(data_path, frame=f, group=nom) uniquement en mots-clés, jamais action.fcurves) ; exporter_donnees.py (écrit le module Luau) ; exporter_fbx.py (réglages Roblox). Vérifier chaque script avec python3 -m py_compile.",
+  "Conversion Blender → Roblox pour exporter_donnees.py (dérivation, à valider par un test aller-retour) : pour chaque frame, scene.frame_set(f) puis D = pb.matrix @ pb.bone.matrix_local.inverted() (delta espace armature, contraintes et IK inclus, pas besoin de bake) ; D_rel = D_parent.inverted() @ D_enfant selon le graphe des joints Roblox ; axes S : X_rbx = -x_b, Y_rbx = z_b, Z_rbx = y_b (rotation propre, perso Blender tourné vers -Y) ; quaternion (w, x, y, z) Blender → CFrame.new(px, py, pz, -x, z, y, w) ; 1 unité Blender = 1 stud (Unit System None). Côté Luau, Transform = J:Inverse() * D_rel * J avec J = Part0.CFrame * C0 lu au repos sur le rig réel : indépendant de l'orientation des os Blender et des proportions du rig.",
+  "Contraintes de contenu à imposer dans le skill : aucune translation horizontale de la racine (anims sur place), translation verticale permise via la Pose LowerTorso (joint Root) ; boucle fermée (dernière image = première) ; échantillonnage dense à 30 fps → EasingStyle Linear ; pour les packs/émotes Marketplace seulement : ≤ 10 s, CurveAnimation, parties à moins de 1.5 stud de leur position de départ.",
+  "Choix de format dans le skill : KeyframeSequence par défaut pour le jeu (éditable dans le dope sheet de l'Animation Editor, convention 'End' documentée) ; CurveAnimation pour émotes/packs Marketplace ou quand seuls quelques joints bougent (correspondance partielle documentée) ; les deux construits depuis le même module de données.",
+  "Chemin FBX (secours ou édition humaine) : export par bpy.ops.export_scene.fbx avec les réglages Roblox et les axes par défaut -Z/Y ; le skill liste les clics manuels : Avatar > Clip Editor, sélectionner le rig, ⋯ > Import > From File, choisir le .fbx, Imported Rig comme root pose source, Import, puis Save et Publish to Roblox. Bones Root et HumanoidRootNode sans influence, Add Leaf Bones désactivé, une seule action par fichier.",
+  "verifier-setup : sonder (1) la classe des joints d'un personnage en playtest (AnimationConstraint ou Motor6D), (2) pcall(animator.StepAnimations, animator, 0) dans execute_luau Edit, (3) l'enregistrement d'un clip minimal via RegisterAnimationClip ; consigner les résultats dans jeux/<NomDuJeu>/NOTES.md.",
+  "Selene/StyLua : le kit n'utilise ni AnimationTrack.KeyframeReached, ni Humanoid:LoadAnimation, ni AnimationController:LoadAnimation, ni Enum.PoseEasingStyle.Cubic, ni KeyframeSequenceProvider ; --!strict avec garde nil sur Attachment0/Attachment1 et sur Humanoid.RootPart ; commenter en tête de chaque fonction où elle peut s'exécuter (Edit plugin seulement pour Apercu/Reinitialiser, client, serveur)."
+ ],
+ "incertitudes": [
+  "Sémantique de Pose.Weight : la doc ne décrit pas que Weight = 0 signifie pose structurelle non clé ; seul l'exemple officiel (HumanoidRootPart Weight 0, LowerTorso Weight 1) le suggère. À vérifier en jouant un clip bras seul en priorité Action pendant la marche (les jambes doivent continuer) ou en inspectant une anim Roblox chargée par GetAnimationClipAsync.",
+  "KeyframeSequence : une chaîne partielle (sans Pose HumanoidRootPart) est-elle acceptée comme pour CurveAnimation ? Non documenté.",
+  "Un ID temporaire (RegisterAnimationClip) enregistré dans un DataModel de playtest est-il valide dans l'autre (Client/Serveur), et la piste se réplique-t-elle ? Non documenté : enregistrer dans le DataModel qui joue.",
+  "Niveau de sécurité réel d'execute_luau (Edit, Client, Server) : absent de studio/mcp.md ; StepAnimations (capability PluginOrOpenCloud) et Selection:Set peuvent échouer selon ce contexte. La présence d'un objet plugin dans execute_luau (Plugin:SaveSelectedToRoblox, ImportFbxAnimationAsync) est inconnue.",
+  "CurveAnimation : emplacement et nom attendus d'une MarkerCurve pour GetMarkerReachedSignal (supposé enfant direct, Name = événement, marqueur = paramètre) et composition Position/Rotation (supposé CFrame.new(position) * rotation) non documentés.",
+  "Exigence de l'image 'End' pour une CurveAnimation remplaçant une anim par défaut : non documentée (seulement pour KeyframeSequence via l'Animation Editor).",
+  "Libellé du menu d'import : 'From File' (docs émotes/packs) contre 'From FBX Animation' (tutoriel Maya, probablement ancien) ; effet exact de l'option Imported Rig comme root pose source (supposé : pose de repos du FBX servant de référence).",
+  "Nom du deuxième os : 'HumanoidRootNode' (spec des corps) contre 'HumanoidRootPart' (tutoriel Maya d'animation) pour un FBX d'animation seule.",
+  "Rigs insérés par le Rig Generator ou par CreateHumanoidModelFromDescriptionAsync en Edit : Motor6D ou AnimationConstraint ? CreateHumanoidModelFromDescriptionAsync fonctionne-t-il dans le DataModel Edit ?",
+  "Récupération automatique de l'ID après Save to Roblox : format des éléments d'InventoryPages renvoyés par AnimationClipProvider:GetAnimationsAsync non documenté localement, et les anims de groupe ne sont pas couvertes (passer par le copier-coller de l'utilisateur).",
+  "Permissions dans un .rbxlx local jamais publié (pas d'universe) : supposé que les anims du compte connecté se chargent ; non documenté.",
+  "Avenir d'Avatar Settings > Custom Clips : les items d'Enum.AvatarSettingsAnimationClipsMode sont tagués Deprecated et la classe AvatarAnimationRules n'est pas documentée.",
+  "Clips générés par script sans AnimationRigData : le retargeting Adaptive Animation vers d'autres morphologies pourrait ne pas s'appliquer.",
+  "screen_capture pendant un playtest : effet de la position caméra personnalisée face aux scripts caméra du client non documenté.",
+  "Accès réseau : devforum.roblox.com non résolu dans cette session (notes de migration Avatar Joint Upgrade Phase 2 non lues) et create.roblox.com inaccessible : les exemples de code KeyframeSequence-Instantiation et Animator-StepAnimations n'ont été lus que via des résumés de recherche web.",
+  "Conversion d'axes S et formule Transform = J⁻¹ · D_rel · J : dérivations mathématiques non documentées par Roblox, à valider par un test aller-retour (pose connue dans Blender → capture Studio).",
+  "Axes FBX pour avatars : garder -Z/Y (défaut Blender) est déduit de la règle 'Characters must face positive Z' ; art/blender.md conseille Z Forward pour les objets génériques, ce qui ferait faire demi-tour à un rig.",
+  "Emplacement exact des Motor6D R15 (enfant de Part1, nom = joint) : convention connue, non listée dans les docs ; à vérifier avec search_game_tree avant de coder des chemins.",
+  "AnimationConstraint : alias C0/C1/Part0/Part1 décrits mais absents de la liste de propriétés YAML ; passer par Attachment0/Attachment1.",
+  "HumanoidRigDescription : la description mentionne AutoRig mais aucune méthode AutoRig n'est listée dans le YAML (Studio 0.745)."
+ ]
+}

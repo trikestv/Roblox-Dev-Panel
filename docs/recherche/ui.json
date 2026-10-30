@@ -1,0 +1,355 @@
+{
+ "area": "ui",
+ "facts": [
+  {
+   "sujet": "Styling : statut de release (DevForum)",
+   "fait": "[WEB] UI Styling (StyleSheet, StyleRule, StyleLink, StyleDerive + Style Editor) est en Full Release, publiable en live. Fils : « [Full Release] UI Styling is officially released! » (~20 janv. 2026 selon le résumé de recherche), précédé de « [Client Beta] You can now publish Styles in your experience! ». Ajouts aussi en Full Release : « [Full Release] StyleQuery + More Styling Features » (11 mai 2026 : StyleQuery, pseudo-instances multiples ou imbriquées) et « [Full Release] Styling Transitions » (~juillet 2026). Je n'ai pas ouvert les fils : devforum.roblox.com ne se résout pas dans cette session, les dates viennent des résumés de recherche.",
+   "source": "https://devforum.roblox.com/t/full-release-ui-styling-is-officially-released/4275082 ; https://devforum.roblox.com/t/client-beta-you-can-now-publish-styles-in-your-experience/3901480 ; https://devforum.roblox.com/t/full-release-stylequery-more-styling-features/4566519 ; https://devforum.roblox.com/t/full-release-styling-transitions/4646870"
+  },
+  {
+   "sujet": "Styling : statut (doc locale)",
+   "fait": "[DOC] Aucun tag Beta, Deprecated ou NotScriptable sur StyleBase, StyleSheet, StyleRule, StyleLink, StyleDerive et StyleQuery. Toutes leurs méthodes et propriétés publiques ont security None et la capability UI. ui/styling/editor.md et css-comparisons.md importent BetaAlert sans jamais l'afficher, ce qui ressemble à un reste de la beta. ui/index.md présente « Universal styling » comme une fonctionnalité standard. Version des YAML : STUDIO_VERSION 0.745.0.7451137.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StyleRule.yaml, StyleSheet.yaml, StyleBase.yaml, StyleLink.yaml, StyleDerive.yaml, StyleQuery.yaml ; creator-docs/content/en-us/ui/styling/editor.md (ligne 6) ; creator-docs/content/en-us/ui/index.md ; creator-docs/content/en-us/reference/engine/STUDIO_VERSION"
+  },
+  {
+   "sujet": "Styling : création 100 % Luau au runtime",
+   "fait": "[DOC] Tout se crée par script, et les exemples officiels le font dans un LocalScript : Instance.new('StyleSheet'), Instance.new('StyleDerive') avec .StyleSheet, Instance.new('StyleLink') avec .StyleSheet et un parent ScreenGui, Instance.new('StyleRule') avec .Selector, rule:SetProperties({...}), sheet:SetAttribute(token) et CollectionService:AddTag(obj, tag). Un StyleLink applique la sheet à l'arbre dont la racine est son parent (le ScreenGui et tous ses GuiObjects). Une seule StyleSheet s'applique à un arbre donné. Une StyleSheet hors DataModel ne peut être ni liée ni dérivée.",
+   "source": "creator-docs/content/en-us/ui/styling/index.md (Code Equivalent) ; creator-docs/content/en-us/ui/styling/css-comparisons.md ; StyleLink.yaml (description) ; StyleSheet.yaml (description)"
+  },
+  {
+   "sujet": "Styling : syntaxe des sélecteurs",
+   "fait": "[DOC] Sélecteurs de StyleRule.Selector : `Frame` (classe GuiObject ou UIComponent), `.Tag` (tag CollectionService), `#Nom` (Instance.Name), `:Hover` (état Enum.GuiState : Idle, Hover, Press, NonInteractable) et `@NomQuery`. Combinateurs : `>` pour un enfant direct, `>>` pour un descendant (contrairement au CSS, l'espace n'est PAS un combinateur descendant), `,` pour une liste et `::` pour une pseudo-instance UIComponent fantôme. Exemples de `::` : `Frame::UICorner`, `::UIStroke #Outer` (alias pour plusieurs UIStroke), UIGradient sous UIStroke, UIConstraint sous UIGridLayout, `::UIListLayout`, `::StyleQuery #Nom`. Exemple de la doc : `.Container > ImageLabel.BlueOnHover:Hover`. Les StyleRule imbriquées (une StyleRule enfant d'une autre) fusionnent leurs sélecteurs façon SCSS : `> TextButton`, `:Hover`, `::UICorner`.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StyleRule.yaml (StyleRule.Selector) ; creator-docs/content/en-us/ui/styling/css-comparisons.md (Combinators, Pseudo-instances, Nesting and merging)"
+  },
+  {
+   "sujet": "Styling : tokens et thèmes",
+   "fait": "[DOC] Un token est un attribut d'une StyleSheet (ou d'une StyleRule de la chaîne), référencé par la chaîne '$Nom' dans SetProperty/SetProperties. Il peut aussi référencer un autre token, par exemple themeA:SetAttribute('FrameColor', '$Aqua'). Un thème est une sheet qui dérive la sheet de tokens et définit le même jeu de tokens. On change de thème en assignant themeDerive.StyleSheet ou via sheet:SetDerives({...}), avec la base en priorité minimale. La doc montre des tokens Color3, UDim, UDim2, number, Font (FontFace) et un EnumItem (tokens:SetAttribute('DenkOne', Enum.Font.DenkOne)). Le Style Editor propose aussi des tokens TweenInfo pour les transitions.",
+   "source": "creator-docs/content/en-us/ui/styling/index.md ; StyleSheet.yaml (StyleSheet:SetDerives) ; creator-docs/content/en-us/ui/styling/css-comparisons.md (Variables) ; creator-docs/content/en-us/ui/styling/editor.md (Token-linked)"
+  },
+  {
+   "sujet": "Styling : queries",
+   "fait": "[DOC] 12 queries intégrées, utilisables sans instance StyleQuery : @ReducedMotionEnabledFalse, @ReducedMotionEnabledTrue, @PreferredInputGamepad, @PreferredInputKeyboardAndMouse, @PreferredInputTouch, @PreferredTextSizeMedium, @PreferredTextSizeLarge, @PreferredTextSizeLarger, @PreferredTextSizeLargest, @ViewportDisplaySizeSmall, @ViewportDisplaySizeMedium et @ViewportDisplaySizeLarge. Pour une query sur mesure : une StyleQuery enfant du GuiObject, ou une règle pseudo-instance `::StyleQuery #Nom` avec SetProperty('MinSize', Vector2.new(400, 0)), plus une règle `@Nom ...`. Conditions : AspectRatioRange (NumberRange), MaxSize et MinSize (Vector2, comparés à l'AbsoluteSize du parent), PreferredInput, PreferredTextSize, ReducedMotionEnabled, ViewportDisplaySize. [DUMP] Les propriétés de condition (MinSize, etc.) sont [NotScriptable] : utiliser StyleQuery:SetCondition(s) ou la pseudo-instance.",
+   "source": "StyleRule.yaml (Selector, table @) ; StyleQuery.yaml (IsActive, conditions) ; creator-docs/content/en-us/ui/styling/css-comparisons.md (Queries) ; API dump v0.745.0.7451137 https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.txt (Class StyleQuery)"
+  },
+  {
+   "sujet": "Styling : transitions",
+   "fait": "[DOC] StyleRule:SetPropertyTransition(prop, TweenInfo | token | nil), SetPropertyTransitions(dict), qui REMPLACE toutes les transitions de la règle, et SetDefaultPropertyTransition(TweenInfo | token | nil), équivalent à la clé '*'. Seuls Time, EasingStyle, EasingDirection et DelayTime de TweenInfo sont utilisés : RepeatCount et Reverses sont ignorés. Une transition propre à une propriété l'emporte sur la transition par défaut. Usage typique : transition sur la règle de base et valeurs cibles dans la règle `:Hover`, avec AutoButtonColor=false.",
+   "source": "StyleRule.yaml (SetPropertyTransition, SetPropertyTransitions, SetDefaultPropertyTransition) ; creator-docs/content/en-us/ui/styling/css-comparisons.md (Transitions) ; creator-docs/content/en-us/ui/styling/editor.md (Style transitions)"
+  },
+  {
+   "sujet": "Styling : priorités et erreurs",
+   "fait": "[DOC] Pour StyleRule.Priority (int, défaut 0 d'après le dump), la valeur la plus haute gagne. InsertStyleRule(rule, priority?) place la règle au-dessus des existantes. StyleDerive.Priority fonctionne de la même façon entre sheets dérivées. Un nom de propriété invalide dans SetProperty/SetProperties échoue en silence, un type incorrect affiche une erreur dans Output, et StyleRule.SelectorError (ReadOnly) expose les erreurs de syntaxe du sélecteur.",
+   "source": "StyleRule.yaml (Priority, SetProperty, SetProperties, SelectorError) ; StyleBase.yaml (InsertStyleRule) ; StyleDerive.yaml (Priority) ; Full-API-Dump.json (StyleRule Priority=0)"
+  },
+  {
+   "sujet": "Styling : piège valeur explicite contre valeur stylée",
+   "fait": "[DOC] Une propriété modifiée explicitement (IsPropertyModified true) a priorité sur le style : le style ne s'applique plus. Instance:ResetPropertyToDefault(prop) rend la main au style. Lire inst.Rotation renvoie la valeur par défaut ou modifiée, PAS la valeur stylée : il faut Instance:GetStyled('Rotation'), plus GetStyledPropertyChangedSignal et l'événement StyledPropertiesChanged. Dans la fenêtre Propriétés, une propriété stylée porte ⚠ et affiche la valeur par défaut ; un override est en gras. [INFÉRENCE] Un tween posé sur une propriété stylée la rend explicite et coupe le thème.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Instance.yaml (GetStyled, IsPropertyModified, ResetPropertyToDefault, GetStyledPropertyChangedSignal, StyledPropertiesChanged) ; creator-docs/content/en-us/ui/styling/index.md (Modified properties)"
+  },
+  {
+   "sujet": "Styling : propriétés stylables (liste fermée)",
+   "fait": "[DOC] Stylables : sur GuiObject, Active, AnchorPoint, AutomaticSize, BackgroundColor3, BackgroundTransparency, BorderColor3, BorderMode, BorderSizePixel, ClipsDescendants, Interactable, LayoutOrder, Position, Rotation, Selectable, SelectionOrder, Size, SizeConstraint, Visible, ZIndex ; GuiButton.AutoButtonColor ; les propriétés texte de TextLabel/TextButton (Font, FontFace, LineHeight, MaxVisibleGraphemes, OpenTypeFeatures, RichText, Text, TextColor3, TextScaled, TextSize, TextStroke*, TextTransparency, TextTruncate, TextWrapped, TextX/YAlignment) ; TextBox (partiel) ; les propriétés Image* ; ScrollingFrame (partiel) ; ViewportFrame ; Path2D ; CanvasGroup (GroupColor3, GroupTransparency) ; UICorner (CornerRadius et les 4 coins) ; UIGradient (Color, Enabled, Offset, Rotation, Transparency) ; UIPadding ; UIShadow (BlurRadius, Color, Offset, Spread, Transparency, ZIndex) ; UIStroke (ApplyStrokeMode, Color, Enabled, LineJoinMode, Thickness, Transparency) ; UIListLayout ; UIGridLayout ; UIPageLayout ; les contraintes ; UIScale ; UIFlexItem ; InputActionLabel ; StyleQuery. Non listés : propriétés de ScreenGui, UIDragDetector, UIStroke.BorderStrokePosition/BorderOffset/StrokeSizingMode/ZIndex, UIShadow.Mode/Inset/ShowBehindParent/Enabled, UIGradient.Type/Scale/TileMode.",
+   "source": "creator-docs/content/en-us/ui/styling/compatibility.md"
+  },
+  {
+   "sujet": "Styling : incohérences de la doc",
+   "fait": "[DOC] compatibility.md écrit StyleQuery.PreferredInputType et ReduceMotionEnabled, alors que le YAML et le dump disent PreferredInput et ReducedMotionEnabled (faire foi au YAML). compatibility.md liste UIListLayout.HorizontalPadding et VerticalPadding comme stylables, mais le dump les marque [Hidden] [NotScriptable] [LoadOnly]. editor.md et cross-platform.md pointent vers testing-modes.md#device-emulation, une ancre qui n'existe plus (la section s'appelle désormais « Device simulation »).",
+   "source": "creator-docs/content/en-us/ui/styling/compatibility.md (StyleQuery, UIListLayout) ; StyleQuery.yaml ; API-Dump.txt (UIListLayout) ; creator-docs/content/en-us/studio/testing-modes.md (## Device simulation)"
+  },
+  {
+   "sujet": "Styling : défauts d'Instance.new et Style Editor",
+   "fait": "[DOC] Les défauts d'Instance.new diffèrent de ceux de l'insertion Studio. Le bouton Create Design du Style Editor (onglet UI) crée ReplicatedStorage.Design avec un BaseStyleSheet, qui aligne ces défauts sur ceux de l'insertion Studio (ex. Color3 [163,162,165]), et une sheet StyleSheet qui le dérive. Il ne faut pas supprimer ni modifier le BaseStyleSheet : sans lui, la Size par défaut retombe à 0,0,0,0. Un ScreenGui inséré dans Studio reçoit alors un StyleLink automatique. [DUMP] Défauts d'Instance.new : TextSize=8 sur TextLabel/TextButton, TextColor3≈RGB(27,42,53), Text='Label' ou 'Button', UICorner 0,8, UIGridLayout CellSize 100x100 et CellPadding 5, UITextSizeConstraint 1..100, ScrollingFrame CanvasSize {0,0},{2,0} et ScrollBarThickness 12. StarterGui.StudioInsertWidgetLayerCollectorAutoLinkStyleSheet est [Hidden] et RobloxScript.",
+   "source": "creator-docs/content/en-us/ui/styling/editor.md (Alert Create Design, Design sheets) ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json (Default) ; API-Dump.txt (Class StarterGui)"
+  },
+  {
+   "sujet": "UIShadow : statut",
+   "fait": "[WEB] Le cœur d'UIShadow est en Full Release, d'après le fil « [Full Release] New UI Capabilities: Shadows & Individual Corners! » et le récap du 22 au 26 juin 2026 (flag beta « New UI Capabilities » retiré). Les capacités « Upgraded UIShadows » (Mode=Text, Inset=true, ShowBehindParent=false en knockout, UIGradient enfant) sont en Studio Beta depuis octobre 2026 et ne sont PAS publiables en live pendant la beta ; on les active par File > Beta Features > Upgraded UIShadows. [DOC] La doc locale affiche une BetaAlert « Upgraded UIShadows : Some features are currently in beta ». compatibility.md ne liste comme stylables que les propriétés du cœur.",
+   "source": "https://devforum.roblox.com/t/full-release-new-ui-capabilities-shadows-individual-corners/4636263 ; https://devforum.roblox.com/t/weekly-recap-june-22-26-2026/4704424 ; https://devforum.roblox.com/t/studio-beta-upgraded-uishadow-capabilities/4934553 ; creator-docs/content/en-us/ui/appearance-modifiers.md (## Shadow, ligne 438)"
+  },
+  {
+   "sujet": "UIShadow : propriétés et comportement",
+   "fait": "[DOC] Toutes en security None, défauts tirés du dump. BlurRadius: UDim (0,0), dont la part scale est relative au côté le plus court du parent ; une valeur négative vaut 0. Color: Color3 (0,0,0). Enabled (true). Inset (false). Mode: Enum.ApplyShadowMode (Shape=0 par défaut, ou Text=1, ombre des glyphes pour TextLabel/TextButton/TextBox). Offset: UDim2. ShowBehindParent (true). Spread: UDim2, inactif en mode Text et orienté vers le centre si Inset. Transparency: float (0, donc opaque). ZIndex: int (-1), rendu par ZIndex croissant et utile seulement en négatif ; à ZIndex égal, l'ordre est indéfini. L'ombre suit UICorner et Rotation. Pas de support de Path2D ni des textures. Spread, Inset et ShowBehindParent n'ont aucun effet en mode Text. [INFÉRENCE] Un UIShadow neuf (BlurRadius 0, Offset 0) ne se voit que derrière un parent transparent : il faut le configurer.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/UIShadow.yaml ; Full-API-Dump.json (UIShadow defaults) ; creator-docs/content/en-us/ui/appearance-modifiers.md"
+  },
+  {
+   "sujet": "UICorner, UIStroke, UIGradient : statut",
+   "fait": "[DOC] UICorner : TopLeftRadius, TopRightRadius, BottomRightRadius et BottomLeftRadius (UDim, défaut 0,8) ; CornerRadius est un alias [NotReplicated] non sauvegardé qui écrit les 4 coins. Le YAML des 4 coins dit encore « currently in beta, New UI Capabilities », ce qui contredit l'annonce Full Release de juin 2026. UIStroke : BorderStrokePosition (Outer=0 par défaut, Center, Inner), BorderOffset: UDim, StrokeSizingMode (FixedSize par défaut, ScaledSize), ZIndex (défaut 1, ordre indéfini à égalité), ApplyStrokeMode (Contextual = texte si le parent est un texte, ou Border). La classe précise : « Some properties may require enabling the Improved UIStrokes beta ». Ne pas tweener Thickness d'un UIStroke sur du texte (performances, scintillement). UIGradient : Type (Linear, Radial, Conical, Elliptical), Scale et TileMode sont [NotBrowsable], beta « Upgraded UIGradients » ; Color, Transparency, Offset et Rotation sont released.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/UICorner.yaml ; UIStroke.yaml (description, lien devforum 3958036) ; UIGradient.yaml ; creator-docs/content/en-us/ui/appearance-modifiers.md (Alert Thickness ; BetaAlert Upgraded UIGradients) ; https://devforum.roblox.com/t/studio-beta-upgraded-ui-gradients/4846594"
+  },
+  {
+   "sujet": "ScreenGui : safe area",
+   "fait": "[DOC] Valeurs de ScreenInsets : None=0, réservé au contenu non interactif type fond ; DeviceSafeInsets=1, qui évite encoches et découpes mais pas la top bar ; CoreUISafeInsets=2, le DÉFAUT, recommandé pour tout ce qui est interactif ou important ; TopbarSafeInsets=3, zone dynamique dans la top bar (cf. GuiService.TopbarInset). SafeAreaCompatibility vaut FullscreenExtension par défaut, mais la doc recommande de l'éviter pour un nouveau projet et d'utiliser ScreenInsets. ClipToDeviceSafeArea (true par défaut) découpe les descendants à la safe area du device ; il est ignoré si ScreenInsets=None. IgnoreGuiInset est legacy ([NotReplicated], can_save false) : à false il donne CoreUISafeInsets, et le passer à true fait passer CoreUISafeInsets à DeviceSafeInsets.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/ScreenGui.yaml (ScreenInsets, SafeAreaCompatibility, ClipToDeviceSafeArea, IgnoreGuiInset) ; creator-docs/content/en-us/reference/engine/enums/ScreenInsets.yaml ; SafeAreaCompatibility.yaml ; https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/includes/ui/screen-insets.md"
+  },
+  {
+   "sujet": "LayerCollector : ResetOnSpawn, ZIndexBehavior, Enabled, cache",
+   "fait": "[DOC] ResetOnSpawn vaut true par défaut. À false, un ScreenGui enfant DIRECT de StarterGui n'est cloné qu'une fois et survit au respawn ; un descendant indirect (par exemple dans un Folder) est réinitialisé dans tous les cas. ZIndexBehavior vaut Sibling par défaut d'après la doc (enfants au-dessus de leur parent, ZIndex entre frères) ; Global trie tous les descendants. Un CanvasGroup n'est aplati qu'en Sibling. Conseil de la doc : ZIndex par pas de 100. Enabled=false coupe le rendu, l'input et les mises à jour. DisplayOrder ordonne les ScreenGui entre eux. Le rendu d'un ScreenGui est mis en cache et recalculé à chaque ajout ou retrait de descendant, ou à chaque changement de propriété (d'un descendant ou du ScreenGui lui-même).",
+   "source": "creator-docs/content/en-us/reference/engine/classes/LayerCollector.yaml ; ScreenGui.yaml (description) ; creator-docs/content/en-us/ui/on-screen-containers.md (Reset on spawn) ; CanvasGroup.yaml ; GuiObject.yaml (ZIndex)"
+  },
+  {
+   "sujet": "Script Sync, StarterGui et emplacement des scripts",
+   "fait": "[DOC] StarterGui n'est pas joignable par Script Sync : la doc dit que le MCP « covers anything Script Sync cannot reach, such as StarterGui ». Script Sync ne synchronise que Script, LocalScript, ModuleScript et Folder. La doc conseille d'éviter les dossiers synchronisés qui mélangent scripts et autres instances, et de ne pas synchroniser des scripts portant des attributs ou des tags. Un Script RunContext=Client placé dans StarterPlayerScripts ou StarterCharacterScripts s'exécute DEUX fois (l'original et la copie). La doc recommande un seul Script Client dans ReplicatedStorage, ou des LocalScripts dans les conteneurs Starter.",
+   "source": "creator-docs/content/en-us/ai/coding-harness.md (Step 8) ; creator-docs/content/en-us/scripting/sync.md (Key tips) ; creator-docs/content/en-us/scripting/locations.md (Script types, Recommendations)"
+  },
+  {
+   "sujet": "Responsive et mobile (doc)",
+   "fait": "[DOC] Positionner et dimensionner en Scale avec AnchorPoint. Mais 75 % de largeur devient énorme sur une TV 4K : adapter selon GuiService.ViewportDisplaySize (Small = la plupart des mobiles, tablettes et consoles portables ; Medium = portables et moniteurs ; Large = TV). Les contrôles mobiles par défaut occupent les coins bas-gauche (stick) et bas-droit (saut) : n'y mettre ni info importante ni bouton. Les zones de pouce diffèrent entre téléphone et tablette : un bouton à 40 % du haut est accessible sur téléphone, pas sur tablette. Placer les boutons relativement au JumpButton (exemple de code : TouchEnabled, attente de JumpButton.IsLoaded, AnchorPoint (1,1), 20 px à gauche). UI contextuelle : préférer une ProximityPrompt à un bouton permanent. Le flex a un léger coût de performance ; une grille est préférable si les cellules doivent s'aligner en X et Y. UISizeConstraint et UIAspectRatioConstraint priment sur les layouts.",
+   "source": "creator-docs/content/en-us/projects/cross-platform.md (Position and size, Screen size adaptation) ; creator-docs/content/en-us/ui/position-and-size.md (Cross-platform factors) ; creator-docs/content/en-us/ui/list-flex-layouts.md (Alert flex) ; creator-docs/content/en-us/ui/size-modifiers.md (Alerts)"
+  },
+  {
+   "sujet": "Texte : tailles et accessibilité",
+   "fait": "[DOC] Ne pas descendre sous MinTextSize 9. Préférer AutomaticSize à TextScaled et ne pas combiner les deux. TextScaled active TextWrapped et monte jusqu'à 100 si rien ne le limite (ajouter un UITextSizeConstraint). TextSize est une hauteur de ligne en offset. Effets de GuiService.PreferredTextSize (Medium par défaut, puis Large, Larger, Largest) : les bornes d'un UITextSizeConstraint sont respectées, TextScaled n'est PAS agrandi, AutomaticSize grandit, TextWrapped passe à la ligne, et TextService:GetTextSize/GetTextBoundsAsync en tiennent compte. PreferredTransparency (Hidden mais lisible) se multiplie avec BackgroundTransparency. Si ReducedMotionEnabled (Hidden mais lisible) est actif : TweenInfo Time=0, ou un fondu sans déplacement. Viser un contraste suffisant et ne jamais coder une information par la seule couleur.",
+   "source": "creator-docs/content/en-us/ui/size-modifiers.md (Alert error MinTextSize) ; TextLabel.yaml (TextScaled, TextSize) ; creator-docs/content/en-us/production/publishing/accessibility.md (Preferred transparency, Preferred text size, Reduced motion) ; GuiService.yaml"
+  },
+  {
+   "sujet": "Entrées : détection",
+   "fait": "[DOC] UserInputService.PreferredInput ([ReadOnly] : KeyboardAndMouse=0, Gamepad=1, Touch=2, MicroGamepad=3) remplace TouchEnabled, qui vaut true sur les portables tactiles, et GetLastInputType, qui oscille entre valeurs. Écouter GetPropertyChangedSignal('PreferredInput'). MicroGamepad est une API future, pas encore renseignée. InputActionLabel affiche sans code la touche liée à une InputAction.",
+   "source": "creator-docs/content/en-us/input/index.md (Input type detection) ; UserInputService.yaml (PreferredInput) ; creator-docs/content/en-us/input/micro-gamepad.md ; creator-docs/content/en-us/projects/cross-platform.md (Assistive hints)"
+  },
+  {
+   "sujet": "Taille minimale des cibles tactiles",
+   "fait": "[DOC] La doc ne donne AUCUNE taille minimale en pixels. Elle demande que les éléments interactifs soient assez grands pour un tap fiable, de tester sur de vrais téléphones et d'utiliser le mode Physical size du Device Simulator. [INFÉRENCE] Les coordonnées GUI mobiles semblent être des points logiques : l'exemple GetInsetArea de la doc donne une zone de 792x334 sur un mobile. 44 à 48 px d'offset (Apple HIG 44 pt, Material 48 dp) est donc une cible raisonnable.",
+   "source": "creator-docs/content/en-us/performance-optimization/test-on-hardware.md (Touch targets and gestures) ; creator-docs/content/en-us/studio/device-simulator.md (Example workflows) ; GuiService.yaml (GetInsetArea)"
+  },
+  {
+   "sujet": "Orientation mobile : la doc se contredit",
+   "fait": "[DOC] Le YAML de StarterGui.ScreenOrientation dit que le défaut est Enum.ScreenOrientation.Sensor, alors que input/mobile.md présente LandscapeSensor comme « the default Roblox setting ». PlayerGui.ScreenOrientation change l'orientation d'un joueur déjà en jeu.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StarterGui.yaml (ScreenOrientation) ; creator-docs/content/en-us/input/mobile.md (Device orientation)"
+  },
+  {
+   "sujet": "Polices : API Font",
+   "fait": "[DOC] Font.new(family: Content, weight = Enum.FontWeight.Regular, style = Enum.FontStyle.Normal) ; Font.fromEnum(Enum.Font), qui lève une erreur sur Enum.Font.Unknown ; Font.fromName(name, weight?, style?), qui donne rbxasset://fonts/families/<Name>.json (lettres, chiffres, _ et - uniquement, pas d'espaces) ; Font.fromId(id, weight?, style?). Propriétés : Family, Weight, Style et Bold (true dès SemiBold ; l'écrire force Bold ou Regular). TextLabel.FontFace est synchronisé avec TextLabel.Font, qui est [Hidden] et vaut Enum.Font.Unknown s'il n'y a pas d'équivalent. Enum.Font.Code (Inconsolata) est la seule police monospace.",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/Font.yaml ; creator-docs/content/en-us/reference/engine/classes/TextLabel.yaml (FontFace, Font)"
+  },
+  {
+   "sujet": "Polices : familles intégrées",
+   "fait": "[DOC] Chemins valides rbxasset://fonts/families/X.json : AccanthisADFStd, AmaticSC, Arimo, Balthazar, Bangers, BuilderExtended, BuilderMono, BuilderSans, ComicNeueAngular, Creepster, DenkOne, Fondamento, FredokaOne, GrenzeGotisch, Guru, HighwayGothic, Inconsolata, IndieFlower, JosefinSans, Jura, Kalam, LuckiestGuy, Merriweather, Michroma, Montserrat, Nunito, Oswald, PatrickHand, PermanentMarker, PressStart2P, Roboto, RobotoCondensed, RobotoMono, RomanAntique, Sarpanch, SourceSansPro, SpecialElite, TitilliumWeb, Ubuntu, Zekton (+ LegacyArial pour Enum.Font.Legacy). BuilderExtended, BuilderMono et Montserrat n'ont pas d'équivalent dans le tableau Font.fromEnum : passer par FontFace. Enum.Font.Arial et ArialBold sont « removed » (mappés sur Arimo), Gotham, GothamMedium, GothamBold et GothamBlack aussi (mappés sur Montserrat). Variantes de BuilderSans dans l'enum : BuilderSans=46, BuilderSansMedium=47, BuilderSansBold=48, BuilderSansExtraBold=49.",
+   "source": "creator-docs/content/en-us/reference/engine/datatypes/Font.yaml (table + Font.fromEnum) ; creator-docs/content/en-us/reference/engine/enums/Font.yaml (items Arial, Gotham*)"
+  },
+  {
+   "sujet": "Polices : FontWeight",
+   "fait": "[DUMP] Enum.FontWeight : Thin=100, ExtraLight=200, Light=300, Regular=400, Medium=500, SemiBold=600, Bold=700, ExtraBold=800, Heavy=900. Le YAML FontWeight est absent du clone et renvoie 404 sur GitHub. [DOC] Le rich text confirme ces noms (<font weight='Heavy'> ou un multiple de 100 de 100 à 900).",
+   "source": "API-Dump.txt v0.745.0.7451137 (Enum FontWeight) ; creator-docs/content/en-us/ui/rich-text.md (Font weight)"
+  },
+  {
+   "sujet": "Aperçu multi-appareils : StudioDeviceSimulatorService",
+   "fait": "[DOC] Service Studio-only (ne fait rien en jeu publié). Toutes ses méthodes sont en PluginSecurity et Yields. Le YAML le décrit utilisable « from a plugin or from an external tool connected through the MCP server ». Il fonctionne en Edit et en Play Client ; les méthodes qui modifient l'état de simulation lèvent une erreur en PlayServer. Les overrides de résolution et de DPI durent la session et sont effacés par SetDeviceAsync. Resolution, DPI et ScalingMode exigent un appareil actif (erreur si GetDeviceAsync()=='default'). Les presets intégrés sont immuables. testing-modes.md le classe dans « Scripted testing », avec StudioTestService et VirtualInput.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StudioDeviceSimulatorService.yaml ; creator-docs/content/en-us/studio/testing-modes.md (Scripted testing)"
+  },
+  {
+   "sujet": "Aperçu : la barre Device Simulator",
+   "fait": "[DOC] La barre Device Simulator est en BETA : File > Beta Features > New Device Simulator, puis redémarrer Studio. Catégories : Phone (tactile et clavier virtuel), Desktop, Console (gamepad d'abord) et Headset. Gammes de téléphones : Flagship, Mid-range, Entry level. Modes d'affichage : Physical size, Actual resolution, Fit to window. Champs d'un appareil custom : Name, Platform, Dimensions (1–7680 x 1–4320), Pixel density (72–10000), Keyboard height. La barre est disponible en Edit comme en Play. Rotate est réservé aux téléphones et tablettes. Virtual controller ouvre le Controller Emulator. Appareils d'exemple par DisplaySize dans editor.md : Large = PS5, PS4, Xbox One ; Medium = Average Laptop, HD 720 ; Small = iPhone XR, iPad 7th Generation.",
+   "source": "creator-docs/content/en-us/studio/device-simulator.md ; https://devforum.roblox.com/t/studio-beta-new-device-simulator-toolbar-and-network-simulator/4861695 ; creator-docs/content/en-us/ui/styling/editor.md (Built-in queries)"
+  },
+  {
+   "sujet": "Aperçu via le MCP",
+   "fait": "[DOC] screen_capture capture le viewport Studio courant, en Edit comme en Play. En Edit, les ScreenGui placés dans StarterGui s'affichent en overlay du viewport (option GUI overlay ; StarterGui.ShowDevelopmentGui). Le tool MCP `skill` couvre notamment « device simulation » ; Assistant fournit la skill Roblox rbx-device-simulator-lua, qui change de preset, bascule l'orientation et capture l'UI à chaque format. user_mouse_input et user_keyboard_input peuvent cibler des instances UI. StudioCaptureService:CaptureScreenshot (PluginSecurity) accepte un UICaptureMode, All par défaut. UserInputService:CreateVirtualInput() injecte des entrées limitées à l'UI du jeu.",
+   "source": "creator-docs/content/en-us/studio/mcp.md ; creator-docs/content/en-us/ui/on-screen-containers.md (Alert GUI overlay) ; creator-docs/content/en-us/assistant/skills.md (rbx-device-simulator-lua) ; creator-docs/content/en-us/assistant/guide.md ; StudioCaptureService.yaml ; UserInputService.yaml (CreateVirtualInput)"
+  },
+  {
+   "sujet": "Cache de require (gotcha execute_luau)",
+   "fait": "[DOC] Après le premier require d'un ModuleScript, les appels suivants pour la MÊME instance, du même côté client ou serveur, ne réexécutent pas le code et renvoient le même objet. [INFÉRENCE] La doc ne dit pas si Studio vide ce cache quand Script Sync modifie Source, ni si les appels execute_luau successifs partagent la même VM. require(module:Clone()) crée une nouvelle instance et force donc une exécution neuve. Les modules enfants sont clonés avec elle, donc script.Enfant fonctionne. Mais le clone a Parent=nil : script.Parent au-dessus de la racine du kit casse. Il faut aussi détruire le clone ensuite.",
+   "source": "creator-docs/content/en-us/reference/engine/globals/LuaGlobals.yaml (require)"
+  },
+  {
+   "sujet": "Boutons, états et haptique",
+   "fait": "[DOC] GuiButton.Activated(inputObject, clickCount) ne se déclenche pas côté serveur : LocalScript ou Script RunContext Client uniquement. SecondaryActivated couvre le clic droit, l'appui long tactile, R3 et Alt+Entrée. GuiObject.InputSink (Enum.InputSink : None=0 par défaut, Activate=1 par défaut sur GuiButton, All=100) est le successeur plus fin d'Active ; InputBegan/Changed/Ended se déclenchent quelle que soit sa valeur. Interactable=false fixe GuiState à NonInteractable ; GuiState est ReadOnly. Enum.GuiState n'a PAS d'état « sélectionné gamepad ». GuiButton.HoverHapticEffect et PressHapticEffect valent nil par défaut ; Enum.HapticEffectType offre notamment UIHover, UIClick et UINotification.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/GuiButton.yaml ; GuiObject.yaml (InputSink, Interactable, GuiState) ; enums/InputSink.yaml ; enums/GuiState.yaml ; enums/HapticEffectType.yaml ; creator-docs/content/en-us/ui/buttons.md"
+  },
+  {
+   "sujet": "Gamepad",
+   "fait": "[DOC] GuiService:Select(parent) sélectionne le GuiObject sélectionnable de plus petit SelectionOrder ; GuiService.SelectedObject est lisible et écrivable. GuiObject.SelectionImageObject s'applique par élément, PlayerGui.SelectionImageObject à toute l'UI. Voir aussi Selectable, NextSelectionUp/Down/Left/Right, GuiBase2d.SelectionGroup et SelectionBehavior*. GuiService.TouchControlsEnabled masque les contrôles tactiles ; UserInputService.ModalEnabled est déprécié.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/GuiService.yaml (Select, SelectedObject, TouchControlsEnabled) ; GuiObject.yaml (SelectionImageObject) ; GuiBase2d.yaml ; UserInputService.yaml"
+  },
+  {
+   "sujet": "Nouveautés utiles : UIDragDetector",
+   "fait": "[DOC] Le glisser fonctionne sans code. DragStyle : TranslatePlane par défaut, TranslateLine (suivant DragAxis), Rotate ou Scriptable (via SetDragStyleFunction). ResponseStyle : Offset par défaut, Scale, CustomOffset ou CustomScale (la propriété DragUDim2 et les événements changent, pas la position). BoundingUI et BoundingBehavior (Automatic, EntireObject, HitPoint) bornent le déplacement. Min/MaxDragTranslation et Min/MaxDragAngle le limitent. Événements : DragStart, DragContinue, DragEnd. AddConstraintFunction(priority, fn) ajoute une contrainte. Fonctionne aussi en Edit, sauf avec les outils Select/Move/Scale/Rotate ou l'éditeur UI. Exemple de la doc : un slider TranslateLine + Scale + BoundingUI=conteneur. Scripts côté client.",
+   "source": "creator-docs/content/en-us/ui/ui-drag-detectors.md ; creator-docs/content/en-us/reference/engine/classes/UIDragDetector.yaml"
+  },
+  {
+   "sujet": "Nouveautés utiles : CanvasGroup, flex, 9-slice, Path2D",
+   "fait": "[DOC] CanvasGroup aplatit ses descendants et applique GroupTransparency et GroupColor3. UICorner et UIGradient placés sous un CanvasGroup s'appliquent à tout le groupe : c'est le moyen d'arrondir le contenu, [INFÉRENCE] puisque ClipsDescendants seul ne suit pas les coins. Contreparties : coût en mémoire texture, borné par le QualityLevel ; texture vide au-delà de la limite ; tailles statiques recommandées. Flex : UIListLayout.HorizontalFlex/VerticalFlex (Fill, SpaceAround, SpaceBetween, SpaceEvenly), ItemLineAlignment, Wraps ; UIFlexItem.FlexMode (Grow, Shrink, Fill, Custom avec GrowRatio et ShrinkRatio), par exemple pour des onglets de largeur égale ou la piste d'un slider. 9-slice : ScaleType=Slice, SliceCenter (Rect) et SliceScale, ainsi que le 9-Slice Editor de Studio ; il faut un asset image. Path2D : spline stroke sous un GuiObject, avec SetControlPoints({Path2DControlPoint}), GetPositionOnCurve(t), Thickness et Color3.",
+   "source": "CanvasGroup.yaml ; creator-docs/content/en-us/ui/list-flex-layouts.md ; UIFlexItem.yaml ; creator-docs/content/en-us/ui/9-slice.md ; Path2D.yaml"
+  },
+  {
+   "sujet": "Nouveautés utiles : API diverses",
+   "fait": "[DOC] Instance:QueryDescendants(selector) prend une grammaire proche de StyleRule plus [prop = valeur], [$attr] et :not(), idéale pour auditer une UI. TweenService:SmoothDamp(current, target, velocity, smoothTime, maxSpeed?, dt?) -> (valeur, vitesse) simule un ressort amorti critique (number, Vector2, Vector3, CFrame). GuiService:SendNotification({Title, Text, Icon, Buttons, OnDisplay, OnDismiss}) -> id et DismissNotification(id) utilisent l'UI de notification native. GuiService:GetInsetArea(Enum.ScreenInsets) -> Rect est relatif à CoreUISafeInsets. TextLabel.OpenTypeFeatures (ex. 'zero', 'ss03') ne gère qu'un sous-ensemble ; les erreurs vont dans OpenTypeFeaturesError. ScrollingFrame:GetScrollVelocity() et ResetScrollVelocity().",
+   "source": "Instance.yaml (QueryDescendants) ; TweenService.yaml ; GuiService.yaml ; TextLabel.yaml (OpenTypeFeatures) ; ScrollingFrame.yaml"
+  },
+  {
+   "sujet": "Non documenté : ne pas utiliser",
+   "fait": "[DUMP] La classe UIBlur (Color, Strength: Enum.UIBlurStrength Light/Medium/Heavy, Transparency, Enabled) existe dans le dump v0.745 mais n'a ni page YAML ni annonce ; le récap RDC26 cite le flou UI parmi les sujets de fin 2026. Enum.EasingStyle.Bezier=11 et Spring=12 existent dans le dump, mais TweenInfo.new lève une erreur avec eux (TweenService:GetValue aussi). LayerCollector:GetGuiObjectsAtPosition est présent dans le dump sans être documenté (BasePlayerGui:GetGuiObjectsAtPosition, lui, est documenté).",
+   "source": "API-Dump.txt (Class UIBlur, Enum UIBlurStrength, Enum EasingStyle, Class LayerCollector) ; TweenInfo.yaml (TweenInfo.new) ; TweenService.yaml (GetValue) ; https://devforum.roblox.com/t/rdc26-what-we-announced/4865880"
+  },
+  {
+   "sujet": "API dépréciées à bannir du kit",
+   "fait": "[DOC] GuiObject : TweenPosition, TweenSize, TweenSizeAndPosition, Draggable, DragBegin, DragStopped, BackgroundColor, BorderColor, Transparency. TextLabel et TextButton : FontSize, TextWrap, TextColor. GuiBase2d.Localize. UIGridStyleLayout : ApplyLayout, SetCustomSortFunction (et Enum.SortOrder.Custom). LayerCollector:GetLayoutNodeTree. StarterGui.ResetPlayerGuiOnSpawn. GuiService : IsModalDialog, IsWindows, AddSelectionParent, AddSelectionTuple, RemoveSelectionGroup. UserInputService.ModalEnabled. Remplaçants : TweenService, UIDragDetector, FontFace, TextWrapped, BackgroundColor3.",
+   "source": "GuiObject.yaml ; TextLabel.yaml ; TextButton.yaml ; GuiBase2d.yaml ; UIGridStyleLayout.yaml ; enums/SortOrder.yaml ; LayerCollector.yaml ; StarterGui.yaml ; GuiService.yaml ; UserInputService.yaml (tags Deprecated)"
+  },
+  {
+   "sujet": "Images sans service tiers",
+   "fait": "[DOC] upload_image (MCP) ne prend que des URL HTTP. store_image transforme un fichier local en URI d'image destinée aux autres tools, par exemple comme référence pour generate_procedural_model. search_asset et insert_asset passent par le Creator Store et l'inventaire. EditableImage (AssetService:CreateEditableImage, puis ImageContent = Content.fromObject(img)) échoue par défaut en jeu publié tant que « Allow Mesh / Image APIs » n'est pas activé dans Experience Settings > Security (clic manuel). S'y ajoutent un budget mémoire par appareil et une seule mise à jour d'EditableImage affichée par frame.",
+   "source": "creator-docs/content/en-us/studio/mcp.md ; creator-docs/content/en-us/reference/engine/classes/EditableImage.yaml ; AssetService.yaml (CreateEditableImage)"
+  }
+ ],
+ "apis": [
+  {
+   "nom": "StyleRule",
+   "details": "Propriétés : Priority: int (défaut 0, la plus haute gagne), Selector: string, SelectorError: string [ReadOnly, NotReplicated]. Méthodes, toutes en security None : SetProperty(name: string, value: Variant) -> () ; SetProperties(styleProperties: Dictionary) -> () ; GetProperty(name: string) -> Variant ; GetProperties() -> Dictionary ; SetPropertyTransition(property: string, transitionParams: TweenInfo|string|nil) -> () ; SetPropertyTransitions(properties: Dictionary) -> (), qui remplace tout ; SetDefaultPropertyTransition(transitionParams: TweenInfo|string|nil) -> () ; GetPropertyTransitions() -> Dictionary ; GetDefaultPropertyTransition() -> Variant. Hérite de StyleBase. Inaccessibles car RobloxScriptSecurity : GetPropertiesResolved, GetPropertyResolved, StyleRulePropertyChanged. Released.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StyleRule.yaml ; API-Dump.txt"
+  },
+  {
+   "nom": "StyleBase (StyleSheet, StyleRule)",
+   "details": "[NotCreatable] GetStyleRules() -> {StyleRule} ; InsertStyleRule(rule: StyleRule, priority: int?) -> () ; SetStyleRules(rules: {StyleRule}) -> () ; événement StyleRulesChanged(). Les tokens sont des attributs (Instance:SetAttribute), référencés par '$Nom'. Security None.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/StyleBase.yaml"
+  },
+  {
+   "nom": "StyleSheet / StyleDerive / StyleLink",
+   "details": "StyleSheet : GetDerives() -> {StyleSheet} ; SetDerives(derives: {StyleSheet}) -> (), qui crée les StyleDerive avec des priorités dans l'ordre donné. Hors DataModel, une sheet n'est ni liable ni dérivable. StyleDerive : StyleSheet: StyleSheet?, Priority: int (défaut 0). StyleLink : StyleSheet: StyleSheet?, son parent est la racine stylée (ScreenGui), et une seule sheet s'applique par arbre. Tout en security None, released.",
+   "source": "StyleSheet.yaml ; StyleDerive.yaml ; StyleLink.yaml"
+  },
+  {
+   "nom": "StyleQuery",
+   "details": "IsActive: boolean [ReadOnly, NotReplicated]. SetCondition(name: string, value: Variant) -> () ; SetConditions(conditions: Dictionary) -> () ; GetCondition(name: string) -> Variant ; GetConditions() -> Dictionary. Conditions (défauts du dump) : AspectRatioRange: NumberRange (0..inf), MaxSize: Vector2 (INF), MinSize: Vector2 (0,0), PreferredInput: Enum.PreferredInput, PreferredTextSize: Enum.PreferredTextSize, ReducedMotionEnabled: boolean, ViewportDisplaySize: Enum.DisplaySize. Ces propriétés sont [NotScriptable] : passer par les méthodes. Un nom ou un type invalide échoue en silence. Sélecteur : '@NomDeLaQuery' sur le parent.",
+   "source": "StyleQuery.yaml ; API-Dump.txt (Class StyleQuery) ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Instance (styling et audit)",
+   "details": "GetStyled(name: string, selector: string?) -> Variant : valeur effective, stylée ou explicite. GetStyledPropertyChangedSignal(property: string) -> RBXScriptSignal. Événement StyledPropertiesChanged(). ResetPropertyToDefault(property: string) -> () : rend la propriété au style. IsPropertyModified(property: string) -> boolean : true signifie que le style est ignoré. QueryDescendants(selector: string) -> {Instance} [CustomLuaState], qui gère [prop = v], [$attr] et :not(). Security None.",
+   "source": "creator-docs/content/en-us/reference/engine/classes/Instance.yaml"
+  },
+  {
+   "nom": "UIShadow",
+   "details": "UIComponent. BlurRadius: UDim = 0,0 ; Color: Color3 = 0,0,0 ; Enabled: boolean = true ; Inset: boolean = false (fonction beta) ; Mode: Enum.ApplyShadowMode = Shape (Shape=0, Text=1 en beta) ; Offset: UDim2 = {0,0},{0,0} ; ShowBehindParent: boolean = true (false = knockout, en beta) ; Spread: UDim2 = {0,0},{0,0} ; Transparency: float = 0 ; ZIndex: int = -1, négatif uniquement. Security None. Cœur en Full Release (juin 2026). Mode Text, Inset, ShowBehindParent=false et UIGradient enfant : Studio Beta « Upgraded UIShadows », non publiable. Stylable : BlurRadius, Color, Offset, Spread, Transparency, ZIndex.",
+   "source": "UIShadow.yaml ; enums/ApplyShadowMode.yaml ; Full-API-Dump.json ; creator-docs/content/en-us/ui/styling/compatibility.md ; https://devforum.roblox.com/t/studio-beta-upgraded-uishadow-capabilities/4934553"
+  },
+  {
+   "nom": "ScreenGui / LayerCollector",
+   "details": "ScreenGui : ClipToDeviceSafeArea: boolean = true ; DisplayOrder: int = 0 ; IgnoreGuiInset: boolean = false (legacy, [NotReplicated], non sauvegardé) ; SafeAreaCompatibility: Enum.SafeAreaCompatibility = FullscreenExtension ; ScreenInsets: Enum.ScreenInsets = CoreUISafeInsets. LayerCollector [NotCreatable] : Enabled: boolean ; ResetOnSpawn: boolean = true ; ZIndexBehavior: Enum.ZIndexBehavior, Sibling d'après la doc. GetLayoutNodeTree() est [Deprecated]. En RobloxScript : OnTopOfCoreBlur, IgnoresTitleBarReservation, TabKeyboardNavigation.",
+   "source": "ScreenGui.yaml ; LayerCollector.yaml ; Full-API-Dump.json ; API-Dump.txt"
+  },
+  {
+   "nom": "Enum.ScreenInsets / SafeAreaCompatibility / ZIndexBehavior / AutomaticSize / ApplyStrokeMode",
+   "details": "ScreenInsets : None=0, DeviceSafeInsets=1, CoreUISafeInsets=2, TopbarSafeInsets=3. SafeAreaCompatibility : None=0, FullscreenExtension=1. ZIndexBehavior : Global=0, Sibling=1. AutomaticSize : None=0, X=1, Y=2 (un texte ne grandit en Y que si TextWrapped), XY=3. ApplyStrokeMode : Contextual=0, Border=1.",
+   "source": "enums/ScreenInsets.yaml ; enums/SafeAreaCompatibility.yaml ; enums/ZIndexBehavior.yaml ; enums/AutomaticSize.yaml ; enums/ApplyStrokeMode.yaml"
+  },
+  {
+   "nom": "Font (datatype) / Enum.FontWeight / Enum.FontStyle",
+   "details": "Font.new(family: Content, weight: Enum.FontWeight = Regular, style: Enum.FontStyle = Normal) ; Font.fromEnum(font: Enum.Font), qui lève une erreur sur Unknown ; Font.fromName(name: string, weight?, style?) -> rbxasset://fonts/families/<name>.json ; Font.fromId(id: number, weight?, style?). Propriétés : Family: Content, Weight, Style, Bold: bool. FontWeight : Thin=100, ExtraLight=200, Light=300, Regular=400, Medium=500, SemiBold=600, Bold=700, ExtraBold=800, Heavy=900 (valeurs du dump). FontStyle : Normal=0, Italic=1. Assigner via TextLabel.FontFace ou TextButton.FontFace : Font est Hidden.",
+   "source": "datatypes/Font.yaml ; enums/FontStyle.yaml ; API-Dump.txt (Enum FontWeight) ; TextLabel.yaml"
+  },
+  {
+   "nom": "TextLabel / TextButton (texte)",
+   "details": "FontFace: Font ; Font: Enum.Font [Hidden, NotReplicated] ; TextSize: float (défaut Instance.new 8) ; TextScaled ; TextWrapped ; TextTruncate ; TextFits: boolean [ReadOnly] ; TextBounds: Vector2 [ReadOnly] ; ContentText [ReadOnly] ; LineHeight ; RichText ; MaxVisibleGraphemes ; OpenTypeFeatures: string + OpenTypeFeaturesError [ReadOnly] ; TextDirection ; TextStrokeColor3 et TextStrokeTransparency. Dépréciées : FontSize, TextWrap, TextColor.",
+   "source": "TextLabel.yaml ; TextButton.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "GuiObject / GuiButton (interaction)",
+   "details": "GuiObject : InputSink: Enum.InputSink [NotReplicated] (None=0, Activate=1, All=100) ; Interactable: boolean ; GuiState: Enum.GuiState [ReadOnly] (Idle=0, Hover=1, Press=2, NonInteractable=3) ; Active ; Selectable ; SelectionOrder ; NextSelection* ; SelectionImageObject ; LayoutOrder ; AutomaticSize ; AnchorPoint: Vector2 ; Size et Position: UDim2. GuiButton : AutoButtonColor ; HoverHapticEffect et PressHapticEffect: HapticEffect (nil) ; Modal ; Selected ; événements Activated(inputObject: InputObject, clickCount: int) (client), SecondaryActivated(inputObject: InputObject), MouseButton1Click.",
+   "source": "GuiObject.yaml ; GuiButton.yaml ; enums/InputSink.yaml ; enums/GuiState.yaml"
+  },
+  {
+   "nom": "UICorner / UIStroke / UIGradient / UIPadding",
+   "details": "UICorner : CornerRadius: UDim [NotReplicated, alias qui écrit les 4 coins] ; TopLeftRadius, TopRightRadius, BottomRightRadius et BottomLeftRadius: UDim = 0,8 (YAML marqué beta, mais annonce Full Release en juin 2026). UIStroke : ApplyStrokeMode = Contextual ; BorderOffset: UDim ; BorderStrokePosition = Outer (Outer, Center, Inner) ; Color ; Enabled ; LineJoinMode = Round (Round, Bevel, Miter) ; StrokeSizingMode = FixedSize (FixedSize, ScaledSize) ; Thickness: float = 1 ; Transparency ; ZIndex: int = 1 ; « Improved UIStrokes beta » possible pour certaines propriétés. UIGradient : Color: ColorSequence ; Transparency: NumberSequence ; Offset: Vector2 ; Rotation ; Enabled. Type, Scale et TileMode sont [NotBrowsable] et en beta. UIPadding : PaddingTop, PaddingBottom, PaddingLeft et PaddingRight: UDim.",
+   "source": "UICorner.yaml ; UIStroke.yaml ; UIGradient.yaml ; UIPadding.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Layouts / contraintes / UIScale / CanvasGroup / ScrollingFrame",
+   "details": "UIListLayout : FillDirection ; Horizontal/VerticalAlignment ; SortOrder (Name=0, LayoutOrder=2, défaut non documenté) ; Padding: UDim ; Wraps ; HorizontalFlex et VerticalFlex: Enum.UIFlexAlignment (None, Fill, SpaceAround, SpaceBetween, SpaceEvenly) ; ItemLineAlignment (Automatic, Start, Center, End, Stretch) ; AbsoluteContentSize. UIFlexItem : FlexMode (None, Grow, Shrink, Fill, Custom) ; GrowRatio ; ShrinkRatio ; ItemLineAlignment. UIGridLayout : CellSize = {0,100},{0,100} ; CellPadding = {0,5},{0,5} ; FillDirectionMaxCells ; StartCorner. UIAspectRatioConstraint : AspectRatio = 1 ; AspectType = FitWithinMaxSize ; DominantAxis = Width. UISizeConstraint : MinSize et MaxSize: Vector2. UITextSizeConstraint : MinTextSize et MaxTextSize: int (1/100). UIScale.Scale: float = 1. CanvasGroup : GroupColor3 et GroupTransparency. ScrollingFrame : AutomaticCanvasSize ; CanvasSize = {0,0},{2,0} ; ScrollBarThickness = 12 ; ElasticBehavior ; ScrollingDirection ; GetScrollVelocity() -> Vector2 ; ResetScrollVelocity() -> ().",
+   "source": "UIListLayout.yaml ; UIGridStyleLayout.yaml ; UIFlexItem.yaml ; UIGridLayout.yaml ; UIAspectRatioConstraint.yaml ; UISizeConstraint.yaml ; UITextSizeConstraint.yaml ; UIScale.yaml ; CanvasGroup.yaml ; ScrollingFrame.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "ImageLabel / ImageButton (9-slice)",
+   "details": "Image: ContentId, qui lit et écrit ImageContent ; ImageContent: Content (asset URI ou Content.fromObject(EditableImage)) ; ImageColor3 ; ImageTransparency ; ImageRectOffset et ImageRectSize ; ScaleType = Stretch, Slice pour le 9-slice ; SliceCenter: Rect ; SliceScale: float = 1 ; TileSize ; ResampleMode ; IsLoaded [ReadOnly]. ImageButton ajoute HoverImage et PressedImage (avec leurs variantes Content).",
+   "source": "ImageLabel.yaml ; ImageButton.yaml ; creator-docs/content/en-us/ui/9-slice.md"
+  },
+  {
+   "nom": "UIDragDetector",
+   "details": "Propriétés : DragStyle: Enum.UIDragDetectorDragStyle = TranslatePlane (TranslateLine, TranslatePlane, Rotate, Scriptable) ; ResponseStyle = Offset (Offset, Scale, CustomOffset, CustomScale) ; DragAxis: Vector2 = 1,0 ; BoundingUI: GuiBase2d ; BoundingBehavior = Automatic ; Min/MaxDragTranslation: UDim2 ; Min/MaxDragAngle ; DragUDim2 ; DragRotation ; ReferenceUIInstance ; SelectionModeDragSpeed ; DragSpace ; DragRelativity ; Enabled ; CursorIcon. Méthodes : AddConstraintFunction(priority: int, function) -> RBXScriptConnection ; SetDragStyleFunction(function) ; GetReferencePosition() ; GetReferenceRotation(). Événements : DragStart, DragContinue et DragEnd(inputPosition: Vector2). Released.",
+   "source": "UIDragDetector.yaml ; Full-API-Dump.json ; creator-docs/content/en-us/ui/ui-drag-detectors.md"
+  },
+  {
+   "nom": "GuiService (UI)",
+   "details": "ViewportDisplaySize: Enum.DisplaySize [ReadOnly] (Small=0, Medium=1, Large=2) ; PreferredTextSize [ReadOnly] ; PreferredTransparency: float [Hidden, ReadOnly] ; ReducedMotionEnabled: boolean [Hidden, ReadOnly] ; TopbarInset: Rect [ReadOnly] ; TouchControlsEnabled: boolean (true) ; SelectedObject: GuiObject ; GuiNavigationEnabled ; AutoSelectGuiEnabled ; MenuIsOpen. Méthodes : GetInsetArea(screenInsets: Enum.ScreenInsets) -> Rect ; GetGuiInset() -> (Vector2, Vector2) ; Select(selectionParent: Instance) ; SendNotification(notificationInfo: Dictionary) -> string ; DismissNotification(id: string) -> boolean ; IsTenFootInterface(). Tout en security None.",
+   "source": "GuiService.yaml ; enums/DisplaySize.yaml"
+  },
+  {
+   "nom": "UserInputService (détection)",
+   "details": "PreferredInput: Enum.PreferredInput [ReadOnly] (KeyboardAndMouse=0, Gamepad=1, Touch=2, MicroGamepad=3), à écouter avec GetPropertyChangedSignal('PreferredInput'). TouchEnabled, GamepadEnabled, KeyboardEnabled, MouseEnabled et VREnabled [ReadOnly]. GetLastInputType() -> Enum.UserInputType et LastInputTypeChanged. OnScreenKeyboardVisible, OnScreenKeyboardSize et OnScreenKeyboardPosition. GetImageForKeyCode et GetStringForKeyCode. CreateVirtualInput() -> VirtualInput? (Studio-only d'après testing-modes). ModalEnabled est [Deprecated].",
+   "source": "UserInputService.yaml ; enums/PreferredInput.yaml ; creator-docs/content/en-us/studio/testing-modes.md"
+  },
+  {
+   "nom": "TweenService / TweenInfo / Tween",
+   "details": "TweenService:Create(instance: Instance, tweenInfo: TweenInfo, propertyTable: Dictionary) -> Tween ; GetValue(alpha: float, easingStyle, easingDirection) -> float, qui lève une erreur pour Bezier et Spring ; SmoothDamp(current, target, velocity, smoothTime: float, maxSpeed: float?, dt: float?) -> (valeur, vitesse). TweenInfo.new(time = 1, easingStyle = Quad, easingDirection = Out, repeatCount = 0 (-1 = infini), reverses = false, delayTime = 0), qui lève une erreur si easingStyle vaut Bezier ou Spring. TweenBase : Play(), Pause(), Cancel(), PlaybackState [ReadOnly], événement Completed(playbackState). Deux tweens sur la même propriété : le premier est annulé. Types tweenables : number, boolean, CFrame, Rect, Color3, UDim, UDim2, Vector2, Vector2int16, Vector3, EnumItem.",
+   "source": "TweenService.yaml ; TweenInfo.yaml ; TweenBase.yaml ; Tween.yaml ; enums/EasingStyle.yaml ; API-Dump.txt"
+  },
+  {
+   "nom": "ColorSequence / UDim2",
+   "details": "ColorSequence.new(c: Color3) | new(c0: Color3, c1: Color3) | new(keypoints: {ColorSequenceKeypoint}), Keypoints triés par ordre croissant ; ColorSequenceKeypoint.new(time: number, color: Color3). UDim2.new(xScale, xOffset, yScale, yOffset) | new(x: UDim, y: UDim) ; UDim2.fromScale(x, y) ; UDim2.fromOffset(x, y) ; :Lerp(goal, alpha) ; propriétés X, Y, Width et Height ; opérateurs + et -.",
+   "source": "datatypes/ColorSequence.yaml ; datatypes/ColorSequenceKeypoint.yaml ; datatypes/UDim2.yaml"
+  },
+  {
+   "nom": "StudioDeviceSimulatorService",
+   "details": "[Service, NotCreatable, NotReplicated, Studio-only] Toutes les méthodes sont en PluginSecurity et Yields : GetDeviceListAsync() -> {string} ; GetDeviceInfoAsync(deviceId: string) -> Dictionary {DeviceId, Name, Width, Height, PixelDensity, DeviceForm: Enum.DeviceForm (Console, Phone, Tablet, Desktop, VR), IsCustom, ResolutionScale, PortraitKeyboardHeight, LandscapeKeyboardHeight} ; GetDeviceAsync() -> string ('default' = aucune simulation) ; SetDeviceAsync(deviceId: string) ; StopSimulationAsync() ; SetOrientationAsync(orientation: Enum.ScreenOrientation), qui n'accepte que Portrait, LandscapeLeft et LandscapeRight ; GetOrientationAsync() ; SetResolutionAsync(width: int, height: int), en espace paysage ; GetResolutionAsync() -> Vector2 ; SetPixelDensityAsync(density: float) ; GetPixelDensityAsync() ; SetScalingModeAsync(mode: Enum.DeviceSimulatorScalingMode) (ScaleToPhysicalSize=0 par défaut, ActualResolution=1, FitToWindow=2) ; GetScalingModeAsync() ; CreateDeviceAsync(config) -> string, persisté sur disque ; UpdateDeviceAsync(deviceId, config) et RemoveDeviceAsync(deviceId), en erreur sur les presets intégrés ; événement ConfigurationChanged(). Fonctionne en Edit et en Play Client ; les méthodes de modification lèvent une erreur en PlayServer.",
+   "source": "StudioDeviceSimulatorService.yaml ; enums/DeviceSimulatorScalingMode.yaml ; enums/DeviceForm.yaml ; API-Dump.txt"
+  },
+  {
+   "nom": "StudioCaptureService / StudioScreenshotCapture",
+   "details": "PluginSecurity. CanCaptureScreenshot() -> boolean ; RequestScreenshotPermissionAsync() -> boolean [Yields] ; CaptureScreenshot(screenshotOptions: {Position?, CaptureSize, OutputSize?, ResampleMode?, Format?, UICaptureMode? (All par défaut, ou None)}) -> StudioScreenshotCapture, rempli de façon asynchrone. Ce dernier expose GetBuffer() -> buffer, GetErrors() et ScaleAsync(strategy, newSize). Utile si screen_capture ne suffit pas.",
+   "source": "StudioCaptureService.yaml ; StudioScreenshotCapture.yaml ; enums/UICaptureMode.yaml"
+  },
+  {
+   "nom": "HapticEffect / InputActionLabel / Path2D",
+   "details": "HapticEffect : Type: Enum.HapticEffectType (Custom, UIHover, UIClick, UINotification, GameplayExplosion, GameplayCollision) ; Looped ; Position ; Radius ; Play() ; Stop() ; SetWaveformKeys({FloatCurveKey}) ; événement Ended. À assigner à GuiButton.PressHapticEffect. InputActionLabel (GuiObject) : InputAction ; ResolvedText et ResolvedImageContent [ReadOnly] ; FontFace ; TextSize ; TextColor3 ; ImageColor3. Path2D (GuiBase) : SetControlPoints({Path2DControlPoint}) ; InsertControlPoint ; UpdateControlPoint ; RemoveControlPoint ; GetPositionOnCurve(t) -> UDim2 ; GetLength() ; Thickness ; Color3 ; Closed ; ZIndex. Path2DControlPoint.new(Position: UDim2, LeftTangent?, RightTangent?).",
+   "source": "HapticEffect.yaml ; enums/HapticEffectType.yaml ; InputActionLabel.yaml ; Path2D.yaml ; datatypes/Path2DControlPoint.yaml"
+  },
+  {
+   "nom": "require (global)",
+   "details": "require(module: ModuleScript | string | number). Le retour est mis en cache par instance ModuleScript et par côté client ou serveur. Le require-by-string accepte ./, ../, @self/ et @game/, et ne bloque pas : il échoue si le module est absent. Le require par asset ID n'existe que côté serveur (MainModule).",
+   "source": "creator-docs/content/en-us/reference/engine/globals/LuaGlobals.yaml (require)"
+  }
+ ],
+ "recommandations": [
+  "Source de vérité : toute l'UI est construite par code Luau au runtime côté client, depuis ReplicatedStorage.Kit.UI qui est synchronisé et versionné. Pas d'UI permanente dans StarterGui : Script Sync ne l'atteint pas, elle ne vivrait que dans le .rbxlx.",
+  "Bootstrap client : jeux/<Nom>/StarterPlayerScripts/UI.local.luau (LocalScript), ou un .client.luau dans ReplicatedStorage. JAMAIS de .client.luau dans StarterPlayerScripts ou StarterCharacterScripts : la doc indique qu'il s'y exécute deux fois. À signaler au lead pour kit/exemples/DemoUI.client.luau : le copier dans ReplicatedStorage, ou le renommer en .local.luau pour StarterPlayerScripts.",
+  "UI.Ecran(nom, options) crée un ScreenGui avec ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling fixé explicitement, ScreenInsets=CoreUISafeInsets (DeviceSafeInsets ou None seulement pour un fond plein écran non interactif, TopbarSafeInsets pour un élément logé dans la top bar), SafeAreaCompatibility=None (recommandé par la doc pour un nouveau projet) et ClipToDeviceSafeArea=true. Ne jamais toucher IgnoreGuiInset (legacy). DisplayOrder par couches : HUD 0, menus 10, modales 20, notifications 30, chargement 100. Paramètre parent : PlayerGui par défaut, StarterGui pour un aperçu en Edit où LocalPlayer vaut nil.",
+  "Thème : adopter le styling, qui est en Full Release, mais le générer en Luau au runtime à partir d'une table de tokens versionnée (UI.Theme). Une sheet Jetons porte les attributs. Les sheets Clair et Sombre la dérivent et définissent les mêmes noms de tokens. La sheet Design dérive le thème actif via un StyleDerive (changement de thème : themeDerive.StyleSheet = autreTheme) et contient les règles. Chaque ScreenGui du kit reçoit un StyleLink vers Design. Placer les sheets dans le DataModel hors dossier synchronisé : sous le ScreenGui racine du kit ou dans un Folder 'StylesKit' de PlayerGui. Jamais dans ReplicatedStorage en mode Edit, et ne pas utiliser « Create Design » du Style Editor, qui écrit ReplicatedStorage.Design dans l'arbre synchronisé, sauf demande de l'utilisateur.",
+  "Composants pilotés par tags : UI.Bouton et les autres posent des tags CollectionService sur les GuiObjects (jamais sur des scripts), par exemple 'Bouton', 'BoutonPrimaire', 'Carte', 'Titre', 'Corps'. Ils ne fixent JAMAIS en direct une propriété stylée : une écriture explicite gagne sur le style et casse le thème. Pour un override volontaire, le documenter et fournir UI.Reinitialiser(inst, prop) = inst:ResetPropertyToDefault(prop). Les propriétés de contenu (Text, Image, LayoutOrder, Visible) restent en écriture directe.",
+  "Règles de base complètes, car les défauts d'Instance.new sont faibles (TextSize 8, Size 0, TextColor3 sombre) : BorderSizePixel=0, BackgroundColor3, TextColor3, FontFace, TextSize, AutoButtonColor=false et une Size par composant. Fixer UIListLayout.SortOrder=Enum.SortOrder.LayoutOrder en code. Fixer explicitement la Priority des règles (base 0, variantes 10, états 20, queries 30) et nommer chaque StyleRule comme son sélecteur, pour lire facilement la hiérarchie.",
+  "États et transitions : règles ':Hover', ':Press' et ':NonInteractable' (bouton désactivé = Interactable=false). Transitions via SetPropertyTransitions avec des TweenInfo issus de la table de tokens : rule:SetPropertyTransitions accepte des TweenInfo, sans dépendre des attributs TweenInfo. Si GuiService.ReducedMotionEnabled est vrai, reconstruire les transitions avec nil, et écouter GetPropertyChangedSignal('ReducedMotionEnabled'). Focus gamepad : aucun état GuiState 'sélectionné', donc passer par SelectionImageObject ou par SelectionGained/SelectionLost.",
+  "Responsive : tokens de taille surchargés dans des règles '@ViewportDisplaySizeSmall', '@ViewportDisplaySizeLarge' et '@PreferredInputTouch' (cibles plus grandes), ainsi que '@PreferredTextSizeLarger' et '@PreferredTextSizeLargest'. Pour les queries, reproduire exactement les formes de la doc ('@ReducedMotionEnabledTrue Frame', ou règle query imbriquée sous la règle cible). Mises en page en Scale + AnchorPoint, avec UISizeConstraint sur les panneaux pour les TV ; AutomaticSize + TextWrapped plutôt que TextScaled ; UITextSizeConstraint obligatoire avec TextScaled et MinTextSize ≥ 9.",
+  "Mobile : cible tactile minimale de 44 px d'offset (48 si possible), c'est une inférence et non une valeur de la doc. Ne rien poser dans les coins bas-gauche et bas-droit. Boutons d'action placés relativement au JumpButton (code de la doc). Fond de modale avec InputSink=Enum.InputSink.All. GuiService.TouchControlsEnabled=false pendant un menu plein écran. Fixer StarterGui.ScreenOrientation explicitement (LandscapeSensor), puisque la doc se contredit sur le défaut ; il est réglé en Edit via execute_luau et sauvé dans le place.",
+  "Animation de mouvement : TweenService uniquement sur des propriétés NON stylées, c'est-à-dire UIScale.Scale d'un UIScale enfant, Position d'un conteneur, GroupTransparency d'un CanvasGroup. Annuler le tween précédent (Cancel) avant d'en lancer un autre sur la même instance, et déconnecter Completed. Respecter ReducedMotionEnabled : durée 0, ou fondu sans déplacement. Pas d'EasingStyle Bezier ou Spring (TweenInfo.new lève une erreur) ; pour un effet ressort, TweenService:SmoothDamp dans RenderStepped, à déconnecter à la fermeture.",
+  "Visuel premium sans beta : UIShadow limité aux propriétés du cœur, via une règle '::UIShadow' (par exemple BlurRadius 0,12 ; Offset 0,4 ; Transparency 0.6 ; Color noir). Pas de Mode=Text, Inset, ShowBehindParent=false ni de gradient d'ombre tant que « Upgraded UIShadows » reste en beta, puisque ce n'est pas publiable. UICorner via '::UICorner', les coins individuels n'étant utilisés qu'après vérification en Play. UIStroke Border ; prudence sur BorderStrokePosition, BorderOffset et StrokeSizingMode, non stylables et peut-être encore en beta. UIGradient Linear seulement (Type, Scale et TileMode sont en beta). Pas d'UIBlur. CanvasGroup réservé aux fondus de panneaux entiers et aux contenus arrondis, sur des tailles statiques.",
+  "Polices : jetons PoliceTitre, PoliceCorps et PoliceChiffres en Datatype.Font, par exemple Font.fromName('BuilderSans', Enum.FontWeight.Bold) pour le corps et les boutons, Font.fromName('BuilderExtended', Enum.FontWeight.Bold) pour les titres, Font.fromName('BuilderMono') pour les compteurs. Variantes ludiques : FredokaOne, LuckiestGuy, Montserrat. Toujours écrire FontFace, jamais Font ni les Enum.Font retirés (Gotham*, Arial*). Vérifier le rendu des accents français (é, è, à, ç, œ) par screen_capture : la couverture des glyphes n'est pas documentée.",
+  "Performance : séparer les éléments mis à jour souvent (timers, barres de vie animées) dans leur propre ScreenGui, car tout changement de propriété invalide le cache de rendu du ScreenGui entier. Pas de flex sans besoin. Ne jamais tweener UIStroke.Thickness sur du texte. Chaque composant renvoie un objet avec :Detruire(), qui déconnecte ses connexions et appelle Destroy. Basculer des écrans entiers avec ScreenGui.Enabled (coupe rendu, input et mises à jour) et des sous-panneaux avec Visible.",
+  "Sécurité : le kit UI n'émet que des intentions, via des callbacks ou un RemoteEvent fourni par le jeu. Il n'envoie jamais de valeurs de gameplay faisant foi : prix, dégâts et quantités sont validés côté serveur. Activated et les UIDragDetector ne s'utilisent que côté client.",
+  "Skill ui-studio, aperçu statique en Edit : (1) éditer le code sur disque, Script Sync propage ; (2) lancer execute_luau(datamodel_type Edit) avec `local UI = require(game:GetService('ReplicatedStorage').Kit.UI:Clone())`, détruire un éventuel StarterGui._ApercuUI puis construire l'écran avec parent=StarterGui sous le nom _ApercuUI ; (3) appeler screen_capture ; (4) toujours détruire _ApercuUI à la fin, sinon il serait sauvé dans le .rbxlx. Avertir que require met le résultat en cache par instance : requérir un clone garantit du code frais, mais le clone a Parent=nil, donc le kit ne doit jamais remonter au-dessus de sa racine.",
+  "Skill ui-studio, boucle multi-appareils : d'abord le tool MCP `skill` (device simulation) pour la procédure Roblox à jour, puis execute_luau(Edit) avec `local DS = game:GetService('StudioDeviceSimulatorService')`. Lister les appareils avec DS:GetDeviceListAsync() et DS:GetDeviceInfoAsync(id) (Name, Width, Height, DeviceForm). Pour chaque cible (un Phone d'entrée de gamme, une Tablet, un Desktop, une Console) : DS:SetDeviceAsync(id), DS:SetOrientationAsync(Enum.ScreenOrientation.LandscapeLeft), DS:SetScalingModeAsync(Enum.DeviceSimulatorScalingMode.FitToWindow), puis screen_capture. Finir par DS:StopSimulationAsync(). Si le service lève une erreur, clic manuel inévitable : File > Beta Features > New Device Simulator, puis redémarrer Studio.",
+  "Skill ui-studio, vérification en Play : start_stop_play ; user_mouse_input sur les boutons (ciblage par instance) ; get_console_output pour les erreurs de type remontées par SetProperty ; execute_luau(Client) pour l'audit. Rappeler que inspect_instance et la lecture directe des propriétés donnent la valeur brute : les couleurs ou tailles stylées se vérifient avec inst:GetStyled('BackgroundColor3') et StyleRule.SelectorError. Les noms de propriété invalides échouent en silence : relire chaque règle avec rule:GetProperties().",
+  "Ajouter UI.Audit(racine) -> {problèmes}, exécuté côté client (un task.wait() avant, pour laisser le layout et les styles s'appliquer). Il signale : TextFits==false (texte coupé) ; GuiButton dont l'AbsoluteSize est inférieure à 44 px si PreferredInput vaut Touch ; bouton dans les coins bas réservés ; ScreenGui interactif avec ScreenInsets None ; TextScaled sans UITextSizeConstraint ; SelectorError non vide ; IsPropertyModified(prop) vrai sur une propriété prévue par le thème ; contraste TextColor3 contre BackgroundColor3 (via GetStyled) inférieur à 4.5:1 (seuil WCAG, en inférence). Utiliser racine:QueryDescendants('GuiButton') et compagnie.",
+  "Valeurs des tokens côté code : garder la table Luau comme référence et exposer UI.Theme.Jeton(nom), qui résout les alias. [INFÉRENCE] sheet:GetAttribute renverrait la chaîne '$Ref' et non la valeur résolue.",
+  "API publique proposée, en français : UI.Ecran, UI.Theme (Creer, Appliquer, Changer, Jeton), UI.Cadre, UI.Carte, UI.Texte, UI.Titre, UI.Bouton (variantes Primaire, Secondaire, Fantome, Icone), UI.Icone, UI.Liste, UI.Grille, UI.Defilement, UI.Onglets (flex Fill), UI.Fenetre et UI.Modale (fond InputSink.All, CanvasGroup pour le fondu, GuiService:Select à l'ouverture), UI.Curseur (UIDragDetector TranslateLine + Scale + BoundingUI), UI.BarreProgression, UI.Infobulle (AutomaticSize + UISizeConstraint), UI.Notification (toasts du kit, avec GuiService:SendNotification en option), UI.Anim (Ouvrir, Fermer, Pulser, ReducedMotion respecté), UI.Audit, UI.Apercu. Types exportés : Bouton, Ecran, Theme, Options.",
+  "Icônes et images sans tiers : préférer le texte et les formes natives (UICorner, UIStroke, UIShadow) ; icônes via search_asset ou insert_asset (Creator Store). upload_image n'accepte que des URL HTTP. EditableImage n'est qu'une option avancée : clic manuel « Allow Mesh / Image APIs » dans Experience Settings > Security, budget mémoire, une seule mise à jour par frame. 9-slice uniquement avec un asset déjà sur Roblox (ScaleType=Slice, SliceCenter en pixels de l'image source).",
+  "Bannir les API dépréciées : TweenPosition, TweenSize, Draggable, FontSize, TextWrap, BackgroundColor, ApplyLayout, SetCustomSortFunction, ModalEnabled, ResetPlayerGuiOnSpawn, AddSelectionParent. Les lister dans la skill ui-studio (selene std roblox les signale partiellement)."
+ ],
+ "incertitudes": [
+  "Je n'ai pas pu lire les annonces DevForum (Full Release du styling ~janv. 2026, StyleQuery 11 mai 2026, Transitions ~juil. 2026, UIShadow juin 2026, Upgraded UIShadows en Studio Beta oct. 2026) : devforum.roblox.com ne se résout pas dans cette session. Dates et détails viennent des résumés WebSearch. Pour vérifier, il faut autoriser devforum.roblox.com dans les réglages réseau de la session.",
+  "UICorner : le YAML des 4 coins dit encore « currently in beta (New UI Capabilities) », alors que l'annonce de juin 2026 parle de Full Release et que CornerRadius n'est plus qu'un alias des 4 coins. C'est probablement released, mais à confirmer en Play ou en publication avant d'en dépendre.",
+  "UIStroke : la classe mentionne « Improved UIStrokes beta » pour « certaines propriétés » sans dire lesquelles. BorderStrokePosition, BorderOffset, StrokeSizingMode et ZIndex sont absentes de compatibility.md, mais aucune n'est NotBrowsable dans le dump v0.745.",
+  "StudioDeviceSimulatorService : on ne sait pas s'il exige la beta « New Device Simulator ». Le format des deviceId n'est pas documenté. On ne sait pas non plus s'il peut être appelé depuis execute_luau en datamodel Client pendant un Play : le YAML dit que Play Client fonctionne et que PlayServer lève une erreur, mais le niveau de sécurité du contexte Client d'execute_luau n'est pas documenté.",
+  "screen_capture (MCP) : options, résolution, inclusion de l'overlay UI et rendu du cadre simulé ne sont pas documentés dans studio/mcp.md.",
+  "Le défaut de ZIndexBehavior d'un ScreenGui créé par Instance.new est invérifiable : le dump ne donne pas de défauts pour LayerCollector, qui est NotCreatable. La doc dit Sibling, mais il faut le fixer explicitement.",
+  "ResetOnSpawn pour un ScreenGui créé directement dans PlayerGui par script : la doc décrit le cas des clones issus de StarterGui. La destruction au respawn quand la valeur est true est supposée, d'où ResetOnSpawn=false dans le kit.",
+  "Cache de require : la doc parle d'un cache par instance et par côté. Elle ne dit pas si Studio l'invalide quand Script Sync modifie Source, ni si les appels execute_luau successifs partagent une même VM. Le clone est un contournement sûr, mais pas une garantie documentée de nécessité.",
+  "Types d'attributs pour les tokens : studio/properties.md ne liste ni EnumItem ni TweenInfo, alors que styling/index.md utilise un token Enum.Font et que le Style Editor crée des tokens TweenInfo. SetAttribute(nom, TweenInfo.new(...)) depuis Luau n'est pas démontré.",
+  "Moment d'application des styles (synchrone au parentage ou à la frame suivante) : non documenté. Précédence entre les règles d'une sheet qui dérive et celles des sheets dérivées, et à priorité égale : non documentée.",
+  "Sémantique de l'espace dans '@WideContainer Frame > TextButton' : la doc précise par ailleurs que l'espace n'est pas un combinateur. Reproduire les formes exactes de la doc et tester.",
+  "inspect_instance renvoie probablement des valeurs brutes, non stylées : c'est une inférence tirée de la doc d'Instance:GetStyled, à vérifier.",
+  "Taille tactile minimale : aucune valeur dans la doc. 44 à 48 px est une inférence, tout comme l'hypothèse que les offsets GUI mobiles sont des points logiques. Seuil de contraste : la doc dit seulement « sufficient », 4.5:1 est le seuil WCAG.",
+  "Orientation par défaut : StarterGui.yaml dit Sensor, input/mobile.md dit LandscapeSensor.",
+  "Sous-ensemble OpenTypeFeatures (par exemple tnum pour des chiffres à chasse fixe) : non documenté. Couverture des accents français par les familles intégrées : non documentée.",
+  "store_image : utilisabilité de l'URI renvoyée dans ImageLabel.Image non documentée. UIBlur et EasingStyle Bezier/Spring : présents dans le dump, statut inconnu, ne pas les utiliser.",
+  "Le YAML de FontWeight manque dans la doc (404 sur GitHub). Les valeurs viennent de l'API dump communautaire Roblox-Client-Tracker v0.745.0.7451137, la même version que les YAML locaux."
+ ]
+}
