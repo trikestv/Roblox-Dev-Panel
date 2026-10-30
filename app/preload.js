@@ -1,0 +1,45 @@
+'use strict';
+
+// Pont entre l'interface et le processus principal : seulement les fonctions utiles.
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+function ecouter(canal, rappel) {
+  const f = (_e, donnees) => rappel(donnees);
+  ipcRenderer.on(canal, f);
+  return () => ipcRenderer.removeListener(canal, f);
+}
+
+contextBridge.exposeInMainWorld('panel', {
+  plateforme: process.platform,
+
+  config: () => ipcRenderer.invoke('config:lire'),
+  memoriserJeu: (jeu) => ipcRenderer.invoke('config:jeu', String(jeu || '')),
+  choisirDossier: () => ipcRenderer.invoke('dossier:choisir'),
+  utiliserDossier: (chemin) => ipcRenderer.invoke('dossier:utiliser', String(chemin || '')),
+
+  etat: () => ipcRenderer.invoke('etat:lire'),
+  actualiser: (forcer) => ipcRenderer.invoke('etat:actualiser', Boolean(forcer)),
+  surEtat: (rappel) => ecouter('etat', rappel),
+
+  demarrerTerminal: (cols, rows) => ipcRenderer.invoke('terminal:demarrer', { cols: Number(cols) || 0, rows: Number(rows) || 0 }),
+  ecrireTerminal: (donnees) => ipcRenderer.send('terminal:ecrire', String(donnees)),
+  redimensionnerTerminal: (cols, rows) => ipcRenderer.send('terminal:redimensionner', { cols: Number(cols) || 0, rows: Number(rows) || 0 }),
+  surDonneesTerminal: (rappel) => ecouter('terminal:donnees', rappel),
+  surSortieTerminal: (rappel) => ecouter('terminal:sortie', rappel),
+
+  envoyerAClaude: (texte) => ipcRenderer.invoke('claude:envoyer', String(texte || '')),
+  preremplir: (texte) => ipcRenderer.invoke('claude:preremplir', String(texte || '')),
+
+  ouvrirStudio: (jeu) => ipcRenderer.invoke('studio:ouvrir', String(jeu || '')),
+  ouvrirBlender: () => ipcRenderer.invoke('blender:ouvrir'),
+  ouvrirDossier: (jeu) => ipcRenderer.invoke('dossier:ouvrir', String(jeu || '')),
+  arrangerFenetres: () => ipcRenderer.invoke('fenetres:arranger'),
+
+  lirePressePapiers: () => ipcRenderer.invoke('presse-papiers:lire'),
+  ecrirePressePapiers: (texte) => ipcRenderer.invoke('presse-papiers:ecrire', String(texte || '')),
+  ouvrirLien: (url) => ipcRenderer.invoke('lien:ouvrir', String(url || '')),
+
+  // CI seulement : le processus principal n'écoute ce canal qu'en mode autotest.
+  rapportAutotest: (rapport) => ipcRenderer.send('autotest:rapport', JSON.parse(JSON.stringify(rapport))),
+});

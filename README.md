@@ -32,6 +32,12 @@ Si le panneau n'apparaît pas, installe-le comme plugin (après fusion de la bra
 
 Dans l'app Claude : bouton + à côté de la zone de saisie, Plugins, Add marketplace `trikestv/Roblox-Dev-Panel`, puis Add plugin.
 
+## Application Windows (.exe)
+
+Une application de bureau **Roblox Dev Panel** réunit tout dans une fenêtre : le terminal Claude Code au centre, tes jeux à gauche, l'état de Studio et de Blender et les boutons d'action à droite. Studio et Blender restent des fenêtres à part, lancées par l'application.
+
+Téléchargement : onglet **Actions** du dépôt GitHub › workflow **Application Windows** › dernière exécution réussie › **Artifacts** › **Roblox-Dev-Panel-Windows** (installateur `Setup` et version `Portable`). Application non signée : au premier lancement, SmartScreen › **Informations complémentaires** › **Exécuter quand même**. Détails, prérequis et dépannage : [`app/README.md`](app/README.md).
+
 ## Contenu
 
 | Élément | Rôle |
@@ -42,6 +48,7 @@ Dans l'app Claude : bouton + à côté de la zone de saisie, Plugins, Add market
 | `.claude/hooks/` | StyLua + Selene après chaque édition de fichier Luau |
 | `kit/` | Code réutilisable copié dans chaque jeu : UI, VFX, Animation, Modele3D, scripts Blender, démos ([`kit/README.md`](kit/README.md)) |
 | `jeux/` | Un dossier par jeu, lié à Studio par Script Sync |
+| `app/` | Application Windows (Electron) : terminal Claude + panel ([`app/README.md`](app/README.md)) |
 | `catalog/tools.json` | Outils retenus et écartés, avec statut, coût et sources |
 | `docs/recherche/` | Faits et API vérifiés (doc officielle Roblox, sources Blender 5.2.3) qui fondent les kits |
 | `docs/PROPOSITION.md` | Choix du produit et de l'architecture |

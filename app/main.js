@@ -1,0 +1,970 @@
+'use strict';
+
+// Processus principal : fenêtre, terminal Claude (node-pty), état des outils, actions.
+
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, screen, Menu } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { execFile, spawn, spawnSync } = require('child_process');
+
+const WIN = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
+// Autotest (CI) : RDP_AUTOTEST = chemin du rapport JSON à écrire avant de quitter.
+const AUTOTEST = process.env.RDP_AUTOTEST || '';
+
+// node-pty est natif : s'il ne charge pas, l'app reste utilisable sans terminal.
+let pty = null;
+let erreurPty = '';
+try {
+  pty = require('node-pty');
+} catch (e) {
+  erreurPty = e && e.message ? e.message : String(e);
+}
+
+const COULEURS = {
+  fond: '#0a0e17',
+  barre: '#0d1220',
+  symboles: '#c7d2e5',
+};
+
+const STEAM_BLENDER = 'steam://rungameid/365670';
+const INTERVALLE_ETAT = 15000; // processus, jeux, outils
+const INTERVALLE_MCP = 60000; // `claude mcp list` démarre les serveurs MCP : plus espacé
+const INTERVALLE_VERSIONS = 300000; // versions de Rokit, StyLua, Selene
+
+let fenetre = null;
+let terminal = null;
+let tailleTerminal = { cols: 100, rows: 30 };
+let tamponSortie = '';
+let minuterieSortie = null;
+let minuterieEtat = null;
+
+// ---------- Configuration ----------
+
+const fichierConfig = () => path.join(app.getPath('userData'), 'config.json');
+
+function lireConfig() {
+  try {
+    const brut = JSON.parse(fs.readFileSync(fichierConfig(), 'utf8'));
+    return brut && typeof brut === 'object' ? brut : {};
+  } catch {
+    return {};
+  }
+}
+
+function ecrireConfig(modif) {
+  const conf = Object.assign(lireConfig(), modif);
+  try {
+    fs.mkdirSync(path.dirname(fichierConfig()), { recursive: true });
+    fs.writeFileSync(fichierConfig(), JSON.stringify(conf, null, 2), 'utf8');
+  } catch (e) {
+    console.error('Config non écrite :', e);
+  }
+  return conf;
+}
+
+function estDossier(p) {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function estFichier(p) {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
+// Un dossier panel contient CLAUDE.md et jeux/ ou kit/.
+function verifierDossierPanel(p) {
+  if (typeof p !== 'string' || p === '') return 'Aucun dossier choisi.';
+  if (!estDossier(p)) return `Le dossier « ${p} » n'existe pas.`;
+  if (!estFichier(path.join(p, 'CLAUDE.md'))) return 'Ce dossier ne contient pas CLAUDE.md : ce n\'est pas le dossier Roblox-Dev-Panel.';
+  if (!estDossier(path.join(p, 'jeux')) && !estDossier(path.join(p, 'kit'))) {
+    return 'Ce dossier ne contient ni jeux/ ni kit/ : ce n\'est pas le dossier Roblox-Dev-Panel.';
+  }
+  return '';
+}
+
+function dossierPanel() {
+  const p = lireConfig().dossier;
+  return verifierDossierPanel(p) === '' ? p : '';
+}
+
+function suggestionsDossier() {
+  const maison = os.homedir();
+  const docs = (() => {
+    try {
+      return app.getPath('documents');
+    } catch {
+      return path.join(maison, 'Documents');
+    }
+  })();
+  const candidats = [
+    path.join(docs, 'Roblox-Dev-Panel'),
+    path.join(maison, 'Roblox-Dev-Panel'),
+    path.join(maison, 'Desktop', 'Roblox-Dev-Panel'),
+    path.join(maison, 'source', 'repos', 'Roblox-Dev-Panel'),
+    path.join(maison, 'Documents', 'GitHub', 'Roblox-Dev-Panel'),
+  ];
+  return {
+    defaut: candidats[0],
+    trouves: [...new Set(candidats)].filter((c) => verifierDossierPanel(c) === ''),
+  };
+}
+
+// ---------- Environnement et exécution de commandes ----------
+
+function clePath(env) {
+  return Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
+}
+
+// Dossiers où Claude Code, Rokit et npm installent leurs binaires.
+function dossiersOutils() {
+  const maison = os.homedir();
+  const liste = [path.join(maison, '.local', 'bin'), path.join(maison, '.rokit', 'bin')];
+  if (WIN) {
+    if (process.env.APPDATA) liste.push(path.join(process.env.APPDATA, 'npm'));
+    if (process.env.LOCALAPPDATA) {
+      liste.push(path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'));
+      liste.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'claude'));
+    }
+  } else {
+    liste.push('/opt/homebrew/bin', '/usr/local/bin', path.join(maison, '.npm-global', 'bin'));
+  }
+  return liste.filter(estDossier);
+}
+
+let envCache = null;
+function environnement() {
+  if (envCache) return envCache;
+  const env = Object.assign({}, process.env);
+  const cle = clePath(env);
+  const actuel = (env[cle] || '').split(path.delimiter).filter(Boolean);
+  const ajouts = dossiersOutils().filter((d) => !actuel.some((a) => a.toLowerCase() === d.toLowerCase()));
+  env[cle] = [...ajouts, ...actuel].join(path.delimiter);
+  env.COLORTERM = 'truecolor';
+  env.TERM_PROGRAM = 'RobloxDevPanel';
+  delete env.ELECTRON_RUN_AS_NODE;
+  envCache = env;
+  return env;
+}
+
+function powershellExe() {
+  const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return estFichier(ps) ? ps : 'powershell.exe';
+}
+
+// Script PowerShell en base64 UTF-16LE : ni guillemets ni accents à échapper.
+function encoderPowershell(script) {
+  return Buffer.from(script, 'utf16le').toString('base64');
+}
+
+// Tue un processus et ses enfants (Windows) : un .cmd ou claude laisse sinon des orphelins.
+function tuerArbre(pid) {
+  if (!pid) return;
+  if (WIN) {
+    try {
+      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 5000 });
+    } catch {
+      // déjà terminé
+    }
+    return;
+  }
+  try {
+    process.kill(pid, 'SIGTERM');
+  } catch {
+    // déjà terminé
+  }
+}
+
+// Cherche un exécutable dans un dossier prioritaire puis dans le PATH.
+function trouverExecutable(nom, prioritaires = []) {
+  const exts = WIN ? ['.exe', '.cmd', '.bat'] : [''];
+  const env = environnement();
+  const dossiers = [...prioritaires, ...(env[clePath(env)] || '').split(path.delimiter)].filter(Boolean);
+  for (const d of dossiers) {
+    for (const ext of exts) {
+      const p = path.join(d, nom + ext);
+      if (estFichier(p)) return p;
+    }
+  }
+  return '';
+}
+
+// execFile avec délai ; ne rejette jamais : renvoie { ok, code, sortie, erreur }.
+function executer(fichier, args, options = {}) {
+  return new Promise((resolve) => {
+    let cmd = fichier;
+    let argv = args;
+    const delaiMax = options.timeout || 10000;
+    const opts = {
+      cwd: options.cwd || os.homedir(),
+      env: environnement(),
+      windowsHide: true,
+      maxBuffer: 4 * 1024 * 1024,
+    };
+    // Node refuse de lancer un .cmd/.bat sans shell : on passe par cmd.exe.
+    if (WIN && /\.(cmd|bat)$/i.test(fichier)) {
+      cmd = process.env.ComSpec || 'cmd.exe';
+      argv = ['/d', '/s', '/c', `"${[`"${fichier}"`, ...args].join(' ')}"`];
+      opts.windowsVerbatimArguments = true;
+    }
+    let depasse = false;
+    let minuterie = null;
+    let enfant = null;
+    try {
+      enfant = execFile(cmd, argv, opts, (err, stdout, stderr) => {
+        if (minuterie) clearTimeout(minuterie);
+        const sortie = `${stdout || ''}${stderr ? `\n${stderr}` : ''}`;
+        if (err || depasse) {
+          resolve({
+            ok: false,
+            code: err && typeof err.code === 'number' ? err.code : -1,
+            sortie,
+            erreur: depasse ? 'délai dépassé' : err.code === 'ENOENT' ? 'introuvable' : err.message,
+          });
+        } else {
+          resolve({ ok: true, code: 0, sortie, erreur: '' });
+        }
+      });
+    } catch (e) {
+      resolve({ ok: false, code: -1, sortie: '', erreur: e.message });
+      return;
+    }
+    // Délai géré ici pour tuer tout l'arbre (cmd.exe → node → serveurs MCP).
+    minuterie = setTimeout(() => {
+      depasse = true;
+      tuerArbre(enfant && enfant.pid);
+      try {
+        enfant.kill();
+      } catch {
+        // déjà terminé
+      }
+    }, delaiMax);
+  });
+}
+
+// ---------- État : jeux, MCP, processus, outils ----------
+
+function listerJeux(panel) {
+  const dossier = path.join(panel, 'jeux');
+  try {
+    return fs
+      .readdirSync(dossier, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !e.name.startsWith('_'))
+      .map((e) => {
+        const place = placeDuJeu(panel, e.name);
+        return { nom: e.name, place: place !== '' };
+      })
+      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  } catch {
+    return [];
+  }
+}
+
+// Un nom de jeu venu de l'interface : un seul segment, dossier existant dans jeux/.
+function jeuValide(panel, jeu) {
+  return (
+    typeof jeu === 'string' &&
+    /^[^\\/:*?"<>|]+$/.test(jeu) &&
+    jeu !== '.' &&
+    jeu !== '..' &&
+    estDossier(path.join(panel, 'jeux', jeu))
+  );
+}
+
+function placeDuJeu(panel, jeu) {
+  for (const ext of ['.rbxlx', '.rbxl']) {
+    const p = path.join(panel, 'jeux', jeu, jeu + ext);
+    if (estFichier(p)) return p;
+  }
+  return '';
+}
+
+// Interprète une ligne de `claude mcp list` (ex. « Roblox_Studio: cmd.exe /c … - ✔ Connected »).
+function statutLigneMcp(ligne) {
+  // Le statut suit le dernier « - » ; la commande avant peut contenir n'importe quoi.
+  const i = ligne.lastIndexOf(' - ');
+  const l = (i >= 0 ? ligne.slice(i + 3) : ligne).toLowerCase();
+  if (l.includes('pending') || l.includes('⏸')) return { etat: 'attente', texte: 'à approuver (lance claude)' };
+  if (l.includes('disabled') || l.includes('⊘')) return { etat: 'desactive', texte: 'désactivé' };
+  if (l.includes('fail') || l.includes('✘') || l.includes('✗') || l.includes('×') || l.includes('error')) return { etat: 'echec', texte: 'échec de connexion' };
+  if (l.includes('not configured')) return { etat: 'absent', texte: 'non configuré' };
+  if (l.includes('auth')) return { etat: 'attente', texte: 'authentification requise' };
+  if (l.includes('not connected')) return { etat: 'echec', texte: 'non connecté' };
+  if (/\bconnected\b/.test(l) || l.includes('✔') || l.includes('✓')) return { etat: 'ok', texte: 'connecté' };
+  return { etat: 'inconnu', texte: 'état inconnu' };
+}
+
+function analyserMcp(sortie) {
+  // Retire les codes couleur ANSI éventuels.
+  const propre = sortie.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+  const lignes = propre.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const chercher = (motif) => {
+    const ligne = lignes.find((l) => motif.test(l));
+    return ligne ? statutLigneMcp(ligne) : { etat: 'absent', texte: 'non configuré' };
+  };
+  return {
+    studio: chercher(/^(plugin:[^:]+:)?roblox[ _-]?studio\b[^:]*:/i),
+    blender: chercher(/^(plugin:[^:]+:)?blender\b[^:]*:/i),
+  };
+}
+
+let cheminClaude = '';
+async function verifierMcp(panel) {
+  cheminClaude = trouverExecutable('claude', [path.join(os.homedir(), '.local', 'bin')]);
+  if (!cheminClaude) {
+    const absent = { etat: 'indisponible', texte: 'Claude Code introuvable' };
+    return { studio: absent, blender: absent, claude: false };
+  }
+  const r = await executer(cheminClaude, ['mcp', 'list'], { cwd: panel, timeout: 60000 });
+  if (!r.ok && r.sortie.trim() === '') {
+    const echec = { etat: 'inconnu', texte: `vérification impossible (${r.erreur})` };
+    return { studio: echec, blender: echec, claude: true };
+  }
+  return Object.assign(analyserMcp(r.sortie), { claude: true });
+}
+
+async function processusActifs() {
+  if (WIN) {
+    const r = await executer('tasklist', ['/FO', 'CSV', '/NH'], { timeout: 10000 });
+    if (!r.ok) return null;
+    const noms = new Set();
+    for (const ligne of r.sortie.split(/\r?\n/)) {
+      const m = /^"([^"]+)"/.exec(ligne.trim());
+      if (m) noms.add(m[1].toLowerCase());
+    }
+    return { studio: noms.has('robloxstudiobeta.exe'), blender: noms.has('blender.exe') };
+  }
+  const existe = async (nom) => (await executer('pgrep', ['-x', nom], { timeout: 5000 })).ok;
+  const [studio, blender, blenderMac] = await Promise.all([existe('RobloxStudio'), existe('blender'), existe('Blender')]);
+  return { studio, blender: blender || blenderMac };
+}
+
+async function versionOutil(nom, panel) {
+  const chemin = trouverExecutable(nom, [path.join(os.homedir(), '.rokit', 'bin')]);
+  if (!chemin) return { nom, ok: false, version: 'non installé' };
+  const r = await executer(chemin, ['--version'], { cwd: panel || os.homedir(), timeout: 15000 });
+  const m = /(\d+\.\d+\.\d+[\w.-]*)/.exec(r.sortie);
+  if (r.ok && m) return { nom, ok: true, version: m[1] };
+  return { nom, ok: false, version: r.erreur || 'erreur' };
+}
+
+let etat = {
+  panel: '',
+  jeux: [],
+  mcp: { studio: { etat: 'inconnu', texte: 'pas encore vérifié' }, blender: { etat: 'inconnu', texte: 'pas encore vérifié' }, claude: null },
+  processus: { studio: null, blender: null },
+  outils: [],
+  verificationMcp: false,
+  maj: 0,
+};
+let dernierMcp = 0;
+let dernieresVersions = 0;
+let legerEnCours = null;
+let mcpEnCours = null;
+let dernierProcessus = null;
+
+function envoyer(canal, donnees) {
+  if (fenetre && !fenetre.isDestroyed()) fenetre.webContents.send(canal, donnees);
+}
+
+// Jeux, processus et (de temps en temps) versions des outils.
+function rafraichirLeger(forcer) {
+  if (legerEnCours) return legerEnCours;
+  legerEnCours = (async () => {
+    const panel = dossierPanel();
+    etat.panel = panel;
+    etat.jeux = panel ? listerJeux(panel) : [];
+    const versions = forcer || etat.outils.length === 0 || Date.now() - dernieresVersions > INTERVALLE_VERSIONS;
+    const [proc, outils] = await Promise.all([
+      processusActifs().catch(() => null),
+      versions
+        ? Promise.all(['rokit', 'stylua', 'selene'].map((o) => versionOutil(o, panel).catch(() => ({ nom: o, ok: false, version: 'erreur' }))))
+        : Promise.resolve(null),
+    ]);
+    if (proc) etat.processus = proc;
+    if (outils) {
+      etat.outils = outils;
+      dernieresVersions = Date.now();
+    }
+    // Studio ou Blender ouvert/fermé depuis la dernière fois : le MCP a sûrement changé.
+    const change = Boolean(proc && dernierProcessus && (proc.studio !== dernierProcessus.studio || proc.blender !== dernierProcessus.blender));
+    if (proc) dernierProcessus = proc;
+    etat.maj = Date.now();
+    envoyer('etat', etat);
+    return change;
+  })().finally(() => {
+    legerEnCours = null;
+  });
+  return legerEnCours;
+}
+
+function rafraichirMcp() {
+  if (mcpEnCours) return mcpEnCours;
+  const panel = dossierPanel();
+  if (!panel) return Promise.resolve();
+  mcpEnCours = (async () => {
+    etat.verificationMcp = true;
+    envoyer('etat', etat);
+    etat.mcp = await verifierMcp(panel).catch((e) => ({
+      studio: { etat: 'inconnu', texte: e.message },
+      blender: { etat: 'inconnu', texte: e.message },
+      claude: null,
+    }));
+    dernierMcp = Date.now();
+    etat.verificationMcp = false;
+    etat.maj = Date.now();
+    envoyer('etat', etat);
+  })().finally(() => {
+    mcpEnCours = null;
+  });
+  return mcpEnCours;
+}
+
+// forcer : versions et MCP revérifiés tout de suite (bouton Actualiser).
+async function rafraichir(forcer = false) {
+  const change = await rafraichirLeger(forcer).catch(() => false);
+  if (forcer || change || Date.now() - dernierMcp > INTERVALLE_MCP) {
+    const mcp = rafraichirMcp().catch(() => {});
+    if (forcer) await mcp;
+  }
+  return etat;
+}
+
+function demarrerSurveillance() {
+  if (minuterieEtat) clearInterval(minuterieEtat);
+  minuterieEtat = setInterval(() => {
+    rafraichir(false).catch(() => {});
+  }, INTERVALLE_ETAT);
+}
+
+// ---------- Terminal (node-pty) ----------
+
+function commandeShell() {
+  if (WIN) {
+    const script = [
+      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+      'if (Get-Command claude -ErrorAction SilentlyContinue) { claude } ' +
+        "else { Write-Host 'Claude Code est introuvable. Installe-le (voir docs/INSTALLATION.md), puis clique sur Redémarrer.' -ForegroundColor Yellow }",
+    ].join('\n');
+    return {
+      fichier: powershellExe(),
+      args: ['-NoLogo', '-NoExit', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoderPowershell(script)],
+    };
+  }
+  const sh = process.env.SHELL || '/bin/bash';
+  return {
+    fichier: sh,
+    args: ['-lc', `if command -v claude >/dev/null 2>&1; then claude; else echo "Claude Code est introuvable : installe-le puis clique sur Redémarrer."; fi; exec '${sh.replace(/'/g, "'\\''")}' -l`],
+  };
+}
+
+function vider() {
+  minuterieSortie = null;
+  if (tamponSortie) {
+    envoyer('terminal:donnees', tamponSortie);
+    tamponSortie = '';
+  }
+}
+
+// arbre : tue aussi Claude Code et ses serveurs MCP tout de suite (fermeture de l'app).
+function arreterTerminal(arbre = false) {
+  const t = terminal;
+  terminal = null;
+  if (minuterieSortie) clearTimeout(minuterieSortie);
+  minuterieSortie = null;
+  tamponSortie = '';
+  if (t) {
+    if (arbre) tuerArbre(t.pid);
+    try {
+      t.kill();
+    } catch {
+      // déjà terminé
+    }
+  }
+}
+
+function demarrerTerminal() {
+  arreterTerminal();
+  envCache = null; // relit le PATH (Claude Code installé entre-temps)
+  const panel = dossierPanel();
+  if (!pty) {
+    return { ok: false, message: `Le terminal intégré n'a pas pu se charger (node-pty) : ${erreurPty}` };
+  }
+  if (!panel) return { ok: false, message: 'Choisis d\'abord le dossier Roblox-Dev-Panel.' };
+  const { fichier, args } = commandeShell();
+  let t;
+  try {
+    t = pty.spawn(fichier, args, {
+      name: 'xterm-256color',
+      cols: Math.max(20, tailleTerminal.cols | 0),
+      rows: Math.max(5, tailleTerminal.rows | 0),
+      cwd: panel,
+      env: environnement(),
+    });
+  } catch (e) {
+    return { ok: false, message: `Impossible de lancer le terminal : ${e.message}` };
+  }
+  terminal = t;
+  t.onData((d) => {
+    if (terminal !== t) return;
+    tamponSortie += d;
+    if (!minuterieSortie) minuterieSortie = setTimeout(vider, 8);
+  });
+  t.onExit(({ exitCode }) => {
+    if (terminal !== t) return;
+    vider();
+    terminal = null;
+    envoyer('terminal:sortie', { code: exitCode });
+  });
+  return { ok: true, message: 'Terminal démarré.' };
+}
+
+// Écrit du texte pour Claude ; « envoyer » valide avec Entrée après un court délai
+// (un bloc texte + Entrée d'un coup peut être vu comme un collage).
+function ecrireVersClaude(texte, valider) {
+  if (!terminal) return { ok: false, message: 'Le terminal n\'est pas démarré : clique sur Redémarrer.' };
+  if (typeof texte !== 'string' || texte.length === 0) return { ok: false, message: 'Texte vide.' };
+  // Une seule ligne, sans caractère de contrôle (Échap, Ctrl+C…) qui piloterait le terminal.
+  const propre = texte.replace(/[\x00-\x1f\x7f]+/g, ' ');
+  const t = terminal;
+  try {
+    t.write(propre);
+    if (valider) {
+      setTimeout(() => {
+        try {
+          if (terminal === t) t.write('\r');
+        } catch {
+          // terminal fermé entre-temps
+        }
+      }, 150);
+    }
+  } catch (e) {
+    return { ok: false, message: `Écriture impossible : ${e.message}` };
+  }
+  return { ok: true, message: valider ? 'Demande envoyée à Claude.' : 'Demande préremplie : complète-la dans le terminal.' };
+}
+
+// ---------- Actions ----------
+
+function studioLePlusRecent() {
+  const racines = [];
+  if (process.env.LOCALAPPDATA) racines.push(path.join(process.env.LOCALAPPDATA, 'Roblox', 'Versions'));
+  if (process.env['ProgramFiles(x86)']) racines.push(path.join(process.env['ProgramFiles(x86)'], 'Roblox', 'Versions'));
+  let meilleur = '';
+  let date = 0;
+  for (const r of racines) {
+    let entrees = [];
+    try {
+      entrees = fs.readdirSync(r, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entrees) {
+      if (!e.isDirectory()) continue;
+      const exe = path.join(r, e.name, 'RobloxStudioBeta.exe');
+      try {
+        const s = fs.statSync(exe);
+        if (s.mtimeMs > date) {
+          date = s.mtimeMs;
+          meilleur = exe;
+        }
+      } catch {
+        // pas de Studio dans ce dossier
+      }
+    }
+  }
+  return meilleur;
+}
+
+async function ouvrirStudio(jeu) {
+  const panel = dossierPanel();
+  const jeuOk = Boolean(panel) && jeuValide(panel, jeu);
+  const place = jeuOk ? placeDuJeu(panel, jeu) : '';
+  let echecPlace = '';
+  if (place) {
+    const err = await shell.openPath(place);
+    if (err === '') return { ok: true, message: `Studio s'ouvre sur ${path.basename(place)}.` };
+    echecPlace = err;
+  }
+  if (!WIN) {
+    const err = MAC ? await shell.openPath('/Applications/RobloxStudio.app') : 'Roblox Studio n\'existe que sous Windows et macOS.';
+    return err === '' ? { ok: true, message: 'Studio s\'ouvre.' } : { ok: false, message: `Studio introuvable : ${err}` };
+  }
+  const exe = studioLePlusRecent();
+  if (!exe) {
+    return { ok: false, message: 'Roblox Studio est introuvable (%LOCALAPPDATA%\\Roblox\\Versions). Installe-le depuis create.roblox.com.' };
+  }
+  try {
+    const p = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false });
+    p.on('error', () => {});
+    p.unref();
+  } catch (e) {
+    return { ok: false, message: `Lancement de Studio impossible : ${e.message}` };
+  }
+  let suite = '';
+  if (echecPlace) suite = ` (la place n'a pas pu s'ouvrir directement : ${echecPlace} ; dans Studio, File > Open from File > jeux\\${jeu}\\${path.basename(place)})`;
+  else if (jeuOk && !place) suite = ` (pas encore de ${jeu}.rbxlx : fais File > Save to File dans jeux\\${jeu}\\)`;
+  return { ok: true, message: `Studio se lance${suite}.` };
+}
+
+async function ouvrirBlender() {
+  try {
+    await shell.openExternal(STEAM_BLENDER);
+    return { ok: true, message: 'Blender se lance via Steam.' };
+  } catch (e) {
+    return { ok: false, message: `Steam n'a pas pu lancer Blender : ${e.message}` };
+  }
+}
+
+async function ouvrirDossier(jeu) {
+  const panel = dossierPanel();
+  if (!panel) return { ok: false, message: 'Aucun dossier panel configuré.' };
+  let cible = panel;
+  if (typeof jeu === 'string' && jeu !== '') {
+    if (!jeuValide(panel, jeu)) return { ok: false, message: `Le dossier du jeu ${jeu} n'existe pas.` };
+    cible = path.join(panel, 'jeux', jeu);
+  }
+  const err = await shell.openPath(cible);
+  return err === '' ? { ok: true, message: 'Dossier ouvert.' } : { ok: false, message: `Ouverture impossible : ${err}` };
+}
+
+// Panel à gauche, fenêtre principale de Studio à droite (Windows).
+async function arrangerFenetres() {
+  if (!WIN) return { ok: false, message: 'Disponible seulement sous Windows.' };
+  if (!fenetre) return { ok: false, message: 'Fenêtre absente.' };
+  const zone = screen.getPrimaryDisplay().workArea;
+  const moitie = Math.floor(zone.width / 2);
+  const droite = { x: zone.x + moitie, y: zone.y, width: zone.width - moitie, height: zone.height };
+  const px = screen.dipToScreenRect(null, droite);
+  const script = `
+$ErrorActionPreference = 'Stop'
+Add-Type -Namespace RDP -Name Fen -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+'@
+[RDP.Fen]::SetProcessDPIAware() | Out-Null
+$p = Get-Process -Name RobloxStudioBeta -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
+if (-not $p) { Write-Output 'ABSENT'; exit 0 }
+[RDP.Fen]::ShowWindow($p.MainWindowHandle, 9) | Out-Null
+[RDP.Fen]::SetWindowPos($p.MainWindowHandle, [IntPtr]::Zero, ${px.x}, ${px.y}, ${px.width}, ${px.height}, 0x0044) | Out-Null
+Write-Output 'OK'
+`;
+  const r = await executer(powershellExe(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoderPowershell(script)], {
+    timeout: 20000,
+  });
+  if (fenetre.isMaximized()) fenetre.unmaximize();
+  fenetre.setBounds({ x: zone.x, y: zone.y, width: moitie, height: zone.height });
+  if (r.sortie.includes('ABSENT')) return { ok: true, message: 'Panel placé à gauche. Studio n\'est pas ouvert.' };
+  if (!r.ok || !r.sortie.includes('OK')) return { ok: false, message: `Studio n'a pas pu être déplacé (${r.erreur || 'erreur PowerShell'}).` };
+  return { ok: true, message: 'Panel à gauche, Studio à droite.' };
+}
+
+async function choisirDossier() {
+  const sugg = suggestionsDossier();
+  const res = await dialog.showOpenDialog(fenetre, {
+    title: 'Choisis le dossier Roblox-Dev-Panel',
+    defaultPath: sugg.trouves[0] || (estDossier(sugg.defaut) ? sugg.defaut : app.getPath('documents')),
+    properties: ['openDirectory'],
+    buttonLabel: 'Utiliser ce dossier',
+  });
+  if (res.canceled || !res.filePaths || res.filePaths.length === 0) return { ok: false, message: 'Aucun dossier choisi.', annule: true };
+  return utiliserDossier(res.filePaths[0]);
+}
+
+function utiliserDossier(p) {
+  const err = verifierDossierPanel(p);
+  if (err) return { ok: false, message: err };
+  ecrireConfig({ dossier: p });
+  envCache = null;
+  dernierMcp = 0;
+  // L'interface relance le terminal (après avoir vidé l'affichage, à la bonne taille).
+  arreterTerminal();
+  rafraichir(true).catch(() => {});
+  return { ok: true, message: `Dossier : ${p}`, dossier: p };
+}
+
+// ---------- IPC ----------
+
+function depuisFenetre(e) {
+  return fenetre && !fenetre.isDestroyed() && e.sender === fenetre.webContents;
+}
+
+function gerer(canal, fn) {
+  ipcMain.handle(canal, async (e, ...args) => {
+    if (!depuisFenetre(e)) return { ok: false, message: 'Origine refusée.' };
+    try {
+      return await fn(...args);
+    } catch (err) {
+      return { ok: false, message: `Erreur : ${err && err.message ? err.message : String(err)}` };
+    }
+  });
+}
+
+function enregistrerIpc() {
+  gerer('config:lire', async () => {
+    const conf = lireConfig();
+    const sugg = suggestionsDossier();
+    return {
+      ok: true,
+      dossier: dossierPanel(),
+      dossierConfigure: typeof conf.dossier === 'string' ? conf.dossier : '',
+      erreurDossier: conf.dossier ? verifierDossierPanel(conf.dossier) : '',
+      jeu: typeof conf.jeu === 'string' ? conf.jeu : '',
+      suggestions: sugg,
+      version: app.getVersion(),
+      plateforme: process.platform,
+      buildWindows: WIN ? Number(os.release().split('.')[2]) || 0 : 0,
+      terminalDisponible: Boolean(pty),
+      erreurTerminal: erreurPty,
+      autotest: Boolean(AUTOTEST),
+    };
+  });
+  gerer('config:jeu', async (jeu) => {
+    ecrireConfig({ jeu: typeof jeu === 'string' ? jeu : '' });
+    return { ok: true, message: '' };
+  });
+  gerer('dossier:choisir', () => choisirDossier());
+  gerer('dossier:utiliser', async (p) => utiliserDossier(p));
+  gerer('etat:lire', async () => Object.assign({ ok: true }, etat));
+  gerer('etat:actualiser', async (forcer) => {
+    await rafraichir(Boolean(forcer));
+    return Object.assign({ ok: true, message: 'État actualisé.' }, etat);
+  });
+  gerer('terminal:demarrer', async (taille) => {
+    if (taille && taille.cols > 0 && taille.rows > 0) tailleTerminal = { cols: taille.cols | 0, rows: taille.rows | 0 };
+    return demarrerTerminal();
+  });
+  gerer('claude:envoyer', async (texte) => ecrireVersClaude(texte, true));
+  gerer('claude:preremplir', async (texte) => ecrireVersClaude(texte, false));
+  gerer('studio:ouvrir', (jeu) => ouvrirStudio(jeu));
+  gerer('blender:ouvrir', () => ouvrirBlender());
+  gerer('dossier:ouvrir', (jeu) => ouvrirDossier(jeu));
+  gerer('fenetres:arranger', () => arrangerFenetres());
+  gerer('presse-papiers:lire', async () => ({ ok: true, texte: clipboard.readText() }));
+  gerer('presse-papiers:ecrire', async (texte) => {
+    if (typeof texte === 'string') clipboard.writeText(texte);
+    return { ok: true, message: '' };
+  });
+  gerer('lien:ouvrir', async (url) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false, message: 'Lien refusé.' };
+    await shell.openExternal(url);
+    return { ok: true, message: '' };
+  });
+
+  // Flux du terminal : sans réponse, pour la réactivité.
+  ipcMain.on('terminal:ecrire', (e, donnees) => {
+    if (!depuisFenetre(e) || !terminal || typeof donnees !== 'string') return;
+    try {
+      terminal.write(donnees);
+    } catch {
+      // terminal fermé
+    }
+  });
+  ipcMain.on('terminal:redimensionner', (e, taille) => {
+    if (!depuisFenetre(e) || !taille) return;
+    const cols = Math.max(20, taille.cols | 0);
+    const rows = Math.max(5, taille.rows | 0);
+    tailleTerminal = { cols, rows };
+    if (terminal) {
+      try {
+        terminal.resize(cols, rows);
+      } catch {
+        // terminal fermé
+      }
+    }
+  });
+}
+
+// ---------- Autotest (CI) ----------
+// Lance l'app empaquetée, vérifie node-pty dans Electron et le rendu xterm, écrit un rapport, quitte.
+
+const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null };
+
+function sansAnsi(t) {
+  return t.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '');
+}
+
+// Lance une commande dans un pty ; resout à la sortie ou après le délai.
+function essaiPty(fichier, args, delai, arreterApres) {
+  return new Promise((resolve) => {
+    if (!pty) {
+      resolve({ ok: false, detail: erreurPty, sortie: '' });
+      return;
+    }
+    let sortie = '';
+    let t;
+    let fini = false;
+    const fin = (ok, detail) => {
+      if (fini) return;
+      fini = true;
+      clearTimeout(m);
+      resolve({ ok, detail, sortie: sansAnsi(sortie).slice(-600) });
+    };
+    const m = setTimeout(() => {
+      try {
+        t.kill();
+      } catch {
+        // déjà terminé
+      }
+      fin(false, 'délai dépassé');
+    }, delai);
+    try {
+      t = pty.spawn(fichier, args, { name: 'xterm-256color', cols: 80, rows: 24, cwd: os.homedir(), env: environnement() });
+    } catch (e) {
+      fin(false, e.message);
+      return;
+    }
+    t.onData((d) => {
+      sortie += d;
+      if (arreterApres && sansAnsi(sortie).includes(arreterApres)) {
+        arreterApres = '';
+        setTimeout(() => {
+          try {
+            t.kill();
+          } catch (e) {
+            fin(false, `kill : ${e.message}`);
+          }
+        }, 300);
+      }
+    });
+    t.onExit(({ exitCode }) => fin(true, `code ${exitCode}`));
+  });
+}
+
+async function lancerAutotest() {
+  const finir = (code) => {
+    try {
+      fs.writeFileSync(AUTOTEST, JSON.stringify(rapportAutotest, null, 2), 'utf8');
+    } catch (e) {
+      console.error('Rapport non écrit :', e);
+    }
+    app.exit(code);
+  };
+  const garde = setTimeout(() => finir(2), 120000);
+  let code = 3;
+  try {
+    code = (await etapesAutotest()) ? 0 : 1;
+  } catch (e) {
+    rapportAutotest.exception = e && e.stack ? e.stack : String(e);
+  }
+  clearTimeout(garde);
+  finir(code);
+}
+
+async function etapesAutotest() {
+  const rendu = new Promise((resolve) => {
+    ipcMain.on('autotest:rapport', (e, r) => {
+      if (depuisFenetre(e)) resolve(r);
+    });
+  });
+  // 1. Sortie d'un shell, accents compris (UTF-8).
+  const [fichier, args] = WIN
+    ? [powershellExe(), ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoderPowershell("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\nWrite-Host 'pty-ok Redémarrer'")]]
+    : ['/bin/sh', ['-c', "echo 'pty-ok Redémarrer'"]];
+  const r1 = await essaiPty(fichier, args, 45000, '');
+  r1.ok = r1.ok && r1.sortie.includes('pty-ok');
+  r1.accents = r1.sortie.includes('Redémarrer');
+  rapportAutotest.pty = r1;
+  // 2. Arrêt d'un shell qui ne se termine pas seul (chemin kill de ConPTY).
+  rapportAutotest.arret = await essaiPty(WIN ? process.env.ComSpec || 'cmd.exe' : '/bin/sh', WIN ? ['/k', 'echo arret-pret'] : ['-c', 'echo arret-pret; sleep 60'], 30000, 'arret-pret');
+  // 3. État (tasklist, recherche des outils).
+  await rafraichir(true).catch(() => {});
+  rapportAutotest.etat = { processus: etat.processus, outils: etat.outils, mcp: etat.mcp };
+  // 4. Rendu de l'interface.
+  rapportAutotest.rendu = await rendu;
+  const r = rapportAutotest.rendu || {};
+  return Boolean(
+    rapportAutotest.ptyCharge &&
+    rapportAutotest.pty.ok &&
+    rapportAutotest.arret.ok &&
+    (!WIN || rapportAutotest.etat.processus.studio === false) &&
+    r.xterm && r.fit && r.liens && r.css && r.ecriture && r.styles &&
+    Array.isArray(r.erreurs) && r.erreurs.length === 0,
+  );
+}
+
+// ---------- Fenêtre ----------
+
+function creerFenetre() {
+  const options = {
+    width: 1400,
+    height: 900,
+    minWidth: 1000,
+    minHeight: 650,
+    show: false,
+    title: 'Roblox Dev Panel',
+    backgroundColor: COULEURS.fond,
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  };
+  if (!MAC) options.titleBarOverlay = { color: COULEURS.barre, symbolColor: COULEURS.symboles, height: 44 };
+  fenetre = new BrowserWindow(options);
+
+  fenetre.once('ready-to-show', () => fenetre.show());
+  fenetre.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  fenetre.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Ctrl+Maj+I : outils de développement (dépannage).
+  fenetre.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.control && input.shift && input.code === 'KeyI') {
+      fenetre.webContents.toggleDevTools();
+      e.preventDefault();
+    }
+  });
+  fenetre.on('closed', () => {
+    fenetre = null;
+  });
+  fenetre.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+}
+
+if (AUTOTEST) app.disableHardwareAcceleration();
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!fenetre) return;
+    if (fenetre.isMinimized()) fenetre.restore();
+    fenetre.show();
+    fenetre.focus();
+  });
+
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    enregistrerIpc();
+    creerFenetre();
+    if (AUTOTEST) {
+      lancerAutotest();
+      return;
+    }
+    rafraichir(true).catch(() => {});
+    demarrerSurveillance();
+  });
+
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
+
+  app.on('before-quit', () => {
+    if (minuterieEtat) clearInterval(minuterieEtat);
+    arreterTerminal(true);
+  });
+}
