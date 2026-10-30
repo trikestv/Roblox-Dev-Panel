@@ -1,0 +1,571 @@
+{
+ "area": "vfx",
+ "facts": [
+  {
+   "sujet": "Version des sources",
+   "fait": "Docs locales: STUDIO_VERSION 0.745.0.7451137, commit creator-docs c8f5276 (2026-10-29). Le Full-API-Dump.json du client tracker (données, non exécuté) porte exactement la même version 0.745.0.7451137; rbx-dom database.json = 0.741.19.",
+   "source": "content/en-us/reference/engine/STUDIO_VERSION ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/version.txt ; https://raw.githubusercontent.com/rojo-rbx/rbx-dom/master/rbx_dom_lua/src/database.json"
+  },
+  {
+   "sujet": "ParticleEmitter — parentage",
+   "fait": "Pour émettre/rendre, doit être parenté à une BasePart ou à un Attachment situé dans une BasePart. Sur BasePart: apparition aléatoire dans la boîte englobante ou la Shape; sur Attachment: depuis la position de l'attachment, et on oriente l'Attachment (Attachment.Orientation/CFrame) au lieu d'EmissionDirection.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (description ; ParticleEmitter.EmissionDirection) ; content/en-us/effects/particle-emitters.md#create-particle-emitters"
+  },
+  {
+   "sujet": "ParticleEmitter — Shape sur Attachment",
+   "fait": "Avertissement doc: parenté à un Attachment, les shapes Sphere et Cylinder ne s'affichent pas correctement; à n'utiliser qu'avec un parent BasePart.",
+   "source": "content/en-us/effects/particle-emitters.md#shape (Alert warning)"
+  },
+  {
+   "sujet": "Émission continue vs rafale",
+   "fait": "Émission automatique quand Enabled=true avec Rate non nul; manuelle via Emit(). Enabled=false stoppe les nouvelles particules mais les existantes vivent jusqu'à expiration ou Clear(); la doc décrit explicitement « Clear() puis Emit() » sur un émetteur désactivé (Emit fonctionne avec Enabled=false). Lifetime=0 empêche toute émission.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (description ; ParticleEmitter.Enabled ; ParticleEmitter.Lifetime)"
+  },
+  {
+   "sujet": "Emit / Clear",
+   "fait": "Emit(particleCount: int = 16) émet instantanément N particules; Clear() supprime instantanément toutes les particules (naturelles ou Emit). Sécurité None, thread_safety Unsafe (pas en phase parallèle). Code samples cités: ParticleEmitter-Burst, Emit-Particles-Over-Distance.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (ParticleEmitter:Emit, ParticleEmitter:Clear)"
+  },
+  {
+   "sujet": "Rate — limites",
+   "fait": "Rate (float) = particules/s (inverse de la fréquence: 5 → une toutes les 0,2 s), sans effet sur les particules actives. Un émetteur crée au plus 400 particules/s (100/s sur mobile); garder Rate aussi bas que possible et jouer sur Size/autres propriétés.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (ParticleEmitter.Rate) ; content/en-us/effects/particle-emitters.md#rate"
+  },
+  {
+   "sujet": "Lifetime",
+   "fait": "NumberRange (secondes) tiré par particule et stocké par particule (changer la valeur n'affecte pas les actives); durée de vie maximale 20 s, valeurs supérieures plafonnées à 20 en interne.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (ParticleEmitter.Lifetime) ; content/en-us/effects/particle-emitters.md#lifetime"
+  },
+  {
+   "sujet": "Mouvement des particules",
+   "fait": "Speed: NumberRange studs/s tiré à l'émission selon EmissionDirection (négatif = sens inverse), n'affecte pas les actives. Acceleration: Vector3 studs/s² en axes globaux, affecte actives+futures. Drag: float = secondes pour perdre la moitié de la vitesse (décroissance exponentielle), négatif = croissance exponentielle. VelocityInheritance: float, 0 = rien, 1 = même vitesse que la BasePart parent (avec Drag: effet de « traînée »). LockedToPart: bool, les particules suivent rigidement le parent. WindAffectsDrag: suit Workspace.GlobalWind seulement si Drag > 0 (Fire et Smoke suivent le vent par défaut).",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (Speed, Acceleration, Drag, VelocityInheritance, LockedToPart, WindAffectsDrag) ; content/en-us/environment/global-wind.md#particle-influence"
+  },
+  {
+   "sujet": "TimeScale (figer un effet)",
+   "fait": "TimeScale float 0–1: 1 vitesse normale, 0.5 moitié, 0 fige le temps. Même propriété sur Explosion, Fire, Smoke, Sparkles. Trail et Beam n'ont pas de TimeScale.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (ParticleEmitter.TimeScale) ; Explosion.yaml (Explosion.TimeScale) ; Fire.yaml/Smoke.yaml/Sparkles.yaml ; Trail.yaml ; Beam.yaml"
+  },
+  {
+   "sujet": "Apparence — séquences",
+   "fait": "Color: ColorSequence; Size, Transparency, Squash: NumberSequence, interpolées linéairement selon âge/durée de vie (ex. 2 s sur 4 s = 50 % de la séquence). Pour un keypoint d'enveloppe non nulle, une valeur aléatoire est tirée par keypoint et par particule à l'émission. Changer Color/Size/Transparency affecte actives+futures. Transparency 0 opaque → 1 non rendue. Squash > 0: rétrécit horizontalement et étire verticalement; < 0: l'inverse (pluie: Squash 3, ou valeur négative avec Orientation VelocityParallel).",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (Color, Size, Transparency, Squash) ; content/en-us/effects/particle-emitters.md#squash, #simulate-rain"
+  },
+  {
+   "sujet": "Lumière des particules",
+   "fait": "LightEmission: 0 = blending normal, 1 = additif; n'éclaire PAS l'environnement (utiliser une PointLight); avec LightEmission > 0 les couleurs sombres paraissent plus transparentes; texture en niveaux de gris sans alpha → LightEmission=1 masque les zones sombres. LightInfluence: plage 0–1 (hors plage: comportement non défini), 0 = pleine luminosité, 1 = noir dans l'obscurité; vaut 1 si inséré via les outils Studio mais 0 via Instance.new(). Brightness: float, met à l'échelle la lumière émise quand LightInfluence = 0.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (LightEmission, LightInfluence, Brightness, Color) ; content/en-us/effects/particle-emitters.md#texture, #lightemission"
+  },
+  {
+   "sujet": "Orientation / ZOffset / Rotation / SpreadAngle",
+   "fait": "Orientation: ParticleOrientation (FacingCamera défaut, FacingCameraWorldUp, VelocityParallel, VelocityPerpendicular). ZOffset: float en studs (fractionnaire, ≠ ZIndex), positif = vers la caméra, très négatif = derrière la part parent, affecte actives+futures. Rotation: NumberRange en degrés (positif = horaire, [0,360] = aléatoire), nouvelles particules seulement. RotSpeed: NumberRange deg/s (très rapide peut sembler immobile: synchro avec le rendu). SpreadAngle: Vector2 en degrés; 360 sur un axe = cercle, sur les deux = sphère.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (Orientation, ZOffset, Rotation, RotSpeed, SpreadAngle)"
+  },
+  {
+   "sujet": "Shape",
+   "fait": "Shape: ParticleEmitterShape Box(0, défaut)/Sphere(1)/Cylinder(2)/Disc(3). ShapeStyle: Volume(0)/Surface(1). ShapeInOut: Outward(0)/Inward(1)/InAndOut(2, aléatoire par particule). ShapePartial (float): cylindre = proportion du rayon supérieur (0 = cône, 1 = sans déformation); disque = proportion du rayon intérieur (0 = disque plein, 1 = bord seulement); sphère = angle hémisphérique (1 = sphère entière, 0.5 = demi-dôme, 0 = point au pôle nord).",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (Shape, ShapeStyle, ShapeInOut, ShapePartial) ; content/en-us/reference/engine/enums/ParticleEmitterShape.yaml, ParticleEmitterShapeStyle.yaml, ParticleEmitterShapeInOut.yaml"
+  },
+  {
+   "sujet": "Flipbook",
+   "fait": "FlipbookLayout None/Grid2x2 (4 frames)/Grid4x4 (16)/Grid8x8 (64)/Custom (FlipbookSizeX/FlipbookSizeY: int, Custom seulement). FlipbookMode Loop/OneShot/PingPong/Random. FlipbookFramerate: NumberRange, max 30 fps, ignoré en OneShot (cadence = Lifetime / nombre de frames). FlipbookStartRandom: frame de départ aléatoire (avec framerate 0 = frame statique aléatoire). FlipbookBlendFrames: fondu linéaire ou bascule. Laisser de l'espace entre frames (mip). Les flipbooks coûtent de la mémoire et sont désactivés automatiquement sur clients à court de mémoire (vieux mobiles); réutiliser les textures.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (Flipbook*) ; content/en-us/effects/particle-emitters.md#flipbooks"
+  },
+  {
+   "sujet": "Flipbook — taille de texture (contradiction)",
+   "fait": "YAML FlipbookIncompatible: « taille de texture = multiple exact de la grille ». Enum ParticleFlipbookTextureCompatible: « la lecture flipbook exige une texture 1024×1024 », sinon NotCompatible et lecture désactivée (valeur fixée par le moteur, non écrivable). Valeur par défaut de FlipbookIncompatible dans le dump: 'Particle texture must be 1024 by 1024 to use flipbooks.' L'exemple du guide est une image 1024×1024 en 8×8.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (ParticleEmitter.FlipbookIncompatible) ; content/en-us/reference/engine/enums/ParticleFlipbookTextureCompatible.yaml ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json ; content/en-us/effects/particle-emitters.md#flipbooks"
+  },
+  {
+   "sujet": "Texture",
+   "fait": "Texture: ContentId; TextureContent: Content (accepte les URI d'asset; l'assigner met à jour Texture). PNG à fond transparent recommandé. Texture par défaut = étincelle blanche, soit rbxasset://textures/particles/sparkles_main.dds (valeur par défaut dans le dump). Procédure doc: Toolbox > Inventory/Creator Store > clic droit Copy Asset ID > coller dans Texture.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml (Texture, TextureContent) ; content/en-us/effects/particle-emitters.md#texture ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "ParticleEmitter — membres restreints/dépréciés",
+   "fait": "VelocitySpread: Deprecated + NotReplicated (remplacé par SpreadAngle). LocalTransparencyModifier: Hidden + NotReplicated, non sérialisé, multiplicateur local au client: 1-((1-Transparency)×(1-LTM)) (existe aussi sur Beam, Trail, Explosion). Dump uniquement: FastForward(numFrames: int) en RobloxScriptSecurity (inutilisable), événements Hidden OnEmitRequested(particleCount) et OnClearRequested. Tous les autres membres: sécurité None en lecture/écriture.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "ParticleEmitter — valeurs par défaut (Instance.new)",
+   "fait": "Rate 20, Lifetime 5–10, Speed 5, Size 1, Transparency 0, Color blanc, LightEmission 0, LightInfluence 0, Brightness 1, EmissionDirection Top, Shape Box, ShapeStyle Volume, ShapeInOut Outward, ShapePartial 1, Orientation FacingCamera, Drag 0, Acceleration 0, TimeScale 1, Enabled true, SpreadAngle (0,0), FlipbookFramerate 1, FlipbookBlendFrames true, Squash 0.",
+   "source": "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json (ParticleEmitter, champ Default)"
+  },
+  {
+   "sujet": "Beam — conditions de rendu",
+   "fait": "Pour s'afficher, le Beam doit descendre de Workspace avec Attachment0 et Attachment1 réglés sur des Attachments descendant aussi de Workspace; sans l'un des deux, plus de rendu. Sans Texture (ou ID invalide/non chargé): ligne pleine colorée par Color.",
+   "source": "content/en-us/reference/engine/classes/Beam.yaml (description ; Beam.Texture) ; content/en-us/effects/beams.md#create-beams"
+  },
+  {
+   "sujet": "Beam — courbe et segments",
+   "fait": "Courbe de Bézier cubique: P0 = Attachment0; P1 = CurveSize0 studs selon +X d'Attachment0; P2 = CurveSize1 studs selon −X d'Attachment1; P3 = Attachment1. Segments (int, défaut 10): chaque segment ne montre qu'une transition, donc ≥ n−1 segments pour n keypoints de Color/Transparency. L'équation annoncée dans CurveSize0 est absente du YAML (seule la description en mots fait foi).",
+   "source": "content/en-us/reference/engine/classes/Beam.yaml (description ; Beam.Segments ; Beam.Color ; Beam.CurveSize0) ; content/en-us/effects/beams.md#curve"
+  },
+  {
+   "sujet": "Beam — largeur, texture, lumière",
+   "fait": "Width0/Width1: float studs, variation linéaire; une valeur < 0 est remise à 0. TextureMode Stretch (défaut)/Wrap/Static + TextureLength: Wrap/Static → répétitions = longueur/TextureLength; Stretch → TextureLength répétitions. TextureSpeed: cycles/s (défaut 1, négatif = sens inverse, 0 = statique). SetTextureOffset(offset: float = 0) remet le cycle (sans effet sans Texture). Brightness 0–10000 (si LightInfluence < 1); LightEmission 0–1 (n'éclaire pas); LightInfluence 0–1; FaceCamera; ZOffset (évite le z-fighting entre beams). Défauts: Transparency 0.5, Width 1, LightInfluence 0.",
+   "source": "content/en-us/reference/engine/classes/Beam.yaml ; content/en-us/effects/beams.md#width, #texture-lengthmode ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "Trail",
+   "fait": "Enregistre la position des 2 Attachments à chaque frame; changer d'attachment efface les segments. Lifetime 0.01–20 s (défaut 2), appliqué immédiatement aux segments existants (supprimés s'ils sont plus vieux). MinLength (défaut 0.1, nouveaux segments seulement) / MaxLength (0 = illimité). WidthScale: NumberSequence 0–1 × distance entre attachments. Enabled=false: plus de nouveaux segments; Clear() efface tout. TextureMode Stretch/Wrap/Static (Static = « tamponné »: empreintes, traces de pneus). Brightness 0–10000; changer Color met à jour les anciens segments. Doit avoir ses 2 attachments.",
+   "source": "content/en-us/reference/engine/classes/Trail.yaml ; content/en-us/effects/trails.md"
+  },
+  {
+   "sujet": "Highlight — limite",
+   "fait": "Limite de performance: 255 Highlight simultanés affichés côté client; au-delà ils sont ignorés silencieusement. Un Highlight Enabled=false occupe quand même un des 255 slots → le détruire s'il est désactivé durablement. Sur appareils bas de gamme, rendu plus pixelisé.",
+   "source": "content/en-us/reference/engine/classes/Highlight.yaml (description Limitations ; Highlight.Enabled) ; content/en-us/effects/highlighting.md#add-highlights"
+  },
+  {
+   "sujet": "Highlight — performance",
+   "fait": "Ajouter/retirer un Highlight déclenche une reconstruction de géométrie (pics, draw calls en plus); changer ses propriétés est léger → modifier plutôt que recréer. Éviter d'imbriquer des objets surlignés (ordre de rendu arrière→avant). Le premier Highlight à l'écran coûte l'essentiel (jusqu'à 1 ms GPU sur mobile); sur mobile le coût croît avec la surface d'écran couverte; un Highlight invisible (désactivé ou totalement transparent) ne coûte rien.",
+   "source": "content/en-us/effects/highlighting.md#performance-tips"
+  },
+  {
+   "sujet": "Highlight — propriétés et placement",
+   "fait": "Adornee: Instance; DepthMode: HighlightDepthMode AlwaysOnTop(0, défaut)/Occluded(1); Enabled; FillColor (défaut rouge 1,0,0); FillTransparency (0.5); OutlineColor (blanc); OutlineTransparency (0). Parent direct Model/BasePart, ou placé dans workspace/StarterPlayer/StarterGui/StarterPack/ReplicatedStorage avec Adornee. Dump: LineThickness et ReservedId sont Hidden + RobloxScriptSecurity.",
+   "source": "content/en-us/reference/engine/classes/Highlight.yaml ; content/en-us/effects/highlighting.md#set-the-adornee ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "Lumières — placement",
+   "fait": "PointLight et SpotLight doivent être enfants DIRECTS d'une BasePart ou d'un Attachment (eux-mêmes sous Workspace); Attachment recommandé pour une émission ponctuelle. PointLight émet depuis BasePart.Position ou Attachment.WorldPosition. SpotLight.Face (NormalId): sur un Attachment, désigne un axe (−Z avant, +X droite, +Y haut); Angle max 180 (demi-sphère). SurfaceLight émet depuis toute une face de BasePart; Angle 0 (droit devant) à 180.",
+   "source": "content/en-us/reference/engine/classes/PointLight.yaml ; SpotLight.yaml ; content/en-us/effects/light-sources.md"
+  },
+  {
+   "sujet": "Lumières — propriétés",
+   "fait": "Light (NotCreatable): Brightness float (défaut 1), Color Color3, Enabled bool, Shadows bool. Brightness reste limitée à la portée (n'agrandit pas la zone). PointLight.Range; SpotLight/SurfaceLight: Angle, Face, Range. Aucun maximum de Range/Brightness documenté localement. Défauts rbx-dom: PointLight Range 8, Shadows false; SpotLight/SurfaceLight Angle 90, Range 16, Face Front.",
+   "source": "content/en-us/reference/engine/classes/Light.yaml ; PointLight.yaml ; SpotLight.yaml ; content/en-us/effects/light-sources.md#brightness ; https://raw.githubusercontent.com/rojo-rbx/rbx-dom/master/rbx_dom_lua/src/database.json"
+  },
+  {
+   "sujet": "Lumières — consignes de performance",
+   "fait": "Les ombres sont coûteuses (nombre et densité de lumières à ombres). Désactiver Light.Shadows quand inutile, limiter Range et Angle, utiliser moins de lumières, couper les lumières hors portée ou pièce par pièce. Ombres dégradées puis désactivées sous le niveau de qualité 4. Scopes: Perform/Scene/computeLightingPerform (réduire le nombre de sources), LightGridCPU (voxel, basse qualité), ShadowMapSystem. Aucun plafond numérique de lumières documenté.",
+   "source": "content/en-us/performance-optimization/improve.md (Rendering > Other common problems, Mitigation) ; content/en-us/performance-optimization/microprofiler/tag-table.md"
+  },
+  {
+   "sujet": "Rendu — coût des effets",
+   "fait": "Le serveur ne fait aucun rendu. Decals, textures et particules se batchent mal et ajoutent des draw calls; « les changements de propriétés des ParticleEmitters peuvent avoir un impact dramatique sur les performances ». Overdraw: transparences partielles superposées rendues plusieurs fois; éviter les transparences autres que 0 et 1. Taille des particules → fill-rate GPU; nombre/chevauchement → overdraw.",
+   "source": "content/en-us/performance-optimization/improve.md#rendering ; content/en-us/performance-optimization/design.md#transparency ; content/en-us/effects/particle-emitters.md (alertes #size, #rate)"
+  },
+  {
+   "sujet": "MicroProfiler — particules/beams",
+   "fait": "Prepare/UpdatePrepare/updateDynamicParts prépare Beams, ParticleEmitters et Humanoids → réduire ceux visibles. Perform/Scene/UpdateView/updateParticles, updateParticleBoundings → réduire le nombre d'émetteurs, Rate, Lifetime, et limiter le déplacement des émetteurs.",
+   "source": "content/en-us/performance-optimization/microprofiler/tag-table.md"
+  },
+  {
+   "sujet": "Limites globales de particules",
+   "fait": "Sur grande zone (pluie), les limites de particules sont vite atteintes et les mobiles ont des limites bien plus basses; scintillement au loin = trop de particules à l'écran → émetteurs plus bas + Lifetime plus court, Rate plus bas, zone plus petite. Pour plus de particules: plusieurs émetteurs (grille), Rate étant plafonné par émetteur.",
+   "source": "content/en-us/effects/particle-emitters.md#simulate-rain, #manage-particle-limits"
+  },
+  {
+   "sujet": "Budgets indicatifs",
+   "fait": "Exemple de la doc (pas une règle): sur un appareil de référence, rester sous 1 000 draw calls et 1 000 000 triangles. Les stats de perf dans Studio sont faussées (Studio fait tourner client et serveur); cible par défaut 60 FPS = 16,67 ms/frame.",
+   "source": "content/en-us/performance-optimization/design.md#low-end-devices ; content/en-us/performance-optimization/identify.md ; content/en-us/performance-optimization/index.md"
+  },
+  {
+   "sujet": "Qualité graphique",
+   "fait": "Le rendu des particules, beams et trails varie avec la qualité graphique: vérifier aux niveaux Editor Quality Level le plus bas et le plus haut. RenderSettings.EditQualityLevel et QualityLevel (Enum.QualityLevel Automatic, Level01–Level21) sont PluginSecurity, accessibles via settings().Rendering.",
+   "source": "content/en-us/effects/particle-emitters.md, beams.md, trails.md (Alert info) ; content/en-us/reference/engine/classes/RenderSettings.yaml ; content/en-us/reference/engine/globals/RobloxGlobals.yaml (settings)"
+  },
+  {
+   "sujet": "Où exécuter les VFX (doc)",
+   "fait": "« Limiter la réplication d'instances inutile: effets visuels comme une explosion ou un sort — le serveur n'a besoin que de la position pour déterminer le résultat, les clients créent les visuels localement »; « tweener côté client plutôt que serveur ». Un TweenService côté serveur réplique la propriété à chaque frame (saccades selon la latence, trafic inutile). Créer/détruire de grosses hiérarchies côté serveur coûte du réseau.",
+   "source": "content/en-us/performance-optimization/improve.md#networking-and-replication (Common problems, Mitigation)"
+  },
+  {
+   "sujet": "Emplacement du code client",
+   "fait": "StarterPlayerScripts (copié dans Player.PlayerScripts): scripts client généraux, ex. « créer des effets spéciaux côté client quand certaines conditions sont remplies »; le serveur n'y a pas accès.",
+   "source": "content/en-us/projects/data-model.md (tableau StarterPlayerScripts)"
+  },
+  {
+   "sujet": "Serveur = gardien, pas relais",
+   "fait": "Un relais client→serveur→FireAllClients sans validation permet spam, données invalides (nil/NaN) et usage non autorisé. Avant de diffuser: valider le type (typeof Vector3), NaN (x ~= x), cooldown par joueur, permission, portée (ex. ≤ 100 studs du HumanoidRootPart), puis FireAllClients(player, position). Ne pas charger dynamiquement d'assets (même textures/sons) ni accepter un chemin/instance arbitraire d'après les arguments d'un remote.",
+   "source": "content/en-us/scripting/security/client-server-boundary.md (Client to client communication ; RemoteEvents and RemoteFunctions)"
+  },
+  {
+   "sujet": "Pattern officiel « prédire localement, répliquer aux autres »",
+   "fait": "Tutoriel lasers: le tireur crée son laser immédiatement en local puis FireServer(hitPosition); le serveur retrouve lui-même le point de départ (Handle de l'outil, pour ne pas faire confiance au client) et FireAllClients(playerFired, toolHandle, endPosition); chaque client rend le laser sauf si playerWhoShot == LocalPlayer (évite le doublon). Laser Tag: le serveur valide les données, puis FireClient à chaque autre joueur pour les visuels 3e personne; un BindableEvent déclenche les visuels 1re personne localement.",
+   "source": "https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/tutorials/use-case-tutorials/scripting/intermediate-scripting/hit-detection-with-lasers.md ; https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/tutorials/curriculums/gameplay-scripting/implement-blasters.md"
+  },
+  {
+   "sujet": "UnreliableRemoteEvent pour effets éphémères",
+   "fait": "Conseillé pour les « événements éphémères, y compris des effets pertinents peu de temps »: non ordonné, non fiable, pas renvoyé. Payload > 1000 octets: abandonné (log dans Output en Studio). Sans listener connecté: message jeté immédiatement (pas de file, contrairement à RemoteEvent). Client→serveur: ≈500 requêtes/s par client, limite partagée par type de remote (excédent jeté pour Unreliable).",
+   "source": "content/en-us/reference/engine/classes/UnreliableRemoteEvent.yaml ; content/en-us/scripting/events/remote.md#unreliableremoteevents, #throttling-and-size-limits"
+  },
+  {
+   "sujet": "Ordre de réplication",
+   "fait": "Un changement de propriété fait par le serveur puis un FireAllClients peuvent arriver au client dans n'importe quel ordre; les changements de même type (ex. deux attributs) arrivent en général dans l'ordre.",
+   "source": "content/en-us/scripting/attributes.md#replication-order"
+  },
+  {
+   "sujet": "Streaming et effets",
+   "fait": "Beams et Highlights dont l'attachment/adornee sort du streaming cessent de s'afficher. ChildAdded et signaux CollectionService se déclenchent aussi au stream-in: marquer l'entité (attribut Spawned) pour ne pas rejouer les effets d'apparition. Streaming activé par défaut sur les nouveaux places.",
+   "source": "content/en-us/workspace/streaming/techniques.md (Signal change handling ; Other patterns) ; content/en-us/performance-optimization/improve.md (Load times)"
+  },
+  {
+   "sujet": "Effets prédits (modèle server authority)",
+   "fait": "Un client peut jouer un effet pour un événement prédit qui n'arrive jamais côté serveur: le rendu doit pouvoir l'annuler. Pattern doc: machine à états synchronisée (attributs) + rendu dans RunService.RenderStepped; exemple grenade: ExplosionEmitter:Emit(100) à la transition d'état, LitEmitter.Enabled = (état == Lit), Highlight créé une fois puis ajusté par FillColor/FillTransparency.",
+   "source": "content/en-us/projects/server-authority/techniques.md#playing-sounds-and-visual-effects"
+  },
+  {
+   "sujet": "Emit appelé côté serveur",
+   "fait": "Tutoriel officiel: un Script serveur dans la part piège appelle particleEmitter:Emit(100) sur Touched (émetteur Enabled=off) et l'explosion est vue par les joueurs. Le dump expose les événements cachés OnEmitRequested/OnClearRequested (mécanisme probable, non documenté).",
+   "source": "https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/tutorials/use-case-tutorials/vfx/use-particles-for-explosions.md ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "Post-processing global vs par joueur",
+   "fait": "Effets (BloomEffect, BlurEffect, ColorCorrectionEffect, DepthOfFieldEffect, SunRaysEffect, ColorGradingEffect) dans Lighting = tous les joueurs; dans la Camera = un joueur précis. Certains n'apparaissent pas si la qualité de rendu de l'éditeur est basse.",
+   "source": "content/en-us/environment/post-processing-effects.md#add-post-processing-effects"
+  },
+  {
+   "sujet": "Explosion",
+   "fait": "Parentée dans le DataModel pendant le jeu: détone immédiatement puis est déparentée en quelques secondes (pas Destroy: connexions non coupées, références fortes empêchent le GC); doit descendre de Workspace. Taille visuelle fixe quelle que soit BlastRadius (0–100). BlastPressure 0 = aucun effet physique (Hit tire quand même); DestroyJointRadiusPercent 0 = non létale; Visible=false = physique sans visuel (pour visuels custom en ParticleEmitter). Hit(part, distance) tire pour chaque BasePart, non bloqué par les obstacles. Défauts: BlastPressure 500000, BlastRadius 4, DestroyJointRadiusPercent 1, ExplosionType Craters. Enum ExplosionType = NoCraters(0)/Craters(1) seulement (la description cite un CratersAndDebris absent).",
+   "source": "content/en-us/reference/engine/classes/Explosion.yaml ; content/en-us/reference/engine/enums/ExplosionType.yaml ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "Debris",
+   "fait": "Debris:AddItem(item: Instance, lifetime: double = 10) ne bloque pas et détruit hors du contexte du script (garanti même si le script est désactivé/détruit), alors que task.delay(t, x.Destroy, x) ne s'exécute jamais si le script est détruit avant. Plafond codé en dur de 1 000 objets: au-delà les plus anciens sont détruits aussitôt → lifetime = durée MAXIMALE. Debris.MaxItems et Debris:addItem dépréciés.",
+   "source": "content/en-us/reference/engine/classes/Debris.yaml"
+  },
+  {
+   "sujet": "TweenService",
+   "fait": "Create(instance, tweenInfo, propertyTable) → Tween (propre à l'instance). Types tweenables: number, boolean, CFrame, Rect, Color3, UDim, UDim2, Vector2, Vector2int16, Vector3, EnumItem — donc pas NumberSequence/ColorSequence/NumberRange. Deux tweens sur la même propriété: le premier est annulé. TweenInfo.new(time=1, easingStyle=Quad, easingDirection=Out, repeatCount=0 (-1 = infini), reverses=false, delayTime=0). TweenBase: Play(), Pause(), Cancel(), Completed(playbackState), PlaybackState (ReadOnly). GetValue(alpha, easingStyle, easingDirection) (erreur si Bezier/Spring); SmoothDamp(current, target, velocity, smoothTime, maxSpeed?, dt?) → (valeur, vitesse).",
+   "source": "content/en-us/reference/engine/classes/TweenService.yaml ; content/en-us/reference/engine/datatypes/TweenInfo.yaml ; content/en-us/reference/engine/classes/TweenBase.yaml"
+  },
+  {
+   "sujet": "ColorSequence / ColorSequenceKeypoint",
+   "fait": "ColorSequence.new(c), new(c0, c1), new(keypoints): 2 à 20 keypoints, temps non décroissants, premier à 0, dernier à 1. ColorSequenceKeypoint.new(time 0–1, color) avec composantes Color3 entre 0 et 1 (pas de HDR). Interpolation linéaire en RGB; aucune méthode d'évaluation intégrée (fonction d'exemple dans la doc). Égalité: keypoints identiques uniquement.",
+   "source": "content/en-us/reference/engine/datatypes/ColorSequence.yaml ; content/en-us/reference/engine/datatypes/ColorSequenceKeypoint.yaml"
+  },
+  {
+   "sujet": "NumberSequence / NumberSequenceKeypoint",
+   "fait": "NumberSequence.new(n), new(n0, n1), new(keypoints): au plus 20 keypoints, temps non décroissants, 0 et 1 aux extrémités. NumberSequenceKeypoint.new(time, value) ou new(time, value, envelope) avec envelope ≥ 0: valeur tirée dans [value−envelope, value+envelope]; valeur et enveloppe interpolées entre keypoints. Pas d'évaluation intégrée (à cause des enveloppes).",
+   "source": "content/en-us/reference/engine/datatypes/NumberSequence.yaml ; content/en-us/reference/engine/datatypes/NumberSequenceKeypoint.yaml"
+  },
+  {
+   "sujet": "NumberRange / Vector2",
+   "fait": "NumberRange.new(value) ou NumberRange.new(minimum, maximum) avec minimum ≤ maximum; Min/Max stockés en float32. Vector2.new(x, y) (SpreadAngle en degrés).",
+   "source": "content/en-us/reference/engine/datatypes/NumberRange.yaml ; content/en-us/reference/engine/datatypes/Vector2.yaml"
+  },
+  {
+   "sujet": "Attachment",
+   "fait": "Point + orientation relatifs à un ancêtre PVInstance/Bone/Attachment, stockés dans CFrame. WorldCFrame/WorldPosition (NotReplicated) peuvent être assignés: convertis dans l'espace local du parent. Orientation et Position: Hidden, NotReplicated (ordre Z,X,Y). Rotation, WorldRotation, GetAxis/SetAxis/GetSecondaryAxis/SetSecondaryAxis: dépréciés. Visible: sphère verte en jeu (debug). Terrain hérite de BasePart.",
+   "source": "content/en-us/reference/engine/classes/Attachment.yaml ; content/en-us/reference/engine/classes/Terrain.yaml (inherits BasePart)"
+  },
+  {
+   "sujet": "Clone de gabarits",
+   "fait": "Instance:Clone() copie l'instance et ses descendants Archivable (renvoie nil si la racine n'est pas Archivable), Parent = nil; une propriété de référence (ex. Beam.Attachment0) pointant vers une instance aussi clonée est remappée vers la copie.",
+   "source": "content/en-us/reference/engine/classes/Instance.yaml (Instance:Clone)"
+  },
+  {
+   "sujet": "URI rbxasset://",
+   "fait": "rbxasset:// pointe le dossier content local de Roblox: Windows %LOCALAPPDATA%\\Roblox\\Versions\\<version>\\content (ou C:\\Program Files (x86)\\Roblox\\Versions\\<version>\\content), Mac Applications/RobloxStudio.app/Contents/Resources/content; exemple rbxasset://textures/face.png. rbxassetid:// = asset uploadé, format standard de ParticleEmitter.Texture.",
+   "source": "content/en-us/projects/assets/index.md#rbxasset, #rbxassetid"
+  },
+  {
+   "sujet": "Textures intégrées trouvées dans les docs (grep exhaustif)",
+   "fait": "rbxasset://textures/face.png (projects/assets/index.md); rbxasset://textures/SurfacesDefault.png (ImageHandleAdornment.yaml); rbxasset://textures/ui/Scroll/scroll-top.png (ScrollingFrame.yaml); rbxasset://textures/sky/sky512_bk.tex, sky512_dn.tex, sky512_ft.tex, sky512_lf.tex, sky512_rt.tex, sky512_up.tex et rbxasset://sky/moon.jpg, rbxasset://sky/sun.jpg (Sky.yaml); rbxasset://textures/ClassImages.png (StudioService.yaml); rbxasset://textures/ui/Controls/{xboxX,xboxY,xboxA,xboxB,dpadLeft,dpadRight,dpadUp,dpadDown,xboxView,xboxmenu,xboxLB,xboxRB,xboxLT,xboxRT,xboxLS,xboxRS,xboxLSDirectional,xboxRSDirectional,backspace,return,shift,tab,apostrophe,comma,graveaccent,period,spacebar}.png (UserInputService.yaml); rbxasset://SystemCursors/* (Mouse.yaml, curseurs) et rbxasset://fonts/families/*.json (Font.yaml). Aucune texture de particule dans les docs; seule texture VFX intégrée confirmée: rbxasset://textures/particles/sparkles_main.dds (défaut ParticleEmitter.Texture, dump).",
+   "source": "content/en-us (grep -r 'rbxasset://') : projects/assets/index.md ; reference/engine/classes/ImageHandleAdornment.yaml, ScrollingFrame.yaml, Sky.yaml, StudioService.yaml, UserInputService.yaml, Mouse.yaml ; reference/engine/datatypes/Font.yaml ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "rbxassetid dans les guides effects",
+   "fait": "Les guides content/en-us/effects/*.md ne contiennent aucun exemple rbxassetid. projects/assets/index.md illustre ParticleEmitter.Texture avec rbxassetid://3845386987 (figure de 3 émetteurs rouge/bleu/jaune).",
+   "source": "content/en-us/effects/ (grep) ; content/en-us/projects/assets/index.md#rbxassetid"
+  },
+  {
+   "sujet": "IDs de textures des tutoriels officiels (hors clone local)",
+   "fait": "Particules: 5860841663 étoile, 5857851812 spirale, 5857851618 cœur (même ID listé pour « triangle »: erreur doc), 6711256324 cercle, 5833235272 fumée, 6772783963 étoile 2, 5833323391 étincelle, 5857892330 cercle 2, 5857892405 griffure, 5857931724 trace, 5860841737 étoile 3 [tutorials/curriculums/artist/work-with-particle-emitters.md]; 3845808160 cercle flou (fumée) [tutorials/use-case-tutorials/vfx/custom-particle-effects.md]; 6101261905 étincelle électrique [vfx/use-particles-for-explosions.md]; 8983307836 flare, 14302399641 poussière [tutorials/curriculums/core/building/create-basic-visual-effects.md]; 16829556885 éclaboussure dense, 17082061238 gouttelettes, 16808075391 eau blanche, 16811365086 ondulations d'écume, 16830667309 brume, 16828911033 arc-en-ciel [vfx/create-waterfalls.md]; 17581858560 braises, 17363668312 éclaboussure filandreuse, 17363669906 éclaboussure dense, 16830673704 fumée épaisse [vfx/create-volcanoes.md, légendes parfois ≠ étapes]. Beams: 6060542021 laser [vfx/laser-traps-with-beams.md], 4787437624 écume, 16808804567 eau [create-waterfalls.md], 17023930265 croûte de lave [create-volcanoes.md]. 2903918852 est un MeshId, pas une texture.",
+   "source": "https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/ + chemins entre crochets (tutorials/...)"
+  },
+  {
+   "sujet": "Conception d'une texture de particule",
+   "fait": "Image en niveaux de gris (couleur via Color), fond transparent, bords flous; pour la fumée, un cercle aux bords fondus. Les émetteurs se configurent surtout par propriétés numériques, d'où l'intérêt de les générer par IA (Assistant).",
+   "source": "https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/tutorials/use-case-tutorials/vfx/custom-particle-effects.md ; https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/tutorials/curriculums/core/building/create-basic-visual-effects.md (Alert)"
+  },
+  {
+   "sujet": "EditableImage (textures procédurales sans upload)",
+   "fait": "Utilisable dans toute propriété Content prenant une image via Content.fromObject(editableImage) (exemples doc: ImageLabel.ImageContent, MeshPart.TextureContent). AssetService:CreateEditableImage(editableImageOptions?) sécurité None. Échoue par défaut dans un jeu publié tant que « Allow Mesh / Image APIs » (Experience Settings > Security) n'est pas activé; budgets mémoire client stricts; un seul EditableImage affiché mis à jour par frame.",
+   "source": "content/en-us/reference/engine/classes/EditableImage.yaml ; content/en-us/reference/engine/classes/AssetService.yaml (CreateEditableImage)"
+  },
+  {
+   "sujet": "Vérifier qu'une texture charge",
+   "fait": "ContentProvider:PreloadAsync(contentIdList: Array (instances), callbackFunction?) appelle le callback par asset avec son AssetFetchStatus final (Success, Failure, None, Loading, TimedOut); GetAssetFetchStatus(contentId). Sécurité None; PreloadAsync Yields.",
+   "source": "content/en-us/reference/engine/classes/ContentProvider.yaml (PreloadAsync, GetAssetFetchStatus) ; content/en-us/reference/engine/enums/AssetFetchStatus.yaml"
+  },
+  {
+   "sujet": "Outils MCP utiles aux VFX",
+   "fait": "execute_luau (datamodel_type Edit, Client ou Server; renvoie résultat ou erreur); screen_capture (« capture le viewport Studio courant et renvoie l'image; accepte en option une position de caméra et une cible look-at »); get_studio_state (état de jeu + types de datamodel disponibles); start_stop_play; get_console_output; character_navigation; user_keyboard_input / user_mouse_input (peuvent cibler des instances UI); subagent type playtest; inspect_instance; search_asset / insert_asset; chaque appel prend un studio_id (list_roblox_studios).",
+   "source": "content/en-us/studio/mcp.md (tableau des outils)"
+  },
+  {
+   "sujet": "Capture d'écran Edit/Play",
+   "fait": "La capture du viewport fonctionne en mode Edit et en mode Play; un client MCP tiers a un accès direct à l'outil de capture sous-jacent.",
+   "source": "content/en-us/assistant/guide.md#screen-capture-subagent"
+  },
+  {
+   "sujet": "Particules visibles en Edit",
+   "fait": "Un ParticleEmitter inséré via l'Explorer émet immédiatement dans la zone de la part ou depuis l'attachment (aperçu possible sans playtest).",
+   "source": "content/en-us/effects/particle-emitters.md#create-particle-emitters"
+  },
+  {
+   "sujet": "Modes de test Studio",
+   "fait": "Test/Test Here lancent deux simulations (client et serveur); la bascule Client/Server change la vue 3D, la caméra et l'Explorer; Output: messages bleus = client, verts = serveur. Pause/Resume n'arrête que PreAnimation/PreSimulation/PostSimulation/Stepped (PreRender, Heartbeat, RenderStepped continuent); Step Forward = 1/60 s.",
+   "source": "content/en-us/studio/testing-modes.md#toggle-clientserver, #pauseresume"
+  },
+  {
+   "sujet": "Caméra scriptée",
+   "fait": "Chaque client a sa Camera (Workspace.CurrentCamera). CameraType = Enum.CameraType.Scriptable court-circuite les scripts caméra par défaut; positionner via Camera.CFrame; en Scriptable, mettre à jour Camera.Focus car certains visuels sont plus détaillés près du point de focus; FieldOfView 1–120 (défaut 70).",
+   "source": "content/en-us/workspace/camera/index.md#script-the-camera ; content/en-us/reference/engine/enums/CameraType.yaml"
+  },
+  {
+   "sujet": "Stats de rendu lisibles par script",
+   "fait": "Stats.SceneDrawcallCount, SceneTriangleCount (int), RenderCPUFrameTime, RenderGPUFrameTime, FrameTime (float; FrameTime client seulement): ReadOnly, NotReplicated, sécurité None. Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsParticles) = mémoire du rendu des particules (renvoie 0 + warning si MemoryTrackingEnabled=false).",
+   "source": "content/en-us/reference/engine/classes/Stats.yaml ; content/en-us/reference/engine/enums/DeveloperMemoryTag.yaml"
+  },
+  {
+   "sujet": "SceneAnalysisService",
+   "fait": "Accès programmatique à Scene Analysis, « exposé via le serveur MCP »: GetTriangleCompositionAsync (triangles et draw calls par passe: Opaque, Transparent, Particles, Shadows, UI, Decal…), GetInstanceCompositionAsync (comptes par classe), GetUnparentedInstancesAsync (instances retenues par Luau hors DataModel, par script), GetScriptMemoryAsync, GetAnimationMemoryAsync, GetAudioMemoryAsync. Tous Yields, sécurité None; service NotCreatable/NotReplicated. Les chiffres ne reflètent pas forcément les appareils des joueurs.",
+   "source": "content/en-us/performance-optimization/scene-analysis.md#engine-api ; content/en-us/reference/engine/classes/SceneAnalysisService.yaml"
+  },
+  {
+   "sujet": "Cache de require()",
+   "fait": "Un ModuleScript s'exécute une seule fois par environnement Luau et renvoie ensuite exactement la même valeur; les valeurs sont indépendantes entre Script, LocalScript et autres environnements comme la Command Bar. Un clone est une nouvelle instance (donc non mise en cache: déduction raisonnable, non écrite telle quelle dans la doc).",
+   "source": "content/en-us/reference/engine/classes/ModuleScript.yaml (description) ; content/en-us/scripting/module.md"
+  },
+  {
+   "sujet": "Script Sync et instances temporaires",
+   "fait": "Script Sync ne synchronise que Script, LocalScript, ModuleScript et Folder; toute nouvelle instance ajoutée sous une arborescence synchronisée est synchronisée (avec suffixe numérique en cas de doublon de nom). Éviter de synchroniser des dossiers mêlant scripts et autres instances.",
+   "source": "content/en-us/scripting/sync.md (limitations ; Team Create)"
+  },
+  {
+   "sujet": "Accessibilité et qualité joueur",
+   "fait": "GuiService.ReducedMotionEnabled (Hidden, ReadOnly, sécurité None) = option Reduce Motion (la doc l'applique aux tweens UI: durée 0 ou fondu). UserGameSettings.SavedQualityLevel (SavedQualitySetting: Automatic, QualityLevel1–10) lisible; UserGameSettings.GraphicsQualityLevel = RobloxScriptSecurity (niveau réel non lisible en mode Automatic).",
+   "source": "content/en-us/production/publishing/accessibility.md#reduced-motion ; content/en-us/reference/engine/classes/GuiService.yaml ; UserGameSettings.yaml ; enums/SavedQualitySetting.yaml"
+  },
+  {
+   "sujet": "Fire / Smoke / Sparkles",
+   "fait": "Émetteurs préconfigurés; pour un travail détaillé, ParticleEmitter recommandé. Fire n'émet aucune lumière (ajouter une PointLight orange); Parent=nil efface immédiatement ses particules. Fire.size et Sparkles.Color dépréciés; FastForward en RobloxScriptSecurity (dump); Fire.Size/Heat et Smoke.Opacity/RiseVelocity/Size sont NotReplicated (adossés à des *_xml Hidden NotScriptable).",
+   "source": "content/en-us/reference/engine/classes/Fire.yaml ; Smoke.yaml ; Sparkles.yaml ; https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "sujet": "Lighting (contexte des effets lumineux)",
+   "fait": "LightingStyle (Soft/Realistic): light-sources.md le dit modifiable seulement dans la fenêtre Properties, alors que Lighting.yaml indique sécurité None (contradiction). Lighting.Technology: Deprecated + RobloxScriptSecurity. PrioritizeLightingQuality=true garde ombres/shaders de qualité de près quand la qualité baisse. ShadowSoftness valable seulement en Realistic.",
+   "source": "content/en-us/effects/light-sources.md (Alert) ; content/en-us/reference/engine/classes/Lighting.yaml (LightingStyle, Technology) ; content/en-us/environment/lighting.md"
+  },
+  {
+   "sujet": "Texture streaming",
+   "fait": "Le streaming de textures couvre Beam et ParticleEmitter: le moteur peut baisser la qualité des textures quand la mémoire manque.",
+   "source": "content/en-us/studio/optimization/memory-usage.md (texture streaming)"
+  }
+ ],
+ "apis": [
+  {
+   "nom": "ParticleEmitter:Emit",
+   "details": "Emit(particleCount: int = 16) -> () ; security None ; thread_safety Unsafe. Émet N particules instantanément, fonctionne émetteur désactivé.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml"
+  },
+  {
+   "nom": "ParticleEmitter:Clear",
+   "details": "Clear() -> () ; security None ; Unsafe. Supprime instantanément toutes les particules.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml"
+  },
+  {
+   "nom": "ParticleEmitter (émission)",
+   "details": "Enabled: boolean (true) ; Rate: float (20 ; max 400/s, 100/s mobile) ; Lifetime: NumberRange (5–10 ; plafond 20 ; 0 = aucune émission) ; Speed: NumberRange (5, studs/s) ; SpreadAngle: Vector2 (0,0, degrés) ; EmissionDirection: Enum.NormalId (Top) ; Rotation: NumberRange (0, degrés) ; RotSpeed: NumberRange (0, deg/s) ; VelocitySpread: float — Deprecated, NotReplicated, can_save false (utiliser SpreadAngle). Sécurité None, ReadSafe.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml ; Full-API-Dump.json (défauts)"
+  },
+  {
+   "nom": "ParticleEmitter (mouvement)",
+   "details": "Acceleration: Vector3 (0,0,0, studs/s², global) ; Drag: float (0 ; demi-vie de vitesse en s, négatif = croissance) ; VelocityInheritance: float (0 ; 0–1) ; LockedToPart: boolean (false) ; WindAffectsDrag: boolean (false ; exige Drag > 0) ; TimeScale: float (1 ; 0–1, 0 = figé).",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml"
+  },
+  {
+   "nom": "ParticleEmitter (apparence)",
+   "details": "Color: ColorSequence (blanc) ; Size: NumberSequence (1, studs) ; Transparency: NumberSequence (0) ; Squash: NumberSequence (0) ; LightEmission: float (0 ; 0 normal → 1 additif) ; LightInfluence: float (0 via Instance.new, 1 via insertion Studio ; plage 0–1) ; Brightness: float (1 ; agit si LightInfluence = 0) ; Orientation: Enum.ParticleOrientation (FacingCamera) ; ZOffset: float (0, studs) ; Texture: ContentId (rbxasset://textures/particles/sparkles_main.dds) ; TextureContent: Content ; LocalTransparencyModifier: float — Hidden, NotReplicated, non sérialisé.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "ParticleEmitter (forme)",
+   "details": "Shape: Enum.ParticleEmitterShape (Box) ; ShapeStyle: Enum.ParticleEmitterShapeStyle (Volume) ; ShapeInOut: Enum.ParticleEmitterShapeInOut (Outward) ; ShapePartial: float (1). Sphere/Cylinder: parent BasePart seulement.",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml ; content/en-us/effects/particle-emitters.md#shape"
+  },
+  {
+   "nom": "ParticleEmitter (flipbook)",
+   "details": "FlipbookLayout: Enum.ParticleFlipbookLayout (None) ; FlipbookMode: Enum.ParticleFlipbookMode (Loop) ; FlipbookFramerate: NumberRange (1 ; max 30 ; ignoré en OneShot) ; FlipbookSizeX / FlipbookSizeY: int (1 ; Custom seulement) ; FlipbookStartRandom: boolean (false) ; FlipbookBlendFrames: boolean (true) ; FlipbookIncompatible: string ('Particle texture must be 1024 by 1024 to use flipbooks.').",
+   "source": "content/en-us/reference/engine/classes/ParticleEmitter.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "ParticleEmitter:FastForward / événements cachés",
+   "details": "FastForward(numFrames: int) -> () en RobloxScriptSecurity (inutilisable en script normal ou plugin). Événements Hidden: OnEmitRequested(particleCount: int), OnClearRequested(). Absents du YAML docs (dump seulement).",
+   "source": "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Full-API-Dump.json"
+  },
+  {
+   "nom": "Enums particules",
+   "details": "ParticleEmitterShape: Box=0, Sphere=1, Cylinder=2, Disc=3 ; ParticleEmitterShapeStyle: Volume=0, Surface=1 ; ParticleEmitterShapeInOut: Outward=0, Inward=1, InAndOut=2 ; ParticleOrientation: FacingCamera=0, FacingCameraWorldUp=1, VelocityParallel=2, VelocityPerpendicular=3 ; ParticleFlipbookLayout: None=0, Grid2x2=1, Grid4x4=2, Grid8x8=3, Custom=4 ; ParticleFlipbookMode: Loop=0, OneShot=1, PingPong=2, Random=3 ; ParticleFlipbookTextureCompatible: NotCompatible=0, Compatible=1, Unknown=2 (fixé par le moteur, non écrivable). Aucun item déprécié.",
+   "source": "content/en-us/reference/engine/enums/ParticleEmitterShape.yaml, ParticleEmitterShapeStyle.yaml, ParticleEmitterShapeInOut.yaml, ParticleOrientation.yaml, ParticleFlipbookLayout.yaml, ParticleFlipbookMode.yaml, ParticleFlipbookTextureCompatible.yaml"
+  },
+  {
+   "nom": "Enum.NormalId / Enum.TextureMode / Enum.HighlightDepthMode",
+   "details": "NormalId: Right=0, Top=1, Back=2, Left=3, Bottom=4, Front=5 ; TextureMode: Stretch=0 (défaut Beam/Trail), Wrap=1, Static=2 ; HighlightDepthMode: AlwaysOnTop=0 (défaut), Occluded=1.",
+   "source": "content/en-us/reference/engine/enums/NormalId.yaml, TextureMode.yaml, HighlightDepthMode.yaml"
+  },
+  {
+   "nom": "Beam",
+   "details": "Attachment0/Attachment1: Attachment ; Brightness: float (1 ; 0–10000) ; Color: ColorSequence ; CurveSize0/CurveSize1: float (0) ; Enabled: boolean ; FaceCamera: boolean (false) ; LightEmission: float (0 ; 0–1) ; LightInfluence: float (0 ; 0–1) ; Segments: int (10) ; Texture: ContentId ('') ; TextureContent: Content ; TextureLength: float (1) ; TextureMode: Enum.TextureMode (Stretch) ; TextureSpeed: float (1, cycles/s) ; Transparency: NumberSequence (0.5) ; Width0/Width1: float (1, studs) ; ZOffset: float (0) ; LocalTransparencyModifier (Hidden, NotReplicated). Méthode SetTextureOffset(offset: float = 0) -> (), security None. Doit descendre de Workspace.",
+   "source": "content/en-us/reference/engine/classes/Beam.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Trail",
+   "details": "Attachment0/Attachment1: Attachment ; Brightness: float (1 ; 0–10000) ; Color: ColorSequence ; Enabled: boolean ; FaceCamera: boolean ; Lifetime: float (2 ; 0.01–20) ; LightEmission: float (0) ; LightInfluence: float (0) ; MaxLength: float (0 = illimité) ; MinLength: float (0.1) ; Texture: ContentId ; TextureContent: Content ; TextureLength: float (1) ; TextureMode: Enum.TextureMode (Stretch) ; Transparency: NumberSequence (0.5) ; WidthScale: NumberSequence (1 ; 0–1) ; LocalTransparencyModifier (Hidden, NotReplicated). Méthode Clear() -> (), security None. Pas de TimeScale.",
+   "source": "content/en-us/reference/engine/classes/Trail.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Attachment",
+   "details": "CFrame: CFrame ; WorldCFrame: CFrame (NotReplicated, assignable) ; WorldPosition: Vector3 (Hidden, NotReplicated, assignable) ; Position / Orientation: Vector3 (Hidden, NotReplicated) ; Axis / SecondaryAxis / WorldAxis / WorldSecondaryAxis: Vector3 (NotReplicated) ; Visible: boolean (false) ; GetConstraints() -> {Constraint}. Dépréciés: Rotation, WorldRotation (ReadOnly), GetAxis, SetAxis, GetSecondaryAxis, SetSecondaryAxis. Sécurité None.",
+   "source": "content/en-us/reference/engine/classes/Attachment.yaml"
+  },
+  {
+   "nom": "Highlight",
+   "details": "Adornee: Instance ; DepthMode: Enum.HighlightDepthMode (AlwaysOnTop) ; Enabled: boolean (true) ; FillColor: Color3 (1,0,0) ; FillTransparency: float (0.5) ; OutlineColor: Color3 (1,1,1) ; OutlineTransparency: float (0). Hidden + RobloxScriptSecurity (dump): LineThickness: int, ReservedId: Enum.ReservedHighlightId. Limite: 255 affichés simultanément par client (désactivés inclus).",
+   "source": "content/en-us/reference/engine/classes/Highlight.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Light / PointLight / SpotLight / SurfaceLight",
+   "details": "Light (NotCreatable): Brightness: float (1), Color: Color3 (blanc), Enabled: boolean (true), Shadows: boolean (false). PointLight.Range: float (8). SpotLight: Angle: float (90 ; max 180), Face: Enum.NormalId (Front), Range: float (16). SurfaceLight: Angle (90 ; 0–180), Face (Front), Range (16). Enfant direct d'une BasePart ou d'un Attachment. Sécurité None.",
+   "source": "content/en-us/reference/engine/classes/Light.yaml, PointLight.yaml, SpotLight.yaml, SurfaceLight.yaml ; rbx-dom database.json (défauts)"
+  },
+  {
+   "nom": "Explosion",
+   "details": "BlastPressure: float (500000) ; BlastRadius: float (4 ; 0–100) ; DestroyJointRadiusPercent: float (1 ; 0–1) ; ExplosionType: Enum.ExplosionType (Craters ; items NoCraters=0, Craters=1) ; Position: Vector3 (monde) ; TimeScale: float (1) ; Visible: boolean (true) ; LocalTransparencyModifier (Hidden, NotReplicated). Événement Hit(part: BasePart, distance: float).",
+   "source": "content/en-us/reference/engine/classes/Explosion.yaml ; enums/ExplosionType.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Debris:AddItem",
+   "details": "AddItem(item: Instance, lifetime: double = 10) -> () ; security None ; plafond 1 000 objets ; Debris est un Service NotCreatable. Dépréciés: Debris.MaxItems (restreint, erreur si écrit), Debris:addItem.",
+   "source": "content/en-us/reference/engine/classes/Debris.yaml"
+  },
+  {
+   "nom": "TweenService / TweenInfo / TweenBase",
+   "details": "TweenService:Create(instance: Instance, tweenInfo: TweenInfo, propertyTable: Dictionary) -> Tween ; TweenService:GetValue(alpha: float, easingStyle: EasingStyle, easingDirection: EasingDirection) -> float (Safe) ; TweenService:SmoothDamp(current, target, velocity, smoothTime: float, maxSpeed: float?, dt: float?) -> Tuple (number/Vector2/Vector3/CFrame). TweenInfo.new(time=1, easingStyle=Enum.EasingStyle.Quad, easingDirection=Enum.EasingDirection.Out, repeatCount=0 (-1 infini), reverses=false, delayTime=0). TweenBase: Play(), Pause(), Cancel(), Completed(playbackState: PlaybackState), PlaybackState (ReadOnly). Enums: EasingStyle Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular, Cubic ; EasingDirection In, Out, InOut ; PlaybackState Begin, Delayed, Playing, Paused, Completed, Cancelled.",
+   "source": "content/en-us/reference/engine/classes/TweenService.yaml, TweenBase.yaml, Tween.yaml ; datatypes/TweenInfo.yaml ; enums/EasingStyle.yaml, EasingDirection.yaml, PlaybackState.yaml"
+  },
+  {
+   "nom": "ColorSequence / ColorSequenceKeypoint",
+   "details": "ColorSequence.new(c: Color3) | new(c0: Color3, c1: Color3) | new(keypoints: {ColorSequenceKeypoint}) — 2 à 20 keypoints, temps non décroissants, 0 en premier, 1 en dernier ; .Keypoints. ColorSequenceKeypoint.new(time: number, color: Color3) ; .Time (0–1), .Value (Color3, composantes 0–1).",
+   "source": "content/en-us/reference/engine/datatypes/ColorSequence.yaml ; ColorSequenceKeypoint.yaml"
+  },
+  {
+   "nom": "NumberSequence / NumberSequenceKeypoint / NumberRange / Vector2",
+   "details": "NumberSequence.new(n) | new(n0, n1) | new(keypoints) — ≤ 20 keypoints, 0 et 1 aux extrémités ; .Keypoints. NumberSequenceKeypoint.new(time, value) | new(time, value, envelope ≥ 0) ; .Time, .Value, .Envelope. NumberRange.new(value) | new(minimum, maximum) (minimum ≤ maximum ; float32) ; .Min, .Max. Vector2.new(x, y).",
+   "source": "content/en-us/reference/engine/datatypes/NumberSequence.yaml, NumberSequenceKeypoint.yaml, NumberRange.yaml, Vector2.yaml"
+  },
+  {
+   "nom": "Content",
+   "details": "Content.fromUri(uri: string) ; Content.fromAssetId(assetId: number) ; Content.fromObject(object: Object) (ex. EditableImage) ; Content.none ; .SourceType, .Uri, .Object. Pour ParticleEmitter.TextureContent, Beam.TextureContent, Trail.TextureContent.",
+   "source": "content/en-us/reference/engine/datatypes/Content.yaml"
+  },
+  {
+   "nom": "RemoteEvent / UnreliableRemoteEvent",
+   "details": "FireAllClients(...), FireClient(player, ...), FireServer(...) ; OnClientEvent / OnServerEvent(player, ...). UnreliableRemoteEvent: mêmes méthodes, non ordonné/non fiable, payload max 1000 octets, message jeté sans listener ; client→serveur ≈500 req/s par client et par type de remote.",
+   "source": "content/en-us/reference/engine/classes/UnreliableRemoteEvent.yaml ; content/en-us/scripting/events/remote.md"
+  },
+  {
+   "nom": "Stats (rendu)",
+   "details": "SceneDrawcallCount: int ; SceneTriangleCount: int ; ShadowsDrawcallCount: int ; RenderCPUFrameTime: float ; RenderGPUFrameTime: float ; FrameTime: float (client) — tous ReadOnly, NotReplicated, sécurité None. GetMemoryUsageMbForTag(tag: Enum.DeveloperMemoryTag) -> float (GraphicsParticles=11, GraphicsTexture=15). GetHarmonyQualityLevel(): capacité InternalTest (inutilisable).",
+   "source": "content/en-us/reference/engine/classes/Stats.yaml ; enums/DeveloperMemoryTag.yaml"
+  },
+  {
+   "nom": "SceneAnalysisService",
+   "details": "GetTriangleCompositionAsync() -> TriangleCompositionResult (Sizes {Triangles, Drawcalls} par passe dont Particles) ; GetInstanceCompositionAsync() ; GetUnparentedInstancesAsync() ; GetScriptMemoryAsync() ; GetAnimationMemoryAsync() ; GetAudioMemoryAsync() — tags Yields, security None ; service NotCreatable, NotReplicated.",
+   "source": "content/en-us/reference/engine/classes/SceneAnalysisService.yaml ; content/en-us/performance-optimization/scene-analysis.md#engine-api"
+  },
+  {
+   "nom": "RenderSettings via settings()",
+   "details": "settings().Rendering → RenderSettings (Service, NotBrowsable). EditQualityLevel: Enum.QualityLevel (effectif si EnableFRM=false) ; QualityLevel: Enum.QualityLevel (si EnableFRM=true) ; GetMaxQualityLevel() -> int — tous PluginSecurity. Enum.QualityLevel: Automatic, Level01…Level21.",
+   "source": "content/en-us/reference/engine/classes/RenderSettings.yaml ; globals/RobloxGlobals.yaml ; enums/QualityLevel.yaml"
+  },
+  {
+   "nom": "UserGameSettings / GuiService (adaptation)",
+   "details": "UserSettings().GameSettings.SavedQualityLevel: Enum.SavedQualitySetting (Automatic, QualityLevel1–10), sécurité None ; GraphicsQualityLevel: int en RobloxScriptSecurity. GuiService.ReducedMotionEnabled: boolean (Hidden, ReadOnly, NotReplicated, sécurité None).",
+   "source": "content/en-us/reference/engine/classes/UserGameSettings.yaml ; GuiService.yaml ; enums/SavedQualitySetting.yaml"
+  },
+  {
+   "nom": "Camera (captures reproductibles)",
+   "details": "workspace.CurrentCamera ; CameraType: Enum.CameraType (Scriptable = 6, pas de comportement par défaut) ; CFrame: CFrame ; Focus: CFrame (à mettre à jour en Scriptable) ; FieldOfView: float (1–120, défaut 70).",
+   "source": "content/en-us/workspace/camera/index.md#script-the-camera ; enums/CameraType.yaml"
+  },
+  {
+   "nom": "EditableImage / AssetService",
+   "details": "AssetService:CreateEditableImage(editableImageOptions: Dictionary?) -> EditableImage (security None) ; CreateEditableImageAsync(content: Content, options?) (Yields ; asset possédé/partagé requis). EditableImage (NotCreatable): Size: Vector2 (ReadOnly), DrawCircle(center: Vector2, radius: int, color: Color3, transparency: float, combineType: ImageCombineType, antiAliasing = Enabled, alphaBlendType), DrawRectangle(...), WritePixelsBuffer(position: Vector2, size: Vector2, buffer: buffer). Désactivé par défaut en jeu publié (toggle Allow Mesh / Image APIs).",
+   "source": "content/en-us/reference/engine/classes/EditableImage.yaml ; AssetService.yaml"
+  },
+  {
+   "nom": "ContentProvider (validation d'assets)",
+   "details": "PreloadAsync(contentIdList: Array, callbackFunction: Function = nil) -> () (Yields ; callback(contentId, AssetFetchStatus)) ; GetAssetFetchStatus(contentId: ContentId) -> AssetFetchStatus ; GetAssetFetchStatusChangedSignal(contentId) -> RBXScriptSignal. Sécurité None. AssetFetchStatus: Success=0, Failure=1, None=2, Loading=3, TimedOut=4.",
+   "source": "content/en-us/reference/engine/classes/ContentProvider.yaml ; enums/AssetFetchStatus.yaml"
+  },
+  {
+   "nom": "Workspace.GlobalWind / Lighting",
+   "details": "Workspace.GlobalWind: Vector3 (scriptable). Lighting.LightingStyle: Enum.LightingStyle (Soft/Realistic ; YAML security None mais guide: « Properties seulement ») ; Lighting.PrioritizeLightingQuality: boolean ; Lighting.GlobalShadows: boolean ; Lighting.Technology: Deprecated + RobloxScriptSecurity.",
+   "source": "content/en-us/environment/global-wind.md ; content/en-us/reference/engine/classes/Lighting.yaml ; content/en-us/effects/light-sources.md"
+  },
+  {
+   "nom": "Fire / Smoke / Sparkles (héritage)",
+   "details": "Fire: Color, SecondaryColor, Enabled, Heat (NotReplicated), Size (NotReplicated), TimeScale ; size: Deprecated. Smoke: Color, Enabled, Opacity, RiseVelocity, Size (NotReplicated), TimeScale. Sparkles: SparkleColor, Enabled, TimeScale ; Color: Hidden, déprécié. FastForward(numFrames: int): RobloxScriptSecurity (dump).",
+   "source": "content/en-us/reference/engine/classes/Fire.yaml, Smoke.yaml, Sparkles.yaml ; Full-API-Dump.json"
+  },
+  {
+   "nom": "Outils Studio MCP (VFX)",
+   "details": "execute_luau(studio_id, datamodel_type: Edit|Client|Server, code) ; screen_capture(studio_id, [position caméra], [cible look-at]) — noms exacts des paramètres non documentés ; get_studio_state ; start_stop_play ; get_console_output ; character_navigation ; user_keyboard_input ; user_mouse_input ; subagent (explore, playtest) ; inspect_instance ; search_game_tree ; search_asset ; insert_asset ; list_roblox_studios.",
+   "source": "content/en-us/studio/mcp.md"
+  }
+ ],
+ "recommandations": [
+  "Exécution: tout le rendu VFX se fait côté client (LocalScript ou Script RunContext Client qui requiert ReplicatedStorage.Kit.VFX). Le serveur ne crée jamais d'instances visuelles: il valide puis diffuse {nom d'effet, cible}. Pour un état durable (aura, objet surligné), poser un attribut répliqué sur l'instance; le client observe l'attribut et rend l'effet (robuste au streaming et aux joueurs qui arrivent en cours de partie).",
+  "Module enfant Reseau du kit. Côté serveur, Reseau.Initialiser() crée à l'exécution un UnreliableRemoteEvent « VFX_Diffusion » dans ReplicatedStorage, plutôt qu'en Edit dans un service synchronisé. Reseau.Diffuser(nom: string, cible: Vector3 | CFrame | Instance, sauf: Player?) fait une boucle FireClient sur les autres joueurs, ou FireAllClients, avec un payload minimal (< 1000 octets). Côté client, Reseau.Ecouter() revalide (nom présent dans le registre, typeof, NaN) avant de jouer l'effet. Le RemoteEvent fiable est réservé aux effets qui ne doivent pas se perdre.",
+  "Sécurité: le kit VFX n'accepte du réseau qu'un nom d'effet présent dans le registre, plus une cible typée. Jamais d'ID d'asset, de chemin, de couleur ou de quantité de particules venant d'un client. La demande d'un joueur (sort, tir) passe par le système gameplay: le serveur valide cooldown, droits et portée (client-server-boundary.md), puis appelle Reseau.Diffuser. Le client à l'origine joue l'effet tout de suite en local et ignore l'écho (source == LocalPlayer), comme dans le tutoriel lasers.",
+  "Registre déclaratif: VFX.Definir(nom, definition) avec un export type DefinitionEffet = { composants: {DefinitionComposant}, duree: number? }. Un composant est de type 'Particules', 'Rayon', 'Trainee', 'Lumiere' ou 'Surbrillance' et porte ses propriétés, une rafale: number? et un continu: boolean?. Le kit construit le gabarit une seule fois puis le Clone() à chaque utilisation (les références Beam.Attachment0/1 sont remappées vers les clones).",
+  "Dans chaque gabarit, toujours fixer explicitement LightInfluence, LightEmission, Brightness, Enabled, Rate, Lifetime et Texture. Raison: les valeurs par défaut d'Instance.new diffèrent de celles d'une insertion Studio (LightInfluence 0 contre 1), et la texture par défaut est l'étincelle.",
+  "API publique proposée (noms en français): VFX.Jouer(nom: string, cible: Cible, options: OptionsJeu?): Effet ; VFX.Rayon(a0: Attachment, a1: Attachment, options): Effet ; VFX.Trainee(a0, a1, options): Effet ; VFX.Surbrillance(cible: Model | BasePart, options): Effet ; VFX.Flash(position: Vector3, options): Effet. Le handle est typé: export type Effet = { Arreter: (self: Effet, immediat: boolean?) -> (), Figer: (self: Effet, fige: boolean) -> (), Detruire: (self: Effet) -> () }.",
+  "Rafale (impact, explosion, ramassage). (1) Mettre les émetteurs en Enabled=false et Rate=0. (2) Appeler Emit(n) sur chacun dans la même frame. (3) Planifier Debris:AddItem(conteneur, max(Lifetime.Max) + 0.5), garanti même si le script appelant meurt. Ne jamais détruire l'émetteur avant la fin de vie des particules. Valeur n par défaut: 30 à 100 par émetteur, réduite si SavedQualityLevel est manuel et bas (heuristique à calibrer, non documentée).",
+  "Continu (aura, feu, fumée): Enabled=true avec un Rate modéré (très en dessous de 400/s sur PC et 100/s sur mobile). Arrêt doux: Enabled=false puis destruction après Lifetime.Max. Arrêt sec: Clear(). Ne jamais modifier les propriétés d'un ParticleEmitter à chaque frame (la doc parle d'un impact « dramatique »): l'évolution dans le temps passe par les séquences Size, Transparency, Color et Squash. TweenService est réservé aux lumières, beams, highlights et parts, côté client.",
+  "Ancrage dans le monde: Attachment parenté à workspace.Terrain, puis Attachment.WorldCFrame = cible. Terrain hérite de BasePart, donc l'émission est valide (déduction cohérente avec ParticleEmitter.yaml). Formes Sphere/Cylinder: Part invisible avec Anchored=true, CanCollide/CanTouch/CanQuery=false et CastShadow=false. Sur un personnage ou un projectile: Attachment dans la part, avec LockedToPart ou VelocityInheritance.",
+  "Lumières d'effet: PointLight sur un Attachment, Shadows=false par défaut, Range court. Un flash = tween client de Brightness vers 0, puis Destroy. Le kit applique un plafond logiciel de lumières d'effet simultanées (6 par exemple, à calibrer: la doc ne donne aucun chiffre) et ne crée jamais de lumière depuis le serveur.",
+  "Highlight: pool réutilisable. Changer Adornee, couleurs ou transparences est documenté comme léger; ne pas créer/détruire à chaque usage. Compteur global avec plafond de sécurité sous 255 (200 par exemple), désactivés inclus. Détruire ceux devenus inutiles, DepthMode explicite, ne jamais imbriquer des objets surlignés.",
+  "Beam et Trail: Segments ≥ (nombre de keypoints − 1) calculé automatiquement par le kit; FaceCamera=true pour les lasers; TextureSpeed pour le défilement; LightEmission 1 pour les effets lumineux. Trail: Lifetime dans 0.01–20, MinLength, WidthScale. Vérifier que les deux attachments existent et descendent de Workspace.",
+  "Module enfant Sequences: Nombre(points), Couleur(points), Constante(v), Fondu(entree, sortie). Chaque fonction valide 2 à 20 keypoints, t=0 et t=1 aux extrémités, des temps non décroissants, une enveloppe ≥ 0 et des composantes couleur entre 0 et 1, et lève des erreurs en français.",
+  "Module enfant Limites: constantes commentées avec leur source (RATE_MAX_PC=400, RATE_MAX_MOBILE=100, LIFETIME_MAX=20, FLIPBOOK_FPS_MAX=30, KEYPOINTS_MAX=20, HIGHLIGHTS_MAX=255, TRAIL_LIFETIME_MIN=0.01, TRAIL_LIFETIME_MAX=20, BEAM_BRIGHTNESS_MAX=10000, DEBRIS_MAX=1000, PAYLOAD_UNRELIABLE_MAX=1000). Le kit borne les valeurs avec math.clamp avant de les appliquer.",
+  "Textures sans upload: VFX.Textures = { Etincelle = 'rbxasset://textures/particles/sparkles_main.dds' }, plus les IDs des tutoriels officiels (voir facts), marqués « à vérifier ». Le skill demande à Claude de lister sur le PC %LOCALAPPDATA%\\Roblox\\Versions\\*\\content\\textures\\particles (Glob/Bash) pour découvrir les textures intégrées. Avant d'inscrire un ID, Claude le valide par execute_luau: ContentProvider:PreloadAsync({emetteur}, callback) doit donner AssetFetchStatus.Success, et une capture confirme le rendu.",
+  "Texture personnalisée: Blender (via le MCP Blender) peut rendre localement un PNG ou un flipbook 1024×1024 avec marges entre frames. L'import dans Roblox reste un clic manuel (Asset Manager > Import) à annoncer explicitement. Ensuite Claude retrouve l'ID par search_asset (Creator Inventory). EditableImage reste une piste sans upload, mais à tester sur TextureContent, et il exige d'activer manuellement « Allow Mesh / Image APIs » pour un jeu publié.",
+  "Explosion: côté serveur seulement si une physique standard est voulue (sinon calcul de dégâts maison côté serveur), avec Visible=false; le visuel vient du kit côté client, car la taille visuelle d'Explosion est fixe. Si une Explosion purement visuelle est créée côté client: BlastPressure=0 et DestroyJointRadiusPercent=0 (précaution déduite).",
+  "Le require doit être sans effet de bord: au chargement, aucun Instance.new dans un service et aucune connexion; initialisation explicite (Reseau.Initialiser, VFX.Demarrer). La construction d'un effet ne doit pas dépendre de Players.LocalPlayer, pour permettre l'aperçu en Edit. Chaque conteneur d'effet reçoit le tag CollectionService « VFX_Actif » pour être retrouvé depuis execute_luau. Effet:Figer met TimeScale à 0 sur les ParticleEmitter et TextureSpeed à 0 sur les Beam; pour un Trail (pas de TimeScale), allonger Lifetime pendant l'inspection.",
+  "Skill vfx-roblox, aperçu en Edit sans playtest. (1) execute_luau(Edit): local VFX = require(game.ReplicatedStorage.Kit.VFX:Clone()). Le clone n'est pas parenté et est détruit après: s'il était parenté dans un service synchronisé, Script Sync l'écrirait sur disque. (2) Construire l'effet dans un Folder temporaire sous Workspace (non synchronisé dans ce dépôt), puis Emit, task.wait(0.15), Figer. (3) screen_capture avec position caméra et cible, sous deux angles (face et rasant). (4) Détruire le dossier et restaurer la caméra de l'éditeur (CFrame mémorisé).",
+  "Skill vfx-roblox, vérification en jeu. (1) start_stop_play, puis get_studio_state pour confirmer que Client et Server sont disponibles. (2) Déclencher par le vrai chemin (user_keyboard_input, user_mouse_input, character_navigation), ou par execute_luau(Server) appelant Reseau.Diffuser, ou par execute_luau(Client) appelant VFX.Jouer. (3) execute_luau(Client): figer les conteneurs VFX_Actif, puis CurrentCamera.CameraType = Enum.CameraType.Scriptable, CFrame = CFrame.lookAt(oeil, cible), Focus = CFrame.new(cible). (4) screen_capture, puis get_console_output. (5) Remettre CameraType à Custom et arrêter avec start_stop_play. La vue doit être côté Client: les effets client n'apparaissent pas dans la vue Server.",
+  "Skill vfx-roblox, mesures. Par execute_luau(Client), avant, pendant et après l'effet: Stats.SceneDrawcallCount, SceneTriangleCount, RenderGPUFrameTime et Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsParticles), plus SceneAnalysisService:GetTriangleCompositionAsync() (passes Particles et Transparent). Après expiration: GetInstanceCompositionAsync (aucun ParticleEmitter résiduel) et GetUnparentedInstancesAsync (fuites). Lire les chiffres en relatif: les stats Studio sont faussées.",
+  "Skill vfx-roblox, qualité: comparer des captures avec settings().Rendering.EditQualityLevel bas puis haut (PluginSecurity, si execute_luau en Edit le permet). Sinon, clic manuel annoncé: Studio Settings > Rendering > Editor Quality Level. Rappeler que le simulateur d'appareil ne reproduit ni la limite mobile de 100 particules/s ni la mémoire.",
+  "Démo kit/exemples/DemoVFX.client.luau (StarterPlayerScripts): joue en boucle chaque effet du registre sur une grille de positions fixes près du spawn, avec un attribut pour figer, afin d'obtenir des captures reproductibles et un test de non-régression visuelle.",
+  "Accessibilité (déduction à partir de la doc UI): si GuiService.ReducedMotionEnabled est vrai, désactiver secousses caméra et flashs plein écran, et réduire Speed et Rate des effets. Les post-process ponctuels propres à un joueur (flash, flou d'impact) vont dans workspace.CurrentCamera côté client, jamais dans Lighting.",
+  "Streaming: un effet attaché à une instance qui peut sortir du streaming est reconstruit au stream-in via CollectionService et un attribut d'état. Ne pas rejouer les effets d'apparition: utiliser un attribut Spawned, comme dans workspace/streaming/techniques.md.",
+  "Clics manuels à lister dans le skill: import d'une texture (Asset Manager); activation de « Allow Mesh / Image APIs » pour EditableImage en jeu publié; Editor Quality Level si non scriptable; LightingStyle si le script est refusé (la doc évoque la fenêtre Properties); bascule de la vue Client/Server en playtest si elle est restée sur Server; File > Save to File pour le .rbxlx."
+ ],
+ "incertitudes": [
+  "screen_capture: les noms exacts des paramètres caméra ne sont pas documentés, ni le comportement en Play (déplace-t-il la caméra client ou celle de Studio, entre-t-il en conflit avec les scripts caméra?). Lire le schéma de l'outil à l'exécution et prévoir le repli CameraType Scriptable via execute_luau(Client).",
+  "Environnement Luau d'execute_luau: non documenté si le cache require est partagé entre appels, ni avec les LocalScripts du jeu. ModuleScript.yaml dit les environnements indépendants (cf. Command Bar), donc l'état du kit (pools, registre, compteur de Highlight) peut être dupliqué entre execute_luau et le jeu. Que require(module:Clone()) ré-exécute le module est une déduction raisonnable (nouvelle instance), pas une phrase de la doc. À la racine d'un clone, script.Parent vaut nil.",
+  "Niveau de sécurité d'execute_luau en Edit (PluginSecurity supposé par le contexte partagé, absent de studio/mcp.md): RenderSettings.EditQualityLevel n'est donc pas garanti.",
+  "Taille des textures de flipbook: 1024×1024 strict (enum ParticleFlipbookTextureCompatible et message par défaut du dump) ou « multiple exact de la grille » (YAML FlipbookIncompatible). À trancher par test.",
+  "Maximums non documentés localement: Range de PointLight/SpotLight (souvenir de 60 studs, non vérifié), Light.Brightness, Beam.Segments, plage de Squash, plage de ParticleEmitter.Brightness. À tester en Studio (assigner puis relire).",
+  "Emit appelé côté serveur: visible par les clients d'après le tutoriel officiel. Mécanisme (événement caché OnEmitRequested dans le dump), latence et coût réseau non documentés.",
+  "EditableImage dans ParticleEmitter.TextureContent, Beam.TextureContent ou Trail.TextureContent: non cité explicitement (la doc dit « toute propriété Content prenant une image »).",
+  "Contenu exact de content/textures/particles sur le PC de l'utilisateur: seul sparkles_main.dds est confirmé (dump). D'autres noms (fire_main.dds, smoke_main.dds, explosion01_*…) viennent de mémoire et sont non vérifiés; leur présence identique sur les clients mobiles n'est pas garantie.",
+  "IDs des tutoriels officiels: ces assets peuvent être modérés ou supprimés, et la doc contient des incohérences (5857851618 pour cœur et triangle; légendes différentes des étapes dans create-volcanoes.md). Vérifier par PreloadAsync et par capture.",
+  "LightingStyle: le guide dit « Properties seulement » alors que le YAML indique sécurité None. Scriptabilité réelle inconnue.",
+  "Script Sync pendant un playtest: non documenté si les modifications sur disque se propagent aux DataModels Client/Server en cours. Hypothèse: seulement au DataModel Edit, donc redémarrer le playtest après avoir modifié le kit.",
+  "Edit mode: l'émission des particules est documentée, mais TweenService, RenderStepped et Heartbeat en Edit pour l'aperçu (flash de lumière, Beam animé) ne sont pas vérifiés.",
+  "search_asset et insert_asset: non documenté si un résultat de type Decal renvoie l'ID du Decal ou celui de l'image. ParticleEmitter.Texture exige l'ID d'image.",
+  "La pause Studio ne fige pas forcément les particules (seuls les callbacks de simulation sont pausés; le rendu continue): utiliser TimeScale=0 pour figer.",
+  "Le tutoriel officiel règle Rate=50000 (poussière) alors que la limite est de 400/s par émetteur: on suppose un plafonnement silencieux, comportement exact non documenté.",
+  "upload_image n'accepte que des URL HTTP: inconnu si une URL localhost marcherait (non si le téléchargement se fait côté serveurs Roblox). Le repli est l'import manuel.",
+  "Libellé de la limite Highlight: « Studio only displays 255… on the client ». On suppose qu'elle vaut aussi en jeu publié; d'anciennes versions de la doc indiquaient 31.",
+  "Code samples cités par les YAML (ParticleEmitter-Burst, Emit-Particles-Over-Distance, Creating-A-ParticleEmitter-from-Scratch, Creating-a-Beam-From-Scratch, Beam-CurveSize0, creating-a-part-with-a-basic-trail): absents du dépôt creator-docs (aucun dossier code-samples à HEAD c8f5276), non consultés. L'équation de Beam.CurveSize0 est tronquée dans le YAML.",
+  "Valeurs par défaut des lumières tirées de rbx-dom (version 0.741, un peu plus ancienne que les docs 0.745), car le dump officiel les omet."
+ ]
+}
