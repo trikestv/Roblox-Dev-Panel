@@ -61,6 +61,15 @@ Piège : un `.client.luau` (Script RunContext Client) placé dans StarterPlayerS
 
 Après modification d'un module, `execute_luau` peut renvoyer une version en cache : fais `require(module:Clone())`. Les recherches sourcées qui fondent les kits sont dans `docs/recherche/`.
 
+## Contexte d'un jeu
+
+Avant tout travail sur `jeux/<Jeu>/` :
+1. Lis `jeux/<Jeu>/NOTES.md` en entier (concept, intentions de l'utilisateur, structure, systèmes, décisions, TODO). S'il manque, ou s'il contient encore `Import : en cours`, termine d'abord `/importer-jeu` (jeu existant) ou `/nouveau-jeu`.
+2. Si `jeux/<Jeu>/graphify-out/GRAPH_REPORT.md` existe, lis ses sections principales (modules centraux, communautés) avant de toucher à l'architecture.
+3. Lis les scripts concernés avant de les modifier : le code synchronisé fait foi, pas les souvenirs d'une conversation précédente.
+
+Après chaque changement notable (système ajouté, décision, bug connu), mets `NOTES.md` à jour, sans attendre qu'on te le demande. C'est la mémoire du jeu d'une session à l'autre.
+
 ## Vérifier son travail
 
 Après une modification : playtest via le MCP, lecture de la console (erreurs, warnings), capture de la vue quand le résultat est visuel. Ne dis jamais qu'une chose marche sans l'avoir vérifiée ainsi. Claude ne voit que des images fixes : pour la fluidité d'une animation ou d'un effet, demande l'avis de l'utilisateur.

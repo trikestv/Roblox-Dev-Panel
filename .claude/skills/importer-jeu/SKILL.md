@@ -423,6 +423,9 @@ Importé le AAAA-MM-JJ · Source : fichier `<nom d'origine>` | jeu publié place
 ## Concept (déduit)
 2 ou 3 phrases tirées des scripts, des noms de remotes et de l'UI.
 
+## Intentions (utilisateur)
+Réponses aux questions de l'étape « Ce que le code ne dit pas ».
+
 ## Structure
 | Service | Scripts sur disque | Hors Script Sync (seulement dans la place) |
 |---|---|---|
@@ -453,6 +456,14 @@ Scripts `horsSync` (chemins), modèles, StarterGui, Workspace, paquets (IDs) : v
 ## TODO
 - [ ] …
 ```
+
+**Ce que le code ne dit pas.** Le code donne la structure, pas l'intention. Pose ces questions en un seul message, courtes, et note les réponses dans « Intentions (utilisateur) » :
+1. Le but du jeu et la boucle de jeu, en deux phrases.
+2. Ce qui marche bien aujourd'hui, et ce qui est cassé ou à refaire.
+3. Les priorités des prochaines sessions.
+4. Ce qu'il ne faut pas toucher (systèmes fragiles, données de joueurs, monétisation en place).
+5. Les plateformes visées (PC, mobile, console) et le style visuel.
+Si l'utilisateur ne répond pas à tout, garde « (à préciser) » : ne devine pas.
 
 Puis résumer à l'utilisateur : services liés et statuts, nombre de scripts Studio = disque, corrections appliquées, scripts restés hors sync, erreurs du playtest (anciennes et nouvelles). Proposer un commit de `jeux/<Nom>/` (le `.rbxlx` compris ; au-delà de 50 Mo, GitHub avertit, au-delà de 100 Mo il refuse : le signaler), seulement après accord et après avoir vérifié qu'aucun secret (webhook, clé) n'est dans les fichiers.
 
