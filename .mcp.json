@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "roblox-studio": {
+    "Roblox_Studio": {
       "command": "cmd.exe",
       "args": ["/c", "%LOCALAPPDATA%\\Roblox\\mcp.bat"]
     }

@@ -1,49 +1,57 @@
 # Roblox Dev Panel — instructions pour Claude
 
-Ce dossier est le « panel » de développement Roblox : un projet Claude Code qui regroupe les outils, skills et workflows. Réponds en français.
+Ce dossier est le « panel » de développement Roblox : un projet Claude Code. Claude y fait tout lui-même en pilotant Roblox Studio (MCP officiel intégré à Studio) et Blender (MCP officiel Blender Lab). Réponds en français.
 
 ## Règles
 
-- **Tout en local.** Pas d'Open Cloud, pas de clé API, pas de service tiers en ligne (Figma, Meshy, Tripo…). Seuls Roblox Studio, Blender et les outils en ligne de commande locaux sont utilisés. Les assets importés dans Studio sont hébergés par Roblox : c'est normal et inévitable, ce n'est pas une exception à la règle.
-- **Studio est la source de vérité** pour tout ce qui n'est pas un script (UI, modèles, animations, VFX). Les scripts sont synchronisés sur disque par Script Sync dans `jeux/<nom-du-jeu>/`.
-- Avant une modification lourde dans Studio (suppression, remplacement d'un modèle, script qui modifie beaucoup d'instances), décris ce qui va changer et attends mon accord.
-- Code Luau en `--!strict`, côté serveur faisant autorité : ne jamais faire confiance au client.
+- **Tout en local, tout par Claude.** Pas de service cloud tiers (Figma, Meshy, Tripo, Open Cloud…), pas d'outil sans MCP (Moon Animator, plugins VFX). Les outils intégrés à Studio, y compris ses outils de génération exposés par le MCP, sont autorisés. Les assets importés dans Studio sont hébergés par Roblox : c'est normal.
+- **Code d'abord.** UI, VFX, animations (définitions) et logique sont du Luau dans des fichiers synchronisés par Script Sync : versionnés, éditables directement. Le MCP Studio sert à tester, inspecter, capturer, et à agir sur ce qui n'est pas du code (modèles, Workspace, StarterGui).
+- **Étapes manuelles** : seulement quand aucun outil ne peut les faire (ex. dialogue Import 3D, publication d'une animation). Dis-le clairement et donne le chemin exact du menu.
+- Avant une modification lourde dans Studio (suppression, remplacement, script qui modifie beaucoup d'instances), décris ce qui va changer et attends l'accord.
+- Luau `--!strict`, serveur qui fait autorité : ne jamais faire confiance au client.
 
-## Outils disponibles
+## Outils
 
-| Outil | Rôle | Accès pour Claude |
+| Outil | Rôle | Accès |
 |---|---|---|
-| Roblox Studio + MCP intégré | Explorer le DataModel, lire/éditer les scripts, exécuter du Luau, lancer un playtest, lire la console, capturer la vue | MCP `roblox-studio` (voir `.mcp.json`) |
-| Script Sync (bêta Studio) | Scripts ↔ fichiers dans `jeux/` | Fichiers locaux |
-| Blender (Steam) + MCP officiel Blender Lab | Modélisation, rig, animation, export FBX | MCP `blender` (configuré par l'utilisateur, voir `docs/INSTALLATION.md`) |
+| Roblox Studio + MCP intégré (`Roblox_Studio`) | `execute_luau` (Edit/Client/Server), `start_stop_play`, `get_console_output`, `screen_capture`, `search_game_tree`, `inspect_instance`, `script_read`/`multi_edit`, `generate_mesh`, `generate_procedural_model`, `generate_material`, `search_asset`/`insert_asset`, entrées clavier/souris simulées | `.mcp.json` (Windows) ou Quick connect dans Studio |
+| Script Sync (Studio) | Scripts ↔ fichiers dans `jeux/<Jeu>/` | Fichiers locaux |
+| Blender (Steam) + MCP officiel Blender Lab | Modélisation et animation en Python, export FBX | MCP Blender (voir `docs/INSTALLATION.md`) |
 | Selene / StyLua (via Rokit) | Lint et formatage Luau | Hook automatique après chaque édition |
-| Graphify | Carte du code d'un jeu (avant un refactor, pour comprendre un projet) | Skill `graphify` |
+| Graphify | Carte du code d'un gros projet | Skill `graphify` |
 
-Le catalogue complet, avec ce qui est installé ou non, est dans `catalog/tools.json`.
+Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `studio_id` (obtenu avec `list_roblox_studios`).
 
 ## Skills du panel
 
-- `/verifier-setup` : vérifie que Studio, Blender, Script Sync et la toolchain sont prêts.
-- `ui-studio` : construire une UI directement dans Studio.
-- `modele-3d-blender` : modèle Blender → Studio.
-- `animation-roblox` : animations sans plugin payant (éditeur Studio, Blender, animation procédurale).
-- `vfx-roblox` : particules, beams, trails, effets.
+- `/verifier-setup` : vérifie Studio, Blender, Script Sync, toolchain.
+- `/nouveau-jeu` : crée `jeux/<Jeu>/`, copie les kits, guide la liaison Script Sync.
+- `ui-studio` : interfaces avec `kit/UI`.
+- `vfx-roblox` : effets avec `kit/VFX`.
+- `animation-roblox` : animations (procédural, séquences générées en Luau, Blender) avec `kit/Animation`.
+- `modele-3d-blender` : modèles 3D (Blender, génération Studio) avec `kit/blender/modele` et `kit/Modele3D`.
 
-Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité des remotes, DataStores, architecture, performance, tests) ; ne les recopie pas.
+Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
 
-## Organisation d'un jeu
+## Organisation
 
 ```
-jeux/<nom-du-jeu>/
-  ServerScriptService/
-  ReplicatedStorage/
-  StarterPlayer/StarterPlayerScripts/
-  StarterPlayer/StarterCharacterScripts/
-  NOTES.md          # idée du jeu, systèmes, décisions, TODO
+jeux/<Jeu>/                      # un dossier par jeu, lié par Script Sync
+  ServerScriptService/           # name.server.luau = Script serveur
+  ReplicatedStorage/             # name.luau = ModuleScript
+    Kit/UI|VFX|Animation|Modele3D/   # copies des kits (init.luau = module d'entrée)
+  StarterPlayerScripts/          # name.client.luau = Script client
+  StarterCharacterScripts/
+  NOTES.md                       # concept, systèmes, décisions, TODO
+  <Jeu>.rbxlx                    # place (File > Save to File)
+kit/                             # sources des kits, copiées dans les jeux
+  UI/ VFX/ Animation/ Modele3D/  # Luau
+  blender/modele/ blender/animation/   # Python exécuté dans Blender via MCP
+  exemples/                      # scripts de démo à copier dans un jeu
 ```
 
-Les dossiers sont liés aux services du même nom par Script Sync. StarterGui, Workspace et les modèles ne sont pas synchronisés : Claude les modifie via le MCP Studio.
+Script Sync : `name.luau` = ModuleScript, `name.server.luau` = Script (serveur), `name.client.luau` = Script (client), `name.local.luau` = LocalScript, dossier = Folder, `name/init.luau` = module avec enfants. Seuls les scripts et Folders sont synchronisés : modèles, StarterGui et Workspace se modifient via le MCP.
 
 ## Vérifier son travail
 
-Après une modification dans Studio : lancer un playtest via le MCP, lire la console (erreurs, warnings), et capturer la vue quand le résultat est visuel (UI, modèle, VFX). Ne dis pas qu'une chose marche sans l'avoir vérifiée de cette façon.
+Après une modification : playtest via le MCP, lecture de la console (erreurs, warnings), capture de la vue quand le résultat est visuel. Ne dis jamais qu'une chose marche sans l'avoir vérifiée ainsi. Claude ne voit que des images fixes : pour la fluidité d'une animation ou d'un effet, demande l'avis de l'utilisateur.
