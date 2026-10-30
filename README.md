@@ -9,13 +9,36 @@ Panel de développement Roblox piloté par Claude, 100 % en local. Le dossier es
 3. Créer un jeu : `/nouveau-jeu MonJeu`, puis faire les 3 étapes manuelles indiquées dans Studio.
 4. Demander ce que tu veux, en français : « fais un HUD avec barre de vie et boutique », « une explosion quand la caisse est détruite », « un PNJ qui salue », « un baril low-poly ».
 
+## Le panneau
+
+En ouvrant ce dossier dans Claude Code (app Claude ou terminal) sur ton PC, un panneau **Roblox Dev Panel** s'affiche à côté de la conversation. Il se recharge seul depuis `.claude/skills/roblox-dev-panel/`. `/panel` le rouvre.
+
+| Zone | Ce qu'elle fait |
+|---|---|
+| Jeu | Choix du jeu courant parmi `jeux/` |
+| Studio | État de la connexion MCP ; **Ouvrir Studio** (sur `jeux/<Jeu>/<Jeu>.rbxlx` si la place existe), **Playtest**, **Capture**, **Console** (demandés à Claude) |
+| Blender | État du MCP Blender ; **Ouvrir Blender** (Steam), **Vérifier Blender** |
+| Créer | **UI**, **VFX**, **Animation**, **Modèle 3D**, **Système** : préremplit ta demande à Claude pour le jeu choisi |
+| Projet | **Nouveau jeu** (nom → `/nouveau-jeu`), **Vérifier le setup**, **Actualiser** |
+| Outils | Versions de Rokit, StyLua, Selene |
+
+Studio et Blender restent des fenêtres à part : aucune app ne peut les intégrer. Le panneau les ouvre et Claude les pilote par MCP.
+
+Si le panneau n'apparaît pas, installe-le comme plugin (après fusion de la branche dans `main`) :
+
+```bash
+/plugin install roblox-dev-panel --marketplace trikestv/Roblox-Dev-Panel
+```
+
+Dans l'app Claude : bouton + à côté de la zone de saisie, Plugins, Add marketplace `trikestv/Roblox-Dev-Panel`, puis Add plugin.
+
 ## Contenu
 
 | Élément | Rôle |
 |---|---|
 | `CLAUDE.md` | Règles et organisation que Claude suit dans ce projet |
 | `.mcp.json` | Serveur MCP `Roblox_Studio` (Windows ; sur macOS, Quick connect dans Studio) |
-| `.claude/skills/` | `verifier-setup`, `nouveau-jeu`, `ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender` |
+| `.claude/skills/` | `verifier-setup`, `nouveau-jeu`, `ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender`, et le panneau `roblox-dev-panel` |
 | `.claude/hooks/` | StyLua + Selene après chaque édition de fichier Luau |
 | `kit/` | Code réutilisable copié dans chaque jeu : UI, VFX, Animation, Modele3D, scripts Blender, démos ([`kit/README.md`](kit/README.md)) |
 | `jeux/` | Un dossier par jeu, lié à Studio par Script Sync |

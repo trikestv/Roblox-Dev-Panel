@@ -30,6 +30,7 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 - `vfx-roblox` : effets avec `kit/VFX`.
 - `animation-roblox` : animations (procédural, séquences générées en Luau, Blender) avec `kit/Animation`.
 - `modele-3d-blender` : modèles 3D (Blender, génération Studio) avec `kit/blender/modele` et `kit/Modele3D`.
+- Panneau `roblox-dev-panel` (mod Claude Code, `.claude/skills/roblox-dev-panel/`) : ses boutons t'envoient des demandes ; `/panel` le rouvre.
 
 Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
 

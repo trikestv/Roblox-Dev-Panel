@@ -1,0 +1,13 @@
+{
+  "name": "roblox-dev-panel",
+  "description": "Panneau Roblox Dev Panel pour Claude Code",
+  "owner": {
+    "name": "trikestv"
+  },
+  "plugins": [
+    {
+      "name": "roblox-dev-panel",
+      "source": "./.claude/skills/roblox-dev-panel"
+    }
+  ]
+}
