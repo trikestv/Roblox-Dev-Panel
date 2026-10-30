@@ -190,7 +190,7 @@ Cache de `require` : la doc (`LuaGlobals.yaml`) dit qu'un ModuleScript déjà re
 
 ## UI statique dans StarterGui (alternative)
 Quand : UI qui doit être visible en Edit (cadrage de miniatures, level design), décor sans logique que l'utilisateur ajuste lui-même dans l'éditeur UI de Studio, images 9-slice réglées à l'œil.
-Comment : `execute_luau` (Edit) avec `UI.DefinirParent(game:GetService("StarterGui"))` (pas `ModeApercu` : pas d'attribut, l'UI est gardée), construire, puis l'utilisateur sauvegarde la place. Ou `UI.Creer` / `Instance.new` directement.
+Comment : `execute_luau` (Edit) : `UI.ModeApercu(true)` (StarterGui, valeurs finales sans tween, ni liaison manette ni masquage des contrôles tactiles en Edit), construire, puis retirer l'attribut d'aperçu des ScreenGui à garder (`gui:SetAttribute("ApercuKitUI", nil)`, sinon `NettoyerApercu` les supprime) et `UI.ModeApercu(false)`. L'utilisateur sauvegarde ensuite la place. Ou `UI.Creer` / `Instance.new` directement.
 Prix à payer : rien dans git (seulement dans le `.rbxlx`), modifications uniquement via `execute_luau` / `inspect_instance` ; les comportements (survol, animations, thème, actions) vivaient dans la VM d'Edit et disparaissent : il faut quand même un LocalScript qui retrouve les instances (`WaitForChild`) et branche `Activated` ; un ScreenGui créé à la main a `ResetOnSpawn` = true (recloné à chaque respawn, `UI.Ecran` met false). Règle : dès qu'il y a de la logique, code d'abord.
 
 ## Règles de design

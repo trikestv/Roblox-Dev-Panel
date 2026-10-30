@@ -23,6 +23,8 @@ export type StylePartie = {
 }
 
 -- Une image clé. Une partie absente d'une image n'y est pas clé : le moteur interpole entre ses images voisines.
+-- (Ses ancêtres y figurent en Pose de structure Weight = 0, convention de l'exemple officiel, sémantique non
+-- documentée : par prudence, donner une clé à chaque partie animée dans chaque image, comme Poses.luau.)
 export type Image = {
 	Temps: number, -- secondes depuis le début (≥ 0)
 	Poses: { [string]: CFrame }, -- nom de partie → Transform relatif au repos

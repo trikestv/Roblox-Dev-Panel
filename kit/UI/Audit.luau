@@ -1,9 +1,10 @@
 --!strict
 -- Audit d'une UI affichée (Play : execute_luau datamodel_type Client ; aperçu Edit : racine StarterGui).
 -- Signale : texte coupé (TextFits), texte < 9 px, TextScaled sans UITextSizeConstraint, contraste insuffisant
--- (texte sans contour de texte, fond opaque le plus proche), bouton < CibleMin px, bouton sur le JumpButton ou
--- dans le coin bas-gauche du stick (si PreferredInput = Touch), bouton dans un ScreenGui ScreenInsets None,
--- élément de premier niveau qui dépasse de l'écran. Seuls les éléments réellement visibles sont examinés.
+-- (texte sans contour de texte, hors bouton désactivé, fond opaque le plus proche), bouton < CibleMin px,
+-- bouton sur le JumpButton ou dans le coin bas-gauche du stick (si PreferredInput = Touch), bouton dans un
+-- ScreenGui ScreenInsets None, élément de premier niveau qui dépasse de l'écran.
+-- Seuls les éléments réellement visibles sont examinés.
 -- Lancer après un task.wait() : mise en page et AbsoluteSize doivent être calculées.
 -- Seuils : WCAG 4.5:1 (3:1 pour ≥ 24 px, ou ≥ 18,66 px en gras) et 44 px : conventions externes, pas des
 -- valeurs de la doc Roblox (qui demande seulement un contraste « suffisant » et des cibles « assez grandes »).
@@ -92,6 +93,18 @@ local function infosTexte(objet: GuiObject): InfosTexte?
 	}
 end
 
+-- Texte d'un bouton désactivé (lui-même ou un ancêtre) : exempté de contraste (WCAG, composant inactif).
+local function dansBoutonInactif(objet: GuiObject): boolean
+	local courant: Instance? = objet
+	while courant and not courant:IsA("LayerCollector") do
+		if courant:IsA("GuiButton") and not courant.Interactable then
+			return true
+		end
+		courant = courant.Parent
+	end
+	return false
+end
+
 local function chevauche(a: GuiObject, b: GuiObject): boolean
 	local aMin, bMin = a.AbsolutePosition, b.AbsolutePosition
 	local aMax, bMax = aMin + a.AbsoluteSize, bMin + b.AbsoluteSize
@@ -156,7 +169,7 @@ function Audit.Auditer(racine: Instance?, options: Types.OptionsAudit?): { strin
 				signaler(objet, `TextSize = {infos.Taille} (< 9)`)
 			end
 			-- Texte contouré (TextStrokeTransparency faible) : lisible sur tout fond, contraste non calculé.
-			if infos.Contour > 0.6 then
+			if infos.Contour > 0.6 and not dansBoutonInactif(objet) then
 				local fond = fondOpaque(objet)
 				if fond then
 					local ratio = Audit.Contraste(infos.Couleur, fond)

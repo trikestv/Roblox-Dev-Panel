@@ -14,6 +14,8 @@ esac
 [ -f "$file" ] || exit 0
 
 cd "$CLAUDE_PROJECT_DIR" || exit 0
+# Outils installés par Rokit, visibles même avant un redémarrage de Claude Code.
+PATH="$HOME/.rokit/bin:$PATH"
 
 if command -v stylua >/dev/null 2>&1; then
   stylua "$file" >/dev/null 2>&1

@@ -39,11 +39,14 @@ Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, D
 jeux/<Jeu>/                      # un dossier par jeu, lié par Script Sync
   ServerScriptService/           # name.server.luau = Script serveur
   ReplicatedStorage/             # name.luau = ModuleScript
-    Kit/UI|VFX|Animation|Modele3D/   # copies des kits (init.luau = module d'entrée)
-  StarterPlayerScripts/          # name.client.luau = Script client
-  StarterCharacterScripts/
+    Kit/UI|VFX|Animation|Modele3D/   # copies des kits (init.luau = module d'entrée ; Kit/Animation/Ids.luau à garder lors d'une recopie)
+    Animations/<Nom>.luau        # définitions d'animations du jeu
+    Modeles3D/<Nom>.luau         # meshes « données » (pipeline EditableMesh)
+  StarterPlayerScripts/          # name.local.luau = LocalScript (écrans UI, client)
+  StarterCharacterScripts/       # name.local.luau
+  assets/                        # FBX exportés de Blender (non synchronisés)
   NOTES.md                       # concept, systèmes, décisions, TODO
-  <Jeu>.rbxlx                    # place (File > Save to File)
+  <Jeu>.rbxlx                    # place (File > Save to File), versionnée : seule copie de ce qui n'est pas du script
 kit/                             # sources des kits, copiées dans les jeux
   UI/ VFX/ Animation/ Modele3D/  # Luau
   blender/modele/ blender/animation/   # Python exécuté dans Blender via MCP
@@ -51,6 +54,10 @@ kit/                             # sources des kits, copiées dans les jeux
 ```
 
 Script Sync : `name.luau` = ModuleScript, `name.server.luau` = Script (serveur), `name.client.luau` = Script (client), `name.local.luau` = LocalScript, dossier = Folder, `name/init.luau` = module avec enfants. Seuls les scripts et Folders sont synchronisés : modèles, StarterGui et Workspace se modifient via le MCP.
+
+Piège : un `.client.luau` (Script RunContext Client) placé dans StarterPlayerScripts ou StarterCharacterScripts s'exécute deux fois, l'original et la copie (doc `scripting/locations.md`). Dans ces dossiers, utilise `.local.luau` ; réserve `.client.luau` à ReplicatedStorage, ou ajoute un garde `if script:FindFirstAncestorOfClass("StarterPlayer") then return end`.
+
+Après modification d'un module, `execute_luau` peut renvoyer une version en cache : fais `require(module:Clone())`. Les recherches sourcées qui fondent les kits sont dans `docs/recherche/`.
 
 ## Vérifier son travail
 
