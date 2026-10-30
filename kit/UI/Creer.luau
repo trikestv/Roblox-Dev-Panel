@@ -37,7 +37,9 @@ end
 
 -- Nouvelle instance de `classe`, propriétés appliquées, enfants parentés, Parent en dernier.
 function Creer.Nouveau(classe: string, proprietes: Proprietes?, enfants: { Instance }?): Instance
-	local instance = Instance.new(classe)
+	-- Instance.new est typé par surcharges sur des noms de classe littéraux : un string quelconque n'en satisfait
+	-- aucune en --!strict, d'où le cast (la classe est vérifiée à l'exécution par Instance.new).
+	local instance: Instance = Instance.new(classe :: any)
 	appliquer(instance, proprietes, enfants)
 	return instance
 end

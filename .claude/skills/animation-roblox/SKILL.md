@@ -81,7 +81,7 @@ Geste et intention · durée · boucle ? · priorité (`Idle` attente, `Movement
 ```lua
 --!strict
 local Poses = require(game:GetService("ReplicatedStorage").Kit.Animation.Poses)
-local R, P = Poses.Rotation, Poses.Pose
+local R = Poses.Rotation -- Poses.Pose(rx, ry, rz, tx, ty, tz) si translation
 return {
 	Nom = "Coucou", Boucle = false, Priorite = Enum.AnimationPriority.Action,
 	Images = {
@@ -174,7 +174,8 @@ Une anim publiée sur un compte ne se charge pas dans un jeu de groupe sans perm
 
 ### 7. Brancher dans le jeu
 ```lua
--- Client (personnage local) : jeux/<Jeu>/StarterPlayerScripts/Combat.client.luau
+-- Client (personnage local) : jeux/<Jeu>/StarterPlayerScripts/Combat.local.luau (LocalScript ; un .client.luau
+-- dans StarterPlayerScripts s'exécuterait deux fois, original + copie)
 local Animation = require(game:GetService("ReplicatedStorage").Kit.Animation)
 local function surPersonnage(personnage: Model)
 	local lecteur = Animation.Pour(personnage:WaitForChild("Humanoid") :: Humanoid) -- nouveau à chaque respawn
@@ -183,13 +184,13 @@ local function surPersonnage(personnage: Model)
 	-- sur l'entrée : demander au serveur (RemoteEvent) puis lecteur:Jouer("Attaque", { Fondu = 0.05 })
 end
 ```
-- Serveur pour les PNJ : `Animation.Pour(pnj.Humanoid):Jouer("Idle")`. Le serveur calcule l'impact (minuterie à partir de l'attaque validée), pas d'après un marqueur client.
+- Serveur pour les PNJ : `Animation.Pour(pnj.Humanoid):Jouer("IdleRespiration")` (clé de `Ids.luau`). Le serveur calcule l'impact (minuterie à partir de l'attaque validée), pas d'après un marqueur client.
 - Priorités : l'action d'une priorité supérieure gagne joint par joint ; même priorité → mélange par poids. Une boucle `Idle` personnalisée bat les anims par défaut (`Core`).
 - Fondus 0,1–0,3 s ; `Vitesse` < 0 joue à l'envers ; `Poids` < 1 superpose.
 - `Workspace.AuthorityMode = Server` : ne pas garder de pistes entre frames (doc `server-authority`) ; `lecteur:Piste(nom)` à chaque usage.
 
 ### Remplacer marche / course / saut / idle par défaut
-Publier les clips avec `ImageEnd = true` (dernière Keyframe `End`), boucle sauf saut/chute, priorité `Core`. Puis créer `jeux/<Jeu>/ServerScriptService/AnimationsParDefaut.server.luau` (méthode de `animation/using.md`) :
+Publier les clips avec `ImageEnd = true` (dernière Keyframe `End`), boucle sauf saut/chute, priorité `Core`, IDs rangés dans `Ids.luau` sous les clés du tableau ci-dessous (`Course`, `Marche`, `Saut`, `Idle`, `Chute`, `Nage`, `NageAttente`, `Escalade`). Puis créer `jeux/<Jeu>/ServerScriptService/AnimationsParDefaut.server.luau` (méthode de `animation/using.md`) :
 ```lua
 --!strict
 local Players = game:GetService("Players")
@@ -246,7 +247,7 @@ return Sequence.DepuisTable(game:GetService("HttpService"):JSONDecode([==[<JSON>
 ```
    puis Workflow B §3 à §7.
 4. **Validation d'un nouveau rig (une fois)** : `poser_definition` puis `extraire_definition` sur `Poses.Salut` doit redonner les mêmes CFrame (aux arrondis près), et `Apercu.Poser` dans Studio doit ressembler à la capture Blender (même instant, vue de face). Sinon : orientation (`axes="-Y"`/`"+Y"`), échelle (`echelle=`), noms d'os (`correspondance={...}`).
-5. **Chemin FBX (secours, clics manuels)** : `exporter_animation_fbx.py`, `m["exporter_animation"](r"<RACINE_PANEL>/jeux/<Jeu>/fbx/Coucou.fbx", "RigR15", "Coucou")` (réglages Roblox : FBX Units Scale, sans os de feuille, bake sans NLA ni All Actions, Simplify 0). L'utilisateur : Avatar > Clip Editor, sélectionner le rig R15, ⋯ > Import > From File > le .fbx, root pose source = Imported Rig, Import, puis ⋯ > Save. Ensuite Claude : `Sequence.AjouterMarqueurs(clip, def.Marqueurs)` (les marqueurs ne passent pas par le FBX) et `Sequence.Lire(clip)` pour versionner la définition, puis publier (§6).
+5. **Chemin FBX (secours, clics manuels)** : `exporter_animation_fbx.py`, `m["exporter_animation"](r"<RACINE_PANEL>/jeux/<Jeu>/assets/Coucou.fbx", "RigR15", "Coucou")` (réglages Roblox : FBX Units Scale, sans os de feuille, bake sans NLA ni All Actions, Simplify 0). L'utilisateur : Avatar > Clip Editor, sélectionner le rig R15, ⋯ > Import > From File > le .fbx, root pose source = Imported Rig, Import, puis ⋯ > Save. Ensuite Claude : `Sequence.AjouterMarqueurs(clip, def.Marqueurs)` (les marqueurs ne passent pas par le FBX) et `Sequence.Lire(clip)` pour versionner la définition, puis publier (§6).
 
 ## Limites et incertitudes
 

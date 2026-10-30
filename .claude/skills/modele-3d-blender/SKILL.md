@@ -44,10 +44,10 @@ Ordre par défaut : (a) pour un objet en blocs ; (c) dès que la forme, le pivot
 
 ### Charger un script du kit dans Blender
 
-`RACINE` = chemin absolu du panel (dossier de travail de Claude Code, ex. `C:/Dev/Roblox-Dev-Panel`). Chaque appel `execute_blender_code` :
+`<RACINE_PANEL>` (même notation que les scripts Python du kit) = chemin absolu du panel (dossier de travail de Claude Code, ex. `C:/Dev/Roblox-Dev-Panel`). Chaque appel `execute_blender_code` :
 ```python
 import runpy, json
-m = runpy.run_path(r"RACINE/kit/blender/modele/generateurs.py")   # renvoie les fonctions du fichier
+m = runpy.run_path(r"<RACINE_PANEL>/kit/blender/modele/generateurs.py")   # renvoie les fonctions du fichier
 print(json.dumps(m["caisse"]("Caisse_Bois", largeur=4, hauteur=3, profondeur=3, remplacer=True), ensure_ascii=False))
 ```
 Toujours `print(json.dumps(...))` : le rapport revient dans la sortie de l'outil. Si `runpy` est refusé, coller le contenu du fichier puis l'appel dans le même code. Fichiers : `inspecter.py` (`inspecter`, `resume`), `nettoyer.py` (`configurer_scene`, `appliquer_transformations`, `definir_origine`, `fusionner_sommets`, `recalculer_normales`, `trianguler`, `appliquer_modificateurs`, `decimer`, `renommer`, `retirer_materiaux_inutilises`, `nettoyer_tout`), `generateurs.py`, `exporter_fbx.py` (`exporter_fbx`, `exporter_glb`), `exporter_luau.py` (`chemin_module`, `exporter_luau`).
@@ -84,14 +84,14 @@ Toujours `print(json.dumps(...))` : le rapport revient dans la sortie de l'outil
 3. **Regarder** : `get_screenshot_of_window_as_image` (viewport en Solid > Color > Attribute ou Material Preview).
 4. **Nettoyer** : `nettoyer_tout(["Nom"])` (modificateurs, rotation+échelle appliquées, fusion 1e-4, normales, origine BASE + objet à 0, matériaux inutilisés, noms ASCII) ; `decimer(["Nom"], triangles_cible=3000)` si trop lourd.
 5. **Inspecter** : `inspecter(["Nom"])` → corriger chaque entrée de `avertissements` (étanchéité, normales, n-gons, plusieurs matériaux, UV hors 0..1, origine) jusqu'à zéro, sauf avertissement assumé et expliqué.
-6. **Exporter** : `exporter_fbx(["Nom"], r"RACINE/jeux/<Jeu>/assets/Nom.fbx")`. Réglages appliqués (sources dans le fichier) : collection temporaire (indépendant de la sélection), objets MESH seuls, Apply Scalings = FBX Unit Scale (`FBX_SCALE_UNITS`, sinon le modèle arrive ×100), Forward Z, Up Y, triangulé, vertex colors sRGB, Path Mode Copy + Embed Textures, Add Leaf Bones off, Bake Animation off, recentrage temporaire du groupe (base au centre, au sol). Refus si un mesh dépasse 20 000 triangles. Plusieurs objets = un Model avec plusieurs MeshParts. Facultatif : enregistrer le .blend à côté (`bpy.ops.wm.save_as_mainfile(filepath=r".../assets/Nom.blend")`).
+6. **Exporter** : `exporter_fbx(["Nom"], r"<RACINE_PANEL>/jeux/<Jeu>/assets/Nom.fbx")`. Réglages appliqués (sources dans le fichier) : collection temporaire (indépendant de la sélection), objets MESH seuls, Apply Scalings = FBX Unit Scale (`FBX_SCALE_UNITS`, sinon le modèle arrive ×100), Forward Z, Up Y, triangulé, vertex colors sRGB, Path Mode Copy + Embed Textures, Add Leaf Bones off, Bake Animation off, recentrage temporaire du groupe (base au centre, au sol). Refus si un mesh dépasse 20 000 triangles. Plusieurs objets = un Model avec plusieurs MeshParts. Facultatif : enregistrer le .blend à côté (`bpy.ops.wm.save_as_mainfile(filepath=r".../assets/Nom.blend")`).
 
 ### Studio : import (seule étape manuelle)
 7. Demander à l'utilisateur : **File > Import**, choisir `jeux/<Jeu>/assets/Nom.fbx`, puis dans l'aperçu [studio/importer.md, art/blender.md] :
    - File General : Import Only As Model **on**, Upload to Roblox **on** (crée l'asset dans l'inventaire ; off seulement pour un essai jetable), Add to Workspace **on** (donne aussi au jeu la permission sur l'asset), Insert Using Scene Position **on**, Set Pivot to Scene Origin **on**, Anchored **on**.
    - File Transform : World Forward = **Front**, World Up = **Top**. File Geometry : Scale Unit = **Stud**, Merge Meshes **off**. Objet : Make Double Sided **off**, Ignore Vertex Colors **off**.
    - La première fois : menu **⋯** des presets > **Save as new** (« Claude Blender ») puis **Set as default**. Ensuite : File > Import > fichier > **Import**.
-   - Mise à jour du même fichier après réexport : clic droit sur le Model > **Reimport** (ou Alt+Shift+R) ; garde CollisionFidelity et RenderFidelity [art/modeling/reimport.md]. Ne pas compter sur `user_keyboard_input` pour ce raccourci.
+   - Mise à jour du même fichier après réexport : clic droit sur le Model > **Reimport** > **Reimport** (ou Model sélectionné + Alt+Shift+R) ; garde CollisionFidelity et RenderFidelity [art/modeling/reimport.md]. Ne pas compter sur `user_keyboard_input` pour ce raccourci.
 8. Attendre la confirmation, puis `search_game_tree` (mot-clé = nom) pour trouver le Model dans Workspace.
 
 ### Studio : préparation
@@ -112,7 +112,7 @@ Toujours `print(json.dumps(...))` : le rapport revient dans la sortie de l'outil
 
 ## (d) Mesh en données Luau (EditableMesh)
 
-1. Blender : objet nettoyé, ≤ 5 000 triangles conseillé. `chemin = m["chemin_module"](r"RACINE", "<Jeu>", "Caisse_Bois")` puis `m["exporter_luau"]("Caisse_Bois", chemin)` (`couleurs="auto"|"face"|"coin"|None`, `ombrage="auto"|"plat"|"lisse"`, `normales=False`, `uvs=False`, refus au-delà de 200 Ko, 20 000 triangles ou 60 000 sommets). Le fichier écrit par Blender échappe au hook StyLua/Selene : normal.
+1. Blender : objet nettoyé, ≤ 5 000 triangles conseillé. `chemin = m["chemin_module"](r"<RACINE_PANEL>", "<Jeu>", "Caisse_Bois")` puis `m["exporter_luau"]("Caisse_Bois", chemin)` (`couleurs="auto"|"face"|"coin"|None`, `ombrage="auto"|"plat"|"lisse"`, `normales=False`, `uvs=False`, refus au-delà de 200 Ko, 20 000 triangles ou 60 000 sommets). Le fichier écrit par Blender échappe au hook StyLua/Selene : normal.
 2. Synchro : `execute_luau` (Edit) `return tostring(game:GetService("InstanceFileSyncService"):GetStatus(game.ReplicatedStorage.Modeles3D.Caisse_Bois))` (PluginSecurity, OK en Edit). Si le module n'existe pas : ReplicatedStorage n'est pas lié par Script Sync (skill `nouveau-jeu`).
 3. Aperçu en Edit :
    ```lua
@@ -127,7 +127,7 @@ Toujours `print(json.dumps(...))` : le rapport revient dans la sortie de l'outil
    -- Script serveur
    Modele3D.PoserAncre(ReplicatedStorage.Modeles3D.Caisse_Bois, CFrame.new(0, 0, -10))
    -- Script client (ex. jeux/<Jeu>/ReplicatedStorage/Decor.client.luau ou StarterPlayerScripts/Decor.local.luau)
-   local arreter = Modele3D.SuivreAncres() -- un EditableMesh par module, partagé par toutes les ancres
+   local arreter = Modele3D.SuivreAncres() -- un EditableMesh par module, partagé par toutes les ancres ; un seul script client l'appelle (deux appels = visuels en double)
    ```
    Aucun gameplay ne dépend de la géométrie client (visuel sans collision ; la collision est l'ancre). Repli automatique : bloc gris si l'EditableMesh est impossible.
 5. Annoncer le clic manuel pour un jeu publié : **Experience Settings > Security > Allow Mesh / Image APIs** (ou Creator Dashboard > Configure > Settings > Enable Mesh / Image APIs), une fois, après lecture des Terms of Use [EditableMesh.yaml].
@@ -194,7 +194,7 @@ Toujours `print(json.dumps(...))` : le rapport revient dans la sortie de l'outil
 
 ## Clics manuels à annoncer
 
-1. File > Import + Import, une fois par fichier (puis Reimport, Alt+Shift+R).
+1. File > Import + Import, une fois par fichier (puis clic droit > Reimport > Reimport, ou Alt+Shift+R).
 2. Preset d'import « Claude Blender » : Save as new + Set as default, la première fois.
 3. Allow Mesh / Image APIs, une fois par jeu publié utilisant (d).
 4. File > Save to File après les changements dans Studio.

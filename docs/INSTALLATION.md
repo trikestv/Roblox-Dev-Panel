@@ -54,7 +54,7 @@ claude doctor
 
 ### 1.3 Roblox Studio
 
-Télécharge `RobloxStudio.exe` depuis https://create.roblox.com/download, installe, connecte-toi à ton compte Roblox. Garde Studio à jour (bouton **Update** en haut à droite quand il apparaît) : le MCP demande la dernière version.
+Télécharge l'installateur par le bouton **Download Studio** de https://create.roblox.com/docs/studio/setup, lance-le, connecte-toi à ton compte Roblox. Garde Studio à jour (bouton **Update** en haut à droite quand il apparaît) : le MCP demande la dernière version.
 
 ### 1.4 Blender (Steam)
 
@@ -75,7 +75,7 @@ claude
 Au premier lancement :
 1. Connecte-toi dans le navigateur (compte Claude).
 2. **Dialogue de confiance du dossier** : accepte. Sans cela, les hooks et les permissions du projet (`.claude/settings.json`) ne sont pas appliqués.
-3. **Approbation des serveurs MCP du projet** (`.mcp.json`) : approuve `Roblox_Studio` (et `blender` s'il est déclaré). Le choix est écrit dans `.claude/settings.local.json` (non versionné). Pour revenir sur un refus : `claude mcp reset-project-choices`, puis relance `claude`.
+3. **Approbation des serveurs MCP du projet** (`.mcp.json`) : approuve `Roblox_Studio`, seul serveur déclaré (le serveur `blender` dépend de chemins propres à ton PC : il est ajouté en portée locale à l'étape 5.4). Le choix est écrit dans `.claude/settings.local.json` (non versionné). Pour revenir sur un refus : `claude mcp reset-project-choices`, puis relance `claude`.
 
 Extrait de `.mcp.json` (serveur Studio, Windows) :
 
@@ -88,7 +88,7 @@ Extrait de `.mcp.json` (serveur Studio, Windows) :
 ## 3. Activer le MCP dans Studio
 
 1. Ouvre Studio et une place (n'importe laquelle).
-2. **Assistant** (bouton en haut à droite) › **…** › **Manage MCP Servers** › active **Enable Studio as MCP server**.
+2. **Assistant** › **…** › **Manage MCP Servers** › active **Enable Studio as MCP server**.
 3. Sous cet interrupteur, un **indicateur vert** affiche le nombre de clients connectés : il doit passer à 1 quand Claude Code est lancé dans le panel.
 4. Dans Claude Code : `/mcp` → `Roblox_Studio` doit être connecté. Studio ouvert après Claude Code : `/mcp` › **Reconnect** sur `Roblox_Studio`.
 
@@ -106,16 +106,18 @@ Script Sync relie chaque service de Studio à un dossier de `jeux/<Jeu>/` : un f
 
 La liaison se fait par jeu, guidée par `/nouveau-jeu` :
 1. Nouvelle place, puis **File › Save to File** › `jeux\<Jeu>\<Jeu>.rbxlx`.
-2. Dans l'Explorer, pour **ServerScriptService**, **ReplicatedStorage** et **StarterPlayer › StarterPlayerScripts** (et StarterCharacterScripts quand il contient un script) : clic droit › **Script Sync › Sync to…** › choisis le dossier `jeux\<Jeu>` lui-même, **pas** le sous-dossier du service (Script Sync apparie seul les dossiers qui portent le nom des services) › Save.
+2. Dans l'Explorer, pour **ServerScriptService**, **ReplicatedStorage** et **StarterPlayer › StarterPlayerScripts** (et StarterCharacterScripts quand il contient un script) : clic droit › **Script Sync › Sync to…** (ou directement **Sync to…** selon la version) › choisis le dossier `jeux\<Jeu>` lui-même, **pas** le sous-dossier du service (Script Sync apparie seul les dossiers qui portent le nom des services) › Save.
 3. Dialogue de conflit : **Keep Disk** (le disque est la source, versionnée par Git).
 
 La liaison est mémorisée et reprend seule à la réouverture de la place. Claude vérifie l'état par `execute_luau` : `game:GetService("InstanceFileSyncService"):GetStatus(service)` doit valoir `SyncedAsRoot`. Seuls Script, LocalScript, ModuleScript et Folder sont synchronisés ; modèles, StarterGui et Workspace sont modifiés par le MCP et sauvegardés dans le `.rbxlx`.
 
-Nommage sur disque : `name.luau` ModuleScript · `name.server.luau` Script serveur · `name.client.luau` Script client · `name.local.luau` LocalScript · dossier = Folder · `name/init.luau` = module avec enfants.
+Nommage sur disque : `name.luau` ModuleScript · `name.server.luau` Script serveur · `name.client.luau` Script client · `name.local.luau` LocalScript · dossier = Folder · `name/init.luau` = module avec enfants. Dans StarterPlayerScripts et StarterCharacterScripts, utilise `.local.luau` : un `.client.luau` y tourne deux fois (l'original et sa copie).
 
 ## 5. MCP Blender officiel (Blender Lab)
 
-Deux morceaux : un **add-on** dans Blender (serveur local sur `localhost:9876`, Blender ≥ 5.1) et un **serveur MCP** en Python lancé par Claude Code via `uv`. Le nom du serveur dans Claude Code doit être **`blender`** : les skills appellent `mcp__blender__execute_blender_code`. Sources : page https://www.blender.org/lab/mcp-server/ et dépôt https://projects.blender.org/lab/blender_mcp (non consultables depuis la session de rédaction : étapes reprises de guides tiers, **[non vérifié]** sur les libellés).
+Deux morceaux : un **add-on** dans Blender (serveur local sur `localhost:9876`, Blender ≥ 5.1) et un **serveur MCP** en Python lancé par Claude Code via `uv`. Le nom du serveur dans Claude Code doit être **`blender`** : les skills appellent `mcp__blender__execute_blender_code`. Sources : page https://www.blender.org/lab/mcp-server/ et dépôt https://projects.blender.org/lab/blender_mcp (non consultables depuis la session de rédaction : étapes reprises de guides tiers).
+
+> **À confirmer sur ton PC** (rien de cette section n'a pu être vérifié à la source) : (1) Blender 5.2 LTS embarque peut-être déjà l'add-on (la page Lab annonçait « To be released in Blender 5.2 LTS ») : regarde d'abord dans **Edit › Preferences › Add-ons** si un add-on **MCP** existe avant d'en installer un ; (2) les libellés « Start MCP Server », « Auto Start », « Server is running » ; (3) l'URL du dépôt, le sous-dossier `mcp` qui doit contenir un `pyproject.toml`, et le nom de commande `blender-mcp` (le `README` du dépôt cloné fait foi) ; (4) la liste des outils, visible dans `/mcp` une fois connecté. Si un point diffère, dis-le à Claude : il adapte les commandes et `/verifier-setup` signale l'écart.
 
 ### 5.1 uv
 
@@ -148,7 +150,7 @@ Le premier lancement télécharge les dépendances (une quarantaine de paquets P
 
 ### 5.4 Déclarer le serveur à Claude Code
 
-Si `.mcp.json` déclare déjà `blender`, il suffit de l'approuver (étape 2). Sinon, depuis le dossier du panel :
+`.mcp.json` ne déclare pas `blender` (chemin propre à chaque PC). Claude peut le faire après accord ; depuis le dossier du panel, en PowerShell :
 
 ```powershell
 claude mcp add --scope local blender -- uv --directory C:\blender_mcp\mcp run blender-mcp
@@ -181,16 +183,12 @@ Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/
 Rokit ajoute `%USERPROFILE%\.rokit\bin` au PATH utilisateur et demande de redémarrer l'ordinateur ; fermer et rouvrir Claude Code et le terminal suffit peut-être **[non vérifié]**. Puis, dans le dossier du panel :
 
 ```powershell
-# si rokit.toml existe à la racine du panel (versions figées du projet) :
 rokit install
-# sinon, installation globale aux versions testées :
-rokit add JohnnyMorganz/StyLua@2.6.0 --global
-rokit add Kampfkarren/selene@0.32.0 --global
 ```
 
-Rokit demande de marquer chaque outil comme « trusted » : réponds oui. Lancé par Claude (terminal non interactif), il faut `--force` sur `rokit add`, ou `--no-trust-check` sur `rokit install`.
+`rokit.toml`, à la racine du panel, fige les versions : StyLua 2.6.0 (`JohnnyMorganz/StyLua`) et Selene 0.32.0 (`Kampfkarren/selene`). Rokit demande de marquer chaque outil comme « trusted » : réponds oui. Lancé par Claude (terminal non interactif), c'est `rokit install --no-trust-check` ; si le PATH n'est pas encore à jour, Claude appelle `~/.rokit/bin/rokit`. Rokit cherche `rokit.toml` à partir du dossier courant : lance `stylua` et `selene` depuis le panel (le hook le fait).
 
-Puis :
+Puis, toujours dans le dossier du panel :
 
 ```powershell
 stylua --version
@@ -219,7 +217,7 @@ Claude contrôle Git Bash, Claude Code, les serveurs MCP, Studio (connexion au c
 
 - **Git** : `brew install git` (ou les outils en ligne de commande Xcode).
 - **Claude Code** : `curl -fsSL https://claude.ai/install.sh | bash`, ou `brew install --cask claude-code`.
-- **Studio** : `RobloxStudio.dmg` depuis https://create.roblox.com/download.
+- **Studio** : `RobloxStudio.dmg`, même page de téléchargement qu'en 1.3.
 - **MCP Studio** : binaire `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP`, sans `cmd.exe`. L'entrée Windows de `.mcp.json` échoue sur Mac : surcharge-la en portée locale avec le même nom (local passe avant project) :
   ```bash
   claude mcp add --scope local Roblox_Studio -- /Applications/RobloxStudio.app/Contents/MacOS/StudioMCP
@@ -232,7 +230,7 @@ Claude contrôle Git Bash, Claude Code, les serveurs MCP, Studio (connexion au c
   claude mcp add --scope local blender -- sh -c 'cd "$HOME/blender_mcp/mcp" && exec uv run blender-mcp'
   ```
   Si `uv` est introuvable au démarrage : remplace-le par son chemin absolu (`which uv`).
-- **Rokit** : `curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash`, puis les mêmes `rokit add` qu'en section 6.
+- **Rokit** : `curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash`, puis `rokit install` dans le dossier du panel (section 6).
 - **Divers** : hooks lancés par `sh -c` (pas besoin de Git Bash) ; Script Sync › Reveal in Finder ; Studio Settings : ⌥S ; Blender Steam dans `~/Library/Application Support/Steam/steamapps/common/Blender` **[non vérifié]**.
 
 ## 10. Dépannage
@@ -261,7 +259,7 @@ Chaque outil MCP prend un `studio_id`. Claude appelle `list_roblox_studios` (nom
 
 **Le hook ne marche pas (code non formaté, Selene muet)**
 - Il demande Git Bash. Sans Git for Windows, Claude Code passe par PowerShell et le hook bash échoue. Installe Git (1.1), ou si Git est installé ailleurs, ajoute dans `.claude/settings.local.json` : `{ "env": { "CLAUDE_CODE_GIT_BASH_PATH": "C:\\Program Files\\Git\\bin\\bash.exe" } }`, puis nouvelle session.
-- `stylua` ou `selene` introuvables par le hook : PATH périmé après Rokit → redémarre Claude Code (voire le PC).
+- `stylua` ou `selene` introuvables par le hook : le hook ajoute déjà `~/.rokit/bin` à son PATH, donc les outils ne sont pas installés → `rokit install` dans le dossier du panel (section 6).
 - Dossier non approuvé (dialogue de confiance refusé) : les hooks du projet ne tournent pas.
 - Diagnostic : `claude --debug` (journal dans `~/.claude/debug/`), `/hooks` pour voir les hooks chargés.
 
@@ -273,7 +271,7 @@ Chaque outil MCP prend un `studio_id`. Claude appelle `list_roblox_studios` (nom
 - `✘ Failed to connect` sur `blender` : `uv` introuvable (chemin absolu) ou dossier `C:\blender_mcp\mcp` absent.
 - Premier démarrage trop long (téléchargement des dépendances) : lance une fois la commande de 5.3 à la main, ou démarre Claude Code avec un délai plus long : PowerShell `$env:MCP_TIMEOUT=60000; claude`.
 
-**Rokit dans Claude** : message « has not been marked as trusted » → `rokit add <outil> --force` ou `rokit install --no-trust-check`.
+**Rokit dans Claude** : message « has not been marked as trusted » → `rokit install --no-trust-check` dans le dossier du panel.
 
 **Selene signale `game` ou `workspace` inconnus** : bibliothèque standard Roblox absente → `selene update-roblox-std` (internet requis).
 

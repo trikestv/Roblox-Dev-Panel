@@ -17,7 +17,7 @@ description: Crée, règle et vérifie des effets visuels Roblox (particules, Be
 
 1. Le kit doit être dans `jeux/<Jeu>/ReplicatedStorage/Kit/VFX/` (copie de `kit/VFX/`, faite par le skill `nouveau-jeu`). Après une modification de `kit/VFX/`, recopier le dossier.
 2. Vérifier : `execute_luau` (`datamodel_type` = `Edit`) avec `return require(game:GetService("ReplicatedStorage").Kit.VFX:Clone()).Lister()` → liste des recettes.
-3. Démo (facultatif, à retirer avant publication) : copier `kit/exemples/DemoVFX.client.luau` dans `jeux/<Jeu>/ReplicatedStorage/` et `kit/exemples/DemoVFX.server.luau` dans `jeux/<Jeu>/ServerScriptService/`. Touches : Z Impact, X Explosion, C Etincelles, V Ramassage, B Soin, N Eclair, H/J/K/L Aura/Fumee/Trainee/Rayon (bascule), G galerie, F figer, M nettoyer. Le serveur de démo diffuse une Explosion et un Soin devant le spawn toutes les 6 s.
+3. Démo (facultatif, à retirer avant publication) : copier `kit/exemples/DemoVFX.client.luau` dans `jeux/<Jeu>/ReplicatedStorage/` et `kit/exemples/DemoVFX.server.luau` dans `jeux/<Jeu>/ServerScriptService/`. Touches : Z Impact, X Explosion, C Etincelles, V Ramassage, T Soin, N Eclair, H/J/K/L Aura/Fumee/Trainee/Rayon (bascule), G galerie, F figer, M nettoyer. Le serveur de démo diffuse une Explosion et un Soin devant le spawn toutes les 6 s.
 
 Piège de placement (doc `scripting/locations.md`) : un `name.client.luau` (Script RunContext Client) placé dans StarterPlayerScripts ou StarterCharacterScripts s'exécute **deux fois** (original + copie). Pour un script client : `ReplicatedStorage/…/x.client.luau`, ou `x.local.luau` (LocalScript) dans un conteneur Starter. La démo contient un garde qui arrête l'original.
 
@@ -34,7 +34,7 @@ Piège de placement (doc `scripting/locations.md`) : un `name.client.luau` (Scri
 | `VFX.FigerTout(bool)` · `VFX.NettoyerTout()` | Agissent sur tout ce qui porte le tag `VFX_Actif` (`VFX.TAG`), quel que soit le script. |
 | `VFX.Sequences` | `Nombre({{t, v, enveloppe?}, …})`, `Couleur({{t, Color3}, …})`, `Constante`, `Fondu(entree, sortie, transparence?)`, `Echelle`, `Evaluer`, `DepuisCouleur` — validés (2–20 points, t = 0 puis 1). |
 | `Reseau.Initialiser()` · `Reseau.Diffuser(nom, cible, options?, { Rayon?, Sauf?, Fiable? }) → nb joueurs` | Serveur, en jeu. Crée `ReplicatedStorage.VFX_Diffusion` (UnreliableRemoteEvent) et `VFX_DiffusionFiable` (RemoteEvent) à l'exécution. Valide tout, plafonne le débit (60/s). |
-| `Reseau.Ecouter() → arrêter` | Client, une fois. Revalide chaque message ; effets reçus bornés à 10 s (`Limites.DUREE_RESEAU_MAX`). |
+| `Reseau.Ecouter() → arrêter` | Client ; idempotent (Main.local.luau et la démo peuvent l'appeler tous deux). Revalide chaque message ; effets reçus bornés à 10 s (`Limites.DUREE_RESEAU_MAX`). |
 
 Recettes : rafales auto-nettoyées (Impact, Explosion, Etincelles, Ramassage, Eclair 0,3 s), temporisée (Soin 1,2 s), continues jusqu'à `Arreter()` ou `Duree` (Aura, Fumee, Trainee sur BasePart/Attachment, Rayon avec `Vers` obligatoire). Une cible BasePart donne aux effets « autour » (Aura, Soin) un cylindre ajusté à la part ; une position donne une colonne invisible ; un Attachment donne une émission ponctuelle.
 
@@ -260,4 +260,4 @@ Contrat :
 - `execute_luau` : persistance de l'environnement entre appels non documentée → require d'un clone, retrouver les effets par le tag `VFX_Actif`. `Figer`/`FigerTout` d'un autre environnement ne mettent pas en pause les minuteries de l'effet ; `Conserver = true` pour les aperçus.
 - Mesures Studio non représentatives ; le simulateur d'appareil ne reproduit ni la limite de 100 particules/s ni la mémoire mobile.
 - Anneaux (`SpreadAngle (180, 0)` sur attachment tourné) : orientation déduite de la doc, à confirmer par capture.
-- Clics manuels à annoncer : import d'une texture (Asset Manager > Import, ou Toolbox > Inventory > clic droit > Copy Asset ID) ; Editor Quality Level (File > Studio Settings > Rendering) si le script est refusé ; bascule Client/Server pendant le test ; liaison Script Sync des services (clic droit > Script Sync > Sync to) ; File > Save to File pour `jeux/<Jeu>/<Jeu>.rbxlx`.
+- Clics manuels à annoncer : import d'une texture (Asset Manager > Import, ou Toolbox > Inventory > clic droit > Copy Asset ID) ; Editor Quality Level (File > Studio Settings, rechercher « Editor Quality Level ») si le script est refusé ; bascule Client/Server pendant le test ; liaison Script Sync des services (clic droit > Script Sync > Sync to…, skill `nouveau-jeu`) ; File > Save to File pour `jeux/<Jeu>/<Jeu>.rbxlx`.

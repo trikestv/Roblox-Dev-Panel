@@ -72,11 +72,13 @@ def _attribut_couleur(me, nom_attribut):
     return me.color_attributes.active_color
 
 
-def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_couleur=None, normales=False,
-                  uvs=False, ombrage="auto", octets_max=OCTETS_MAX_DEFAUT, ecraser=True):
+def exporter_luau(nom_objet, chemin, couleurs="auto", attribut_couleur=None, normales=False, uvs=False,
+                  ombrage="auto", octets_max=OCTETS_MAX_DEFAUT, ecraser=True):
     """Écrit le module de données d'un objet mesh (modificateurs appliqués, rotation/échelle du monde appliquées,
     origine de l'objet = pivot). couleurs : 'auto', 'face', 'coin' ou None ; ombrage : 'auto', 'plat', 'lisse'
-    (ignoré si normales=True). Lève une erreur au-delà des limites EditableMesh ou de octets_max."""
+    (ignoré si normales=True). Le champ nom vaut le nom du fichier, donc du ModuleScript sous Script Sync :
+    SuivreAncres retrouve le module par ce nom (attribut Maillage). Lève une erreur au-delà des limites
+    EditableMesh ou de octets_max."""
     if couleurs not in ("auto", "face", "coin", None):
         raise ValueError("couleurs : 'auto', 'face', 'coin' ou None")
     if ombrage not in ("auto", "plat", "lisse"):
@@ -89,7 +91,12 @@ def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_
         raise ValueError("Le chemin doit finir par <Nom>.luau (ModuleScript) : " + chemin)
     if os.path.exists(chemin) and not ecraser:
         raise ValueError("Fichier existant (ecraser=False) : " + chemin)
-    nom_module = _nom_module(nom_module or os.path.splitext(os.path.basename(chemin))[0])
+    nom_module = os.path.splitext(os.path.basename(chemin))[0]
+    if _nom_module(nom_module) != nom_module:
+        raise ValueError(
+            f"Nom de fichier « {nom_module} » : utiliser {_nom_module(nom_module)}.luau (chemin_module), le champ nom"
+            " doit être égal au nom du ModuleScript"
+        )
     avert = []
     if obj.mode == "EDIT":
         obj.update_from_editmode()
@@ -110,12 +117,18 @@ def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_
 
         lineaire = obj.matrix_world.to_3x3()
         normale_m = lineaire.inverted_safe().transposed()
+        # Échelle négative (déterminant < 0) : la géométrie est en miroir, on inverse l'ordre des coins pour
+        # garder l'anti-horaire = face avant. Ordre appliqué partout (indices, couleurs, normales, UV).
+        ordre = (0, 2, 1) if lineaire.determinant() < 0 else (0, 1, 2)
+        if ordre[1] == 2:
+            avert.append("Échelle négative sur l'objet : ordre des coins inversé à l'export (appliquer l'échelle).")
 
         # Sommets réellement utilisés, renumérotés dans l'ordre d'apparition.
         remap = {}
         positions = []
         for t in tris:
-            for vi in t.vertices:
+            for k in ordre:
+                vi = t.vertices[k]
                 if vi not in remap:
                     remap[vi] = len(remap)
                     p = lineaire @ me.vertices[vi].co
@@ -132,7 +145,7 @@ def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_
             valeurs_pos.extend((p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]))
         indices = []
         for t in tris:
-            indices.extend(remap[vi] for vi in t.vertices)
+            indices.extend(remap[t.vertices[k]] for k in ordre)
 
         champs = {}
         attr = _attribut_couleur(me, attribut_couleur) if couleurs else None
@@ -148,7 +161,7 @@ def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_
                 c = attr.data[index].color_srgb
                 return (_octet(c[0]), _octet(c[1]), _octet(c[2]))
 
-            coins = [[coin(t, k) for k in range(3)] for t in tris]
+            coins = [[coin(t, k) for k in ordre] for t in tris]
             mode = couleurs
             if mode == "auto":
                 uniformes = all(c[0] == c[1] == c[2] for c in coins)
@@ -170,7 +183,8 @@ def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_
             if len(normales_coins) == 0:
                 raise ValueError("corner_normals vide : impossible d'exporter les normales")
             for t in tris:
-                for li in t.loops:
+                for k in ordre:
+                    li = t.loops[k]
                     n = (normale_m @ normales_coins[li].vector).normalized()
                     r = _vers_roblox(n.x, n.y, n.z)
                     valeurs.extend((_i8(r[0]), _i8(r[1]), _i8(r[2])))
@@ -188,8 +202,8 @@ def exporter_luau(nom_objet, chemin, nom_module=None, couleurs="auto", attribut_
             else:
                 valeurs = []
                 for t in tris:
-                    for li in t.loops:
-                        uv = couche.data[li].uv
+                    for k in ordre:
+                        uv = couche.data[t.loops[k]].uv
                         valeurs.extend((uv[0], 1.0 - uv[1]))
                 champs["uvs"] = _b64("f", valeurs)
     finally:

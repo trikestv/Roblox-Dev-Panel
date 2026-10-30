@@ -30,7 +30,7 @@ done
 ```
 
 Lecture :
-- `rokit`, `stylua` ou `selene` en `HORS_PATH` : installés mais le PATH de Claude Code est périmé (Rokit écrit le PATH utilisateur, il faut redémarrer Claude Code, voire le PC). Le hook les sautera en silence.
+- `rokit`, `stylua` ou `selene` en `HORS_PATH` : installés mais le PATH de Claude Code est périmé (Rokit écrit le PATH utilisateur ; redémarrer Claude Code, voire le PC). Attention seulement : le hook ajoute lui-même `~/.rokit/bin` à son PATH ; dans l'outil Bash, appeler `"$HOME/.rokit/bin/<outil>"` en attendant.
 - `bash` absent du PATH : le hook (`bash ".../luau-qualite.sh"`) ne peut pas tourner → KO.
 - `uv` absent : seul le MCP Blender en dépend.
 - Versions attendues : StyLua 2.6.x, Selene 0.32.x, Rokit 1.2.x (plus récent = OK).
@@ -60,8 +60,8 @@ Blender introuvable n'est pas bloquant si le MCP Blender répond (étape 7) : St
 
 ```bash
 for p in jeux kit/UI/init.luau kit/VFX/init.luau kit/Animation/init.luau kit/Modele3D/init.luau \
-  kit/blender/modele kit/blender/animation kit/exemples .claude/hooks/luau-qualite.sh .claude/settings.json \
-  .mcp.json selene.toml stylua.toml catalog/tools.json docs/INSTALLATION.md; do
+  kit/Animation/Ids.luau kit/blender/modele kit/blender/animation kit/exemples .claude/hooks/luau-qualite.sh \
+  .claude/settings.json .mcp.json rokit.toml selene.toml stylua.toml catalog/tools.json docs/INSTALLATION.md; do
   [ -e "$p" ] && echo "OK      $p" || echo "ABSENT  $p"
 done
 echo "jeux :"; ls -d jeux/*/ 2>/dev/null || echo "  (aucun jeu : lancer /nouveau-jeu)"
@@ -72,7 +72,7 @@ Un kit absent n'est bloquant que pour les skills qui l'utilisent. `git status` s
 
 ## 3. Hook de qualité Luau (StyLua puis Selene)
 
-Tester le hook tel que Claude Code le lance, **sans modifier le PATH** (on veut voir ce que le hook voit) :
+Tester le hook tel que Claude Code le lance, **sans modifier le PATH** (on veut voir ce que le hook voit ; il ajoute lui-même `~/.rokit/bin` et se place à la racine, où Rokit lit `rokit.toml` et Selene `selene.toml`) :
 
 ```bash
 tmp=$(mktemp -d)
@@ -87,7 +87,8 @@ rm -rf "$tmp"
 ```
 
 Attendu : `propre -> code 0`, puis le message Selene sur `inutilise` (`unused_variable`) et `fautif -> code 2`.
-- `fautif -> code 0` : Selene n'est pas trouvé par le hook (absent ou hors PATH) → le lint est sauté en silence.
+- `fautif -> code 0` : Selene n'est pas trouvé par le hook (ni dans le PATH ni dans `~/.rokit/bin`) → le lint est sauté en silence. Action : `rokit install`.
+- `propre -> code 2` avec un message de Rokit (outil non installé ou « has not been marked as trusted ») : outils de `rokit.toml` pas encore installés → `rokit install --no-trust-check` depuis la racine.
 - Erreur de bibliothèque standard Roblox sur `propre` (`game` inconnu) : cache absent ou mauvais binaire (`selene-light`). Action : `selene update-roblox-std` (internet requis une fois).
 - Sortie qui commence par du texte de profil : le `~/.bashrc` de Git Bash affiche quelque chose ; le signaler.
 
@@ -98,7 +99,7 @@ claude mcp list 2>&1
 grep -n -E 'enabledMcpjsonServers|enableAllProjectMcpServers|disabledMcpjsonServers' .claude/settings.local.json 2>/dev/null || echo "pas d'approbation enregistrée dans .claude/settings.local.json"
 ```
 
-Lecture des statuts : `✔ Connected` OK ; `⏸ Pending approval` → relancer `claude` dans le dossier et approuver (ou `claude mcp reset-project-choices` puis relancer) ; `✘ Failed to connect` → commande introuvable (Studio absent, `mcp.bat` absent, `uv` absent, chemin `C:\blender_mcp` faux) ; `⊘ Disabled` → `/mcp` puis enable. Attendus : `Roblox_Studio` et `blender`. **Doublon** : un deuxième serveur Studio sous un autre nom (créé par Quick connect) ou un ancien `studio-rust-mcp-server` → Attention, proposer `claude mcp remove <nom> --scope <portée>`.
+Lecture des statuts : `✔ Connected` OK ; `⏸ Pending approval` → relancer `claude` dans le dossier et approuver (ou `claude mcp reset-project-choices` puis relancer) ; `✘ Failed to connect` → commande introuvable (Studio absent, `mcp.bat` absent, `uv` absent, chemin `C:\blender_mcp` faux) ; `⊘ Disabled` → `/mcp` puis enable. Attendus : `Roblox_Studio` (déclaré par `.mcp.json`, Windows) et `blender` (absent de `.mcp.json` car son chemin dépend du PC : ajouté en portée locale, `docs/INSTALLATION.md` § 5.4). `blender` absent de la liste → serveur non déclaré, KO pour les skills Blender. **Doublon** : un deuxième serveur Studio sous un autre nom (créé par Quick connect) ou un ancien `studio-rust-mcp-server` → Attention, proposer `claude mcp remove <nom> --scope <portée>`.
 
 Si les outils `mcp__Roblox_Studio__*` ou `mcp__blender__*` manquent dans la session alors que le serveur est `✔` : `/mcp` → Reconnect (Studio ou Blender ouvert après Claude Code).
 
@@ -253,13 +254,14 @@ Ordre : 1 Git Bash / outil Bash · 2 Claude Code · 3 serveur MCP Roblox_Studio 
 Colonne Action : la commande exacte ou le chemin de menu exact (repris de `docs/INSTALLATION.md`), et qui la fait : « Claude, après accord » ou « manuel ». Actions types :
 
 - **Pas d'outil Bash** : Claude, après accord, via l'outil PowerShell : `winget install --id Git.Git -e --source winget`, puis nouvelle session Claude Code.
-- **Rokit absent** : Claude, après accord, via PowerShell : `Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression`, puis redémarrer Claude Code (voire le PC).
-- **StyLua / Selene absents** : Claude, après accord : `rokit install --no-trust-check` si `rokit.toml` existe à la racine ; sinon `rokit add JohnnyMorganz/StyLua@2.6.0 --global --force` et `rokit add Kampfkarren/selene@0.32.0 --global --force`. Montrer d'abord la liste des outils (outils tiers). Puis `selene update-roblox-std`.
+- **Rokit absent** : Claude, après accord, via PowerShell : `Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression`. Le PATH de la session reste périmé : enchaîner avec `"$HOME/.rokit/bin/rokit"` (outil Bash), puis conseiller de redémarrer Claude Code (voire le PC).
+- **StyLua / Selene absents** : Claude, après accord, depuis la racine du panel : `rokit install --no-trust-check` (versions figées par `rokit.toml` : StyLua 2.6.0, Selene 0.32.0 ; montrer d'abord ce fichier, ce sont des outils tiers ; `--no-trust-check` car le terminal de Claude n'est pas interactif). Puis `selene update-roblox-std`. Préfixer par `"$HOME/.rokit/bin/"` si l'outil est `HORS_PATH`.
 - **Outils hors PATH** : manuel : fermer et rouvrir Claude Code et le terminal ; si ça persiste, redémarrer le PC.
 - **`⏸ Pending approval`** : manuel : quitter puis relancer `claude` dans le dossier, accepter la confiance et approuver le serveur.
 - **Studio non détecté** : manuel : ouvrir Studio, Assistant › … › Manage MCP Servers › Enable Studio as MCP server, vérifier l'indicateur vert ; puis `/mcp` › Reconnect sur `Roblox_Studio`.
-- **Service non lié** : manuel : clic droit sur le service › Script Sync › Sync to… › dossier `jeux/<Jeu>/` (le dossier du jeu, pas le sous-dossier du service), « Keep Disk » si le dialogue de conflit s'ouvre.
+- **Service non lié** : manuel : clic droit sur le service › Script Sync › Sync to… (ou directement Sync to… selon la version) › dossier `jeux/<Jeu>/` (le dossier du jeu, pas le sous-dossier du service), « Keep Disk » si le dialogue de conflit s'ouvre.
 - **Blender ne répond pas** : manuel : ouvrir Blender, démarrer le serveur de l'add-on MCP (Start MCP Server), cocher Auto Start.
 - **`uv` absent** : Claude, après accord, via PowerShell : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`.
+- **Serveur `blender` non déclaré** : Claude, après accord, via PowerShell : `git clone https://projects.blender.org/lab/blender_mcp.git C:\blender_mcp` puis `claude mcp add --scope local blender -- uv --directory C:\blender_mcp\mcp run blender-mcp` (URL, sous-dossier `mcp` et commande `blender-mcp` repris de guides tiers, **à confirmer** : `C:\blender_mcp\mcp\pyproject.toml` doit exister), puis `/mcp` › Reconnect.
 
 Terminer par : la liste des clics manuels qui restent, et la question « Je corrige les points KO que je peux faire moi-même ? ». Ne rien lancer avant la réponse.

@@ -341,7 +341,8 @@ function Reseau.Arreter(): ()
 end
 
 --[[
-	Client : rejoue localement les effets diffusés par le serveur. Un seul appel par environnement Luau.
+	Client : rejoue localement les effets diffusés par le serveur. Idempotent : un second appel dans le même
+	environnement Luau (ex. Main.local.luau du jeu + DemoVFX.client.luau) ne fait rien et renvoie le même arrêt.
 	Attend les remotes sans délai max : « Infinite yield possible » dans la console si le serveur n'a pas
 	appelé Reseau.Initialiser. Renvoie la fonction d'arrêt.
 ]]
@@ -350,7 +351,6 @@ function Reseau.Ecouter(): () -> ()
 		error("Reseau.Ecouter : client uniquement", 2)
 	end
 	if ecoute ~= nil then
-		warn("[VFX] Reseau.Ecouter : déjà actif dans cet environnement Luau")
 		return Reseau.Arreter
 	end
 	local connexions: { RBXScriptConnection } = {}

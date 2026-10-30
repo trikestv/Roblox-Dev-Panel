@@ -84,7 +84,9 @@ function Ecran.Creer(options: Types.OptionsEcran): Types.Ecran
 	gui.ScreenInsets = options.ZoneSure or Enum.ScreenInsets.CoreUISafeInsets
 	gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 	gui.ClipToDeviceSafeArea = true
-	gui.DisplayOrder = options.OrdreAffichage or ORDRES[options.Couche or "hud"]
+	-- Local annoté : sans type attendu, "hud" serait inféré string, refusé comme clé de ORDRES en --!strict.
+	local couche: Types.Couche = options.Couche or "hud"
+	gui.DisplayOrder = options.OrdreAffichage or ORDRES[couche]
 	gui.Enabled = options.Actif ~= false
 	if apercu then
 		gui:SetAttribute(Ecran.ATTRIBUT_APERCU, true)

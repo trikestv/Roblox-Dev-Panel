@@ -16,7 +16,7 @@ Ce dossier est le « panel » de développement Roblox : un projet Claude Code. 
 |---|---|---|
 | Roblox Studio + MCP intégré (`Roblox_Studio`) | `execute_luau` (Edit/Client/Server), `start_stop_play`, `get_console_output`, `screen_capture`, `search_game_tree`, `inspect_instance`, `script_read`/`multi_edit`, `generate_mesh`, `generate_procedural_model`, `generate_material`, `search_asset`/`insert_asset`, entrées clavier/souris simulées | `.mcp.json` (Windows) ou Quick connect dans Studio |
 | Script Sync (Studio) | Scripts ↔ fichiers dans `jeux/<Jeu>/` | Fichiers locaux |
-| Blender (Steam) + MCP officiel Blender Lab | Modélisation et animation en Python, export FBX | MCP Blender (voir `docs/INSTALLATION.md`) |
+| Blender (Steam) + MCP officiel Blender Lab | Modélisation et animation en Python, export FBX | Serveur `blender`, déclaré en portée locale (`claude mcp add --scope local`, hors `.mcp.json`) ; outils `execute_blender_code`, `get_objects_summary`, `get_screenshot_of_window_as_image` — noms à confirmer avec `/mcp` (voir `docs/INSTALLATION.md`) |
 | Selene / StyLua (via Rokit) | Lint et formatage Luau | Hook automatique après chaque édition |
 | Graphify | Carte du code d'un gros projet | Skill `graphify` |
 
