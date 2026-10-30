@@ -36,6 +36,11 @@ Dans l'app Claude : bouton + à côté de la zone de saisie, Plugins, Add market
 
 Une application de bureau **Roblox Dev Panel** réunit tout dans une fenêtre : le terminal Claude Code au centre, tes jeux à gauche, l'état de Studio et de Blender et les boutons d'action à droite. Studio et Blender restent des fenêtres à part, lancées par l'application.
 
+| Onglet du centre | Ce qu'il fait |
+|---|---|
+| Terminal | Claude Code lancé dans le dossier du panel |
+| Carte du code | Graphe Graphify du jeu choisi (`jeux/<Jeu>/graphify-out/graph.html`), servi hors ligne par l'app (vis-network local) ; **Générer** / **Mettre à jour** demandent `/graphify` à Claude, **Rapport** affiche `GRAPH_REPORT.md`, rechargement automatique quand Graphify réécrit la carte. Python 3 requis |
+
 Téléchargement : onglet **Actions** du dépôt GitHub › workflow **Application Windows** › dernière exécution réussie › **Artifacts** › **Roblox-Dev-Panel-Windows** (installateur `Setup` et version `Portable`). Application non signée : au premier lancement, SmartScreen › **Informations complémentaires** › **Exécuter quand même**. Détails, prérequis et dépannage : [`app/README.md`](app/README.md).
 
 ## Contenu
@@ -48,7 +53,7 @@ Téléchargement : onglet **Actions** du dépôt GitHub › workflow **Applicati
 | `.claude/hooks/` | StyLua + Selene après chaque édition de fichier Luau |
 | `kit/` | Code réutilisable copié dans chaque jeu : UI, VFX, Animation, Modele3D, scripts Blender, démos ([`kit/README.md`](kit/README.md)) |
 | `jeux/` | Un dossier par jeu, lié à Studio par Script Sync |
-| `app/` | Application Windows (Electron) : terminal Claude + panel ([`app/README.md`](app/README.md)) |
+| `app/` | Application Windows (Electron) : terminal Claude, carte du code Graphify + panel ([`app/README.md`](app/README.md)) |
 | `catalog/tools.json` | Outils retenus et écartés, avec statut, coût et sources |
 | `docs/recherche/` | Faits et API vérifiés (doc officielle Roblox, sources Blender 5.2.3) qui fondent les kits |
 | `docs/PROPOSITION.md` | Choix du produit et de l'architecture |

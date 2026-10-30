@@ -1,8 +1,8 @@
 'use strict';
 
-// Processus principal : fenêtre, terminal Claude (node-pty), état des outils, actions.
+// Processus principal : fenêtre, terminal Claude (node-pty), état des outils, actions, carte du code.
 
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, screen, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, screen, Menu, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -32,6 +32,12 @@ const STEAM_BLENDER = 'steam://rungameid/365670';
 const INTERVALLE_ETAT = 15000; // processus, jeux, outils
 const INTERVALLE_MCP = 60000; // `claude mcp list` démarre les serveurs MCP : plus espacé
 const INTERVALLE_VERSIONS = 300000; // versions de Rokit, StyLua, Selene
+
+// Schéma carte:// de la carte du code (Graphify) : à déclarer avant « ready ».
+const SCHEMA_CARTE = 'carte';
+protocol.registerSchemesAsPrivileged([
+  { scheme: SCHEMA_CARTE, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
 
 let fenetre = null;
 let terminal = null;
@@ -442,6 +448,7 @@ function demarrerSurveillance() {
   if (minuterieEtat) clearInterval(minuterieEtat);
   minuterieEtat = setInterval(() => {
     rafraichir(false).catch(() => {});
+    verifierCarte(false); // filet de sécurité si fs.watch a manqué un événement
   }, INTERVALLE_ETAT);
 }
 
@@ -689,7 +696,277 @@ function utiliserDossier(p) {
   // L'interface relance le terminal (après avoir vidé l'affichage, à la bonne taille).
   arreterTerminal();
   rafraichir(true).catch(() => {});
+  choisirJeuCarte(jeuCarte);
+  verifierCarte(true);
   return { ok: true, message: `Dossier : ${p}`, dossier: p };
+}
+
+// ---------- Carte du code (Graphify) ----------
+// carte://jeu/<Jeu>/… → jeux/<Jeu>/graphify-out/ (jeu choisi), carte://panel/… → graphify-out/ du panel,
+// carte://lib/… → bibliothèques de node_modules (graph.html les chargerait sinon depuis un CDN).
+
+const FICHIERS_CARTE = ['graph.html', 'graph_report.md', 'graph.json'];
+const TYPES_CARTE = {
+  '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+};
+const LIBS_CARTE = {
+  'vis-network/standalone/umd/vis-network.min.js': ['vis-network', 'standalone', 'umd', 'vis-network.min.js'],
+};
+const URL_VIS_LOCAL = 'carte://lib/vis-network/standalone/umd/vis-network.min.js';
+// La balise <script> de vis-network écrite par graphify.export.to_html (unpkg, version épinglée).
+const CDN_VIS = /<script\b[^>]*?\bsrc\s*=\s*["']https?:\/\/(?:unpkg\.com|cdn\.jsdelivr\.net\/npm)\/vis-network@[^/"']+\/[^"']*vis-network(?:\.min)?\.js["'][^>]*>/gi;
+// graph.html : scripts et styles en ligne + vis-network local ; rien vers Internet.
+const CSP_CARTE =
+  "default-src 'none'; script-src 'unsafe-inline' carte:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; " +
+  "connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const CSP_FICHIER = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+const TAILLE_MAX_CARTE = 64 * 1024 * 1024;
+const TAILLE_MAX_RAPPORT = 2 * 1024 * 1024;
+const DELAI_CARTE = 800; // regroupe les écritures successives de Graphify
+
+let jeuCarte = '';
+let surveillantsCarte = [];
+let cleCarte = '';
+let minuterieCarte = null;
+let signatureCarte = '';
+
+// Un segment de chemin d'URL : ni vide, ni caché, ni séparateur, ni caractère ou nom de périphérique interdit sous Windows.
+function segmentSur(s) {
+  return (
+    typeof s === 'string' &&
+    s !== '' &&
+    !s.startsWith('.') &&
+    !/[\\/:*?"<>|\x00-\x1f]/.test(s) &&
+    !/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(s)
+  );
+}
+
+// cible est strictement dans base (après normalisation).
+function contient(base, cible) {
+  const rel = path.relative(base, cible);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+// URL carte:// → { chemin, lib } d'un fichier autorisé, ou null.
+function fichierCarte(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== `${SCHEMA_CARTE}:` || u.username || u.password || u.port) return null;
+  let segs;
+  try {
+    segs = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const hote = u.hostname.toLowerCase();
+  if (hote === 'lib') {
+    const cle = segs.join('/');
+    if (!Object.prototype.hasOwnProperty.call(LIBS_CARTE, cle)) return null;
+    const chemin = path.join(__dirname, 'node_modules', ...LIBS_CARTE[cle]);
+    return estFichier(chemin) ? { chemin, lib: true } : null;
+  }
+  const panel = dossierPanel();
+  if (!panel) return null;
+  let base;
+  if (hote === 'panel') {
+    base = path.join(panel, 'graphify-out');
+  } else if (hote === 'jeu') {
+    const jeu = segs.shift();
+    if (!jeu || jeu !== jeuCarte || !segmentSur(jeu) || !jeuValide(panel, jeu)) return null;
+    base = path.join(panel, 'jeux', jeu, 'graphify-out');
+  } else {
+    return null;
+  }
+  if (segs.length === 0 || !segs.every(segmentSur)) return null;
+  const ext = path.extname(segs[segs.length - 1]).toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(TYPES_CARTE, ext)) return null;
+  const cible = path.resolve(base, ...segs);
+  if (!contient(base, cible)) return null;
+  // Liens symboliques et jonctions : le chemin réel doit rester dans le dossier.
+  try {
+    const reel = fs.realpathSync(cible);
+    if (!contient(fs.realpathSync(base), reel) || !estFichier(reel)) return null;
+    return { chemin: reel, lib: false };
+  } catch {
+    return null;
+  }
+}
+
+// vis-network servi par l'app au lieu d'unpkg, et CSP aussi en <meta> (doublée par l'en-tête).
+function adapterGraphe(html) {
+  return html
+    .replace(CDN_VIS, `<script src="${URL_VIS_LOCAL}">`)
+    .replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n<meta http-equiv="Content-Security-Policy" content="${CSP_CARTE}">`);
+}
+
+async function reponseCarte(url, methode = 'GET') {
+  const base = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
+  const refus = (status, texte) => new Response(texte, { status, headers: Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, base) });
+  if (methode !== 'GET' && methode !== 'HEAD') return refus(405, 'Méthode refusée.');
+  const f = fichierCarte(url);
+  if (!f) return refus(404, 'Introuvable.');
+  let corps;
+  try {
+    const s = await fs.promises.stat(f.chemin);
+    if (!s.isFile() || s.size > TAILLE_MAX_CARTE) return refus(404, 'Introuvable.');
+    corps = await fs.promises.readFile(f.chemin);
+  } catch {
+    return refus(404, 'Introuvable.');
+  }
+  const entetes = Object.assign({}, base);
+  if (f.lib) {
+    entetes['Content-Type'] = 'text/javascript; charset=utf-8';
+  } else {
+    const ext = path.extname(f.chemin).toLowerCase();
+    entetes['Content-Type'] = TYPES_CARTE[ext];
+    entetes['Content-Security-Policy'] = ext === '.html' ? CSP_CARTE : CSP_FICHIER;
+    if (ext === '.html') corps = Buffer.from(adapterGraphe(corps.toString('utf8')), 'utf8');
+  }
+  return new Response(methode === 'HEAD' ? null : corps, { status: 200, headers: entetes });
+}
+
+function dateFichier(p) {
+  try {
+    const s = fs.statSync(p);
+    return s.isFile() ? s.mtimeMs : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Carte affichée : celle du jeu choisi, sinon celle du panel.
+function etatCarte() {
+  const panel = dossierPanel();
+  const r = { ok: true, panel: Boolean(panel), jeu: jeuCarte, source: '', base: '', url: '', html: false, rapport: false, json: false, maj: 0, signature: '' };
+  if (!panel) return r;
+  const candidats = [];
+  if (jeuCarte) candidats.push({ source: 'jeu', dossier: path.join(panel, 'jeux', jeuCarte, 'graphify-out'), base: `${SCHEMA_CARTE}://jeu/${encodeURIComponent(jeuCarte)}/` });
+  candidats.push({ source: 'panel', dossier: path.join(panel, 'graphify-out'), base: `${SCHEMA_CARTE}://panel/` });
+  for (const c of candidats) {
+    const html = dateFichier(path.join(c.dossier, 'graph.html'));
+    const rapport = dateFichier(path.join(c.dossier, 'GRAPH_REPORT.md'));
+    const json = dateFichier(path.join(c.dossier, 'graph.json'));
+    if (!html && !rapport && !json) continue;
+    Object.assign(r, {
+      source: c.source,
+      base: c.base,
+      url: html ? `${c.base}graph.html` : '',
+      html: Boolean(html),
+      rapport: Boolean(rapport),
+      json: Boolean(json),
+      maj: Math.max(html, rapport, json),
+      signature: `${c.source}|${html}|${rapport}|${json}`,
+    });
+    break;
+  }
+  return r;
+}
+
+function fermerSurveillanceCarte() {
+  for (const w of surveillantsCarte) {
+    try {
+      w.close();
+    } catch {
+      // déjà fermé
+    }
+  }
+  surveillantsCarte = [];
+  cleCarte = '';
+}
+
+// Surveille graphify-out/ (jeu et panel) et leurs parents, pour voir le dossier apparaître ou être déplacé.
+function armerCarte() {
+  const panel = dossierPanel();
+  const cibles = [];
+  if (panel) {
+    cibles.push({ dossier: panel, noms: ['graphify-out'] });
+    cibles.push({ dossier: path.join(panel, 'graphify-out'), noms: FICHIERS_CARTE });
+    if (jeuCarte) {
+      const dj = path.join(panel, 'jeux', jeuCarte);
+      cibles.push({ dossier: dj, noms: ['graphify-out'] });
+      cibles.push({ dossier: path.join(dj, 'graphify-out'), noms: FICHIERS_CARTE });
+    }
+  }
+  const presentes = cibles.filter((c) => estDossier(c.dossier));
+  const cle = presentes.map((c) => c.dossier).join('|');
+  if (cle === cleCarte && surveillantsCarte.length === presentes.length) return;
+  fermerSurveillanceCarte();
+  cleCarte = cle;
+  for (const c of presentes) {
+    try {
+      const w = fs.watch(c.dossier, { persistent: false }, (_type, nom) => {
+        if (!nom || c.noms.includes(String(nom).toLowerCase())) planifierCarte();
+      });
+      w.on('error', () => {
+        // Dossier supprimé ou déplacé (EPERM sous Windows) : on réarme.
+        cleCarte = '';
+        planifierCarte();
+      });
+      surveillantsCarte.push(w);
+    } catch {
+      // dossier disparu entre-temps : réessayé au prochain passage
+    }
+  }
+}
+
+function planifierCarte() {
+  if (minuterieCarte) clearTimeout(minuterieCarte);
+  minuterieCarte = setTimeout(() => {
+    minuterieCarte = null;
+    verifierCarte(false);
+  }, DELAI_CARTE);
+}
+
+// Réarme la surveillance et prévient l'interface si la carte a changé.
+function verifierCarte(forcerEnvoi) {
+  armerCarte();
+  const e = etatCarte();
+  if (forcerEnvoi || e.signature !== signatureCarte) {
+    signatureCarte = e.signature;
+    envoyer('carte:maj', e);
+  }
+  return e;
+}
+
+function choisirJeuCarte(jeu) {
+  const panel = dossierPanel();
+  jeuCarte = panel && segmentSur(jeu) && jeuValide(panel, jeu) ? jeu : '';
+  armerCarte();
+  const e = etatCarte();
+  signatureCarte = e.signature;
+  return e;
+}
+
+async function lireRapportCarte() {
+  const e = etatCarte();
+  const f = e.rapport ? fichierCarte(`${e.base}GRAPH_REPORT.md`) : null;
+  if (!f) return { ok: false, message: 'Pas encore de GRAPH_REPORT.md : clique sur Générer.' };
+  const brut = await fs.promises.readFile(f.chemin);
+  const tronque = brut.length > TAILLE_MAX_RAPPORT;
+  const texte = brut.subarray(0, TAILLE_MAX_RAPPORT).toString('utf8');
+  return { ok: true, message: '', source: e.source, texte: tronque ? `${texte}\n\n… (rapport tronqué)` : texte };
+}
+
+async function ouvrirCarteNavigateur() {
+  const e = etatCarte();
+  const f = e.html ? fichierCarte(`${e.base}graph.html`) : null;
+  if (!f) return { ok: false, message: 'Pas encore de graph.html : clique sur Générer.' };
+  const err = await shell.openPath(f.chemin);
+  return err === ''
+    ? { ok: true, message: 'Carte ouverte dans le navigateur (vis-network y vient d\'Internet).' }
+    : { ok: false, message: `Ouverture impossible : ${err}` };
 }
 
 // ---------- IPC ----------
@@ -754,6 +1031,9 @@ function enregistrerIpc() {
     if (typeof texte === 'string') clipboard.writeText(texte);
     return { ok: true, message: '' };
   });
+  gerer('carte:etat', async (jeu) => choisirJeuCarte(typeof jeu === 'string' ? jeu : ''));
+  gerer('carte:rapport', () => lireRapportCarte());
+  gerer('carte:ouvrir', () => ouvrirCarteNavigateur());
   gerer('lien:ouvrir', async (url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false, message: 'Lien refusé.' };
     await shell.openExternal(url);
@@ -787,7 +1067,28 @@ function enregistrerIpc() {
 // ---------- Autotest (CI) ----------
 // Lance l'app empaquetée, vérifie node-pty dans Electron et le rendu xterm, écrit un rapport, quitte.
 
-const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null };
+const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null };
+
+// Schéma carte:// : vis-network local servi, chemins hors des dossiers refusés.
+async function essaiCarte() {
+  const r = { lib: 0, taille: 0, fetch: '', refus: [] };
+  const lib = await reponseCarte(URL_VIS_LOCAL);
+  r.lib = lib.status;
+  r.taille = lib.status === 200 ? (await lib.arrayBuffer()).byteLength : 0;
+  // Par le vrai schéma enregistré (informatif, borné à 10 s).
+  try {
+    const delai = new Promise((_ok, ko) => setTimeout(() => ko(new Error('délai dépassé')), 10000));
+    const f = await Promise.race([net.fetch(URL_VIS_LOCAL), delai]);
+    r.fetch = `${f.status} ${f.headers.get('content-type') || ''}`;
+  } catch (e) {
+    r.fetch = `erreur : ${e.message}`;
+  }
+  for (const u of ['carte://lib/vis-network/package.json', 'carte://panel/%2e%2e/CLAUDE.md', 'carte://panel/..%5cCLAUDE.md', 'carte://jeu/%2e%2e/CLAUDE.md', 'carte://autre/graph.html']) {
+    r.refus.push({ url: u, status: (await reponseCarte(u)).status });
+  }
+  r.ok = r.lib === 200 && r.taille > 100000 && r.refus.every((x) => x.status === 404);
+  return r;
+}
 
 function sansAnsi(t) {
   return t.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '');
@@ -879,7 +1180,9 @@ async function etapesAutotest() {
   // 3. État (tasklist, recherche des outils).
   await rafraichir(true).catch(() => {});
   rapportAutotest.etat = { processus: etat.processus, outils: etat.outils, mcp: etat.mcp };
-  // 4. Rendu de l'interface.
+  // 4. Carte du code : schéma carte://.
+  rapportAutotest.carte = await essaiCarte().catch((e) => ({ ok: false, erreur: e.message }));
+  // 5. Rendu de l'interface.
   rapportAutotest.rendu = await rendu;
   const r = rapportAutotest.rendu || {};
   return Boolean(
@@ -887,6 +1190,7 @@ async function etapesAutotest() {
     rapportAutotest.pty.ok &&
     rapportAutotest.arret.ok &&
     (!WIN || rapportAutotest.etat.processus.studio === false) &&
+    rapportAutotest.carte.ok &&
     r.xterm && r.fit && r.liens && r.css && r.ecriture && r.styles &&
     Array.isArray(r.erreurs) && r.erreurs.length === 0,
   );
@@ -922,6 +1226,10 @@ function creerFenetre() {
     return { action: 'deny' };
   });
   fenetre.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Le cadre de la carte reste sur carte:// (ou about:blank quand il est vidé).
+  fenetre.webContents.on('will-frame-navigate', (e) => {
+    if (!e.isMainFrame && !/^(carte:|about:blank$)/i.test(e.url || '')) e.preventDefault();
+  });
   // Ctrl+Maj+I : outils de développement (dépannage).
   fenetre.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.control && input.shift && input.code === 'KeyI') {
@@ -949,6 +1257,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    protocol.handle(SCHEMA_CARTE, (req) => reponseCarte(req.url, req.method));
     enregistrerIpc();
     creerFenetre();
     if (AUTOTEST) {
@@ -965,6 +1274,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     if (minuterieEtat) clearInterval(minuterieEtat);
+    if (minuterieCarte) clearTimeout(minuterieCarte);
+    fermerSurveillanceCarte();
     arreterTerminal(true);
   });
 }

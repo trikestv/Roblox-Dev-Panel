@@ -1,6 +1,6 @@
 'use strict';
 
-// Interface du panel : terminal xterm.js, jeux, état des outils, actions.
+// Interface du panel : terminal xterm.js, carte du code (Graphify), jeux, état des outils, actions.
 
 const P = window.panel;
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,8 @@ const etatUi = {
   terminalActif: false,
   config: null,
 };
+
+let ongletActif = 'terminal';
 
 document.body.classList.add(P.plateforme);
 
@@ -214,6 +216,7 @@ async function demarrerTerminal() {
 
 async function redemarrerTerminal() {
   if (!term) return;
+  if (ongletActif !== 'terminal') afficherOnglet('terminal');
   term.reset();
   await demarrerTerminal();
   if (etatUi.terminalActif) toast('Terminal redémarré.', 'ok');
@@ -258,19 +261,278 @@ const CREER = {
 async function envoyerAClaude(texte) {
   if (!etatUi.terminalActif) {
     toast('Le terminal n\'est pas démarré : clique sur Redémarrer.', 'erreur');
+    return false;
+  }
+  const ok = resultat(await P.envoyerAClaude(texte));
+  // Claude répond (et demande parfois une permission) dans le terminal.
+  if (ok) afficherOnglet('terminal');
+  else if (term && ongletActif === 'terminal') term.focus();
+  return ok;
+}
+
+// ---------- Onglets : Terminal | Carte du code ----------
+
+function afficherOnglet(nom, focusTerminal = true) {
+  const carte = nom === 'carte';
+  ongletActif = carte ? 'carte' : 'terminal';
+  // Le terminal reste démarré quand il est caché : seul l'affichage change.
+  $('vue-terminal').hidden = carte;
+  $('vue-carte').hidden = !carte;
+  $('actions-terminal').hidden = carte;
+  for (const [id, actif] of [
+    ['onglet-terminal', !carte],
+    ['onglet-carte', carte],
+  ]) {
+    $(id).classList.toggle('actif', actif);
+    $(id).setAttribute('aria-selected', String(actif));
+    $(id).tabIndex = actif ? 0 : -1;
+  }
+  if (carte) {
+    rafraichirCarte(false);
+  } else {
+    // Réajuste xterm à la zone redevenue visible.
+    requestAnimationFrame(() => {
+      ajuster();
+      if (term && focusTerminal) term.focus();
+    });
+  }
+}
+
+$('onglet-terminal').addEventListener('click', () => afficherOnglet('terminal'));
+$('onglet-carte').addEventListener('click', () => afficherOnglet('carte'));
+$('onglet-terminal').closest('[role="tablist"]').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  afficherOnglet(ongletActif === 'carte' ? 'terminal' : 'carte', false);
+  $(ongletActif === 'carte' ? 'onglet-carte' : 'onglet-terminal').focus();
+});
+
+// ---------- Carte du code (Graphify) ----------
+
+const carteUi = {
+  etat: null,
+  jeuSuivi: null, // jeu transmis au processus principal (null : pas encore)
+  urlChargee: '',
+  rapportOuvert: false,
+};
+
+// Demande à Claude : la sortie de /graphify finit dans jeux/<Jeu>/graphify-out (ou graphify-out/ du panel).
+function demandeGraphify(maj) {
+  const jeu = etatUi.jeu;
+  const option = maj ? ' --update' : '';
+  if (!jeu) return `Lance /graphify .${option} à la racine du panel : la sortie reste dans ./graphify-out.`;
+  const mettreDeCote = 'si ./graphify-out existe déjà à la racine du panel (carte du panel), renomme-le en graphify-out.panel';
+  if (maj) {
+    return (
+      `Lance /graphify jeux/${jeu} --update depuis la racine du panel. Avant, ${mettreDeCote}, puis déplace jeux/${jeu}/graphify-out ` +
+      `vers ./graphify-out (il contient le manifeste de --update). À la fin, remets ./graphify-out dans jeux/${jeu}/graphify-out, ` +
+      'puis graphify-out.panel en ./graphify-out s\'il existe.'
+    );
+  }
+  return (
+    `Lance /graphify jeux/${jeu} depuis la racine du panel. Avant, ${mettreDeCote}. À la fin, déplace le dossier graphify-out produit ` +
+    `vers jeux/${jeu}/graphify-out (remplace l'ancien), puis remets graphify-out.panel en ./graphify-out s'il existe.`
+  );
+}
+
+async function rafraichirCarte(recharger) {
+  let e = null;
+  try {
+    e = await P.etatCarte(etatUi.jeu);
+  } catch (err) {
+    erreursPage.push(`carte : ${err.message}`);
+  }
+  carteUi.jeuSuivi = etatUi.jeu;
+  rendreCarte(e, recharger);
+}
+
+// Prévient le processus principal quand le jeu choisi change (il surveille alors ce jeu).
+function suivreJeuCarte() {
+  if (carteUi.jeuSuivi === etatUi.jeu) return;
+  rafraichirCarte(false);
+}
+
+function libelleSource(e) {
+  const zone = $('carte-source');
+  zone.textContent = '';
+  const fort = document.createElement('strong');
+  let suite = '';
+  if (!e || !e.panel) {
+    fort.textContent = 'Aucun dossier panel';
+  } else if (e.source === 'jeu') {
+    fort.textContent = `Carte de ${e.jeu}`;
+    suite = ` · jeux/${e.jeu}/graphify-out`;
+  } else if (e.source === 'panel') {
+    fort.textContent = 'Carte du panel';
+    suite = e.jeu ? ` · ${e.jeu} n'a pas encore de carte` : ' · graphify-out/';
+  } else {
+    fort.textContent = e.jeu ? `${e.jeu} : pas encore de carte` : 'Pas encore de carte';
+  }
+  zone.append(fort, document.createTextNode(suite));
+  if (e && e.maj) {
+    const h = new Date(e.maj).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    zone.append(document.createTextNode(` · ${h}`));
+  }
+  zone.title = zone.textContent;
+}
+
+function rendreCarte(e, recharger) {
+  const a = e && e.ok ? e : null;
+  carteUi.etat = a;
+  libelleSource(a);
+  const cible = etatUi.jeu ? 'jeu' : 'panel';
+  $('btn-carte-generer').disabled = !(a && a.panel);
+  $('btn-carte-vide-generer').disabled = !(a && a.panel);
+  $('btn-carte-maj').disabled = !(a && a.source === cible && a.json);
+  $('btn-carte-rapport').disabled = !(a && a.rapport);
+  $('btn-carte-ouvrir').disabled = !(a && a.html);
+  $('btn-carte-recharger').disabled = !(a && a.panel);
+  $('btn-carte-generer').title = etatUi.jeu ? `Demande à Claude : /graphify jeux/${etatUi.jeu}` : 'Demande à Claude : /graphify sur tout le panel';
+
+  const cadre = $('carte-cadre');
+  const avecGraphe = Boolean(a && a.html && a.url);
+  cadre.hidden = !avecGraphe;
+  $('carte-vide').hidden = avecGraphe;
+  if (avecGraphe) {
+    // Chargé seulement onglet visible ; ?v= force le rechargement après une réécriture.
+    const url = `${a.url}?v=${Math.round(a.maj)}`;
+    if (ongletActif === 'carte' && (recharger || url !== carteUi.urlChargee)) {
+      cadre.src = url;
+      carteUi.urlChargee = url;
+    }
+  } else {
+    if (carteUi.urlChargee) {
+      cadre.src = 'about:blank';
+      carteUi.urlChargee = '';
+    }
+    rendreCarteVide(a);
+  }
+
+  if (!(a && a.rapport)) fermerRapport();
+  else if (carteUi.rapportOuvert) chargerRapport();
+}
+
+function rendreCarteVide(a) {
+  const jeu = etatUi.jeu;
+  let titre = jeu ? `Pas encore de carte pour ${jeu}` : 'Pas encore de carte du panel';
+  let detail = jeu
+    ? `Générer demande à Claude de lancer /graphify sur jeux/${jeu} ; la carte arrive dans jeux/${jeu}/graphify-out/.`
+    : 'Aucun jeu choisi : Générer lance /graphify sur tout le dossier du panel (sortie dans graphify-out/). Choisis un jeu à gauche pour sa carte à lui.';
+  if (!a || !a.panel) {
+    titre = 'Choisis d\'abord le dossier Roblox-Dev-Panel';
+    detail = 'Roue dentée en haut à droite.';
+  } else if (a.source && !a.html) {
+    titre = 'Pas de graph.html';
+    detail = 'Graphify a écrit le rapport sans la page interactive (graphe de plus de 5000 nœuds, ou --no-viz) : ouvre le Rapport.';
+  }
+  $('carte-vide-titre').textContent = titre;
+  $('carte-vide-detail').textContent = detail;
+}
+
+// Markdown minimal (titres, puces, blocs de code) : uniquement textContent, jamais innerHTML.
+function rendreRapport(texte) {
+  const zone = $('rapport-texte');
+  zone.textContent = '';
+  const nettoyer = (t) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+  let liste = null;
+  let bloc = null;
+  for (const brute of String(texte).split(/\r?\n/)) {
+    if (/^\s*```/.test(brute)) {
+      liste = null;
+      if (bloc) {
+        bloc = null;
+      } else {
+        bloc = document.createElement('pre');
+        zone.appendChild(bloc);
+      }
+      continue;
+    }
+    if (bloc) {
+      bloc.textContent += `${brute}\n`;
+      continue;
+    }
+    const ligne = brute.trimEnd();
+    if (ligne.trim() === '' || /^\s*\|?\s*:?-{3,}/.test(ligne)) {
+      liste = null;
+      continue;
+    }
+    const titre = /^(#{1,6})\s+(.*)$/.exec(ligne);
+    if (titre) {
+      liste = null;
+      const h = document.createElement(`h${Math.min(titre[1].length + 2, 6)}`);
+      h.textContent = nettoyer(titre[2]);
+      zone.appendChild(h);
+      continue;
+    }
+    const puce = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(ligne);
+    if (puce) {
+      if (!liste) {
+        liste = document.createElement('ul');
+        zone.appendChild(liste);
+      }
+      const li = document.createElement('li');
+      li.textContent = nettoyer(puce[1]);
+      liste.appendChild(li);
+      continue;
+    }
+    liste = null;
+    const p = document.createElement('p');
+    p.textContent = nettoyer(ligne.trim());
+    zone.appendChild(p);
+  }
+}
+
+async function chargerRapport() {
+  const r = await P.rapportCarte();
+  if (!r || !r.ok) {
+    fermerRapport();
+    resultat(r);
     return;
   }
-  resultat(await P.envoyerAClaude(texte));
-  if (term) term.focus();
+  rendreRapport(r.texte || '');
 }
+
+function fermerRapport() {
+  carteUi.rapportOuvert = false;
+  $('carte-rapport').hidden = true;
+  $('btn-carte-rapport').setAttribute('aria-pressed', 'false');
+}
+
+async function genererCarte(maj) {
+  if (!carteUi.etat || !carteUi.etat.panel) {
+    toast('Choisis d\'abord le dossier Roblox-Dev-Panel.', 'erreur');
+    return;
+  }
+  if (await envoyerAClaude(demandeGraphify(maj))) toast('La carte se rechargera toute seule quand Graphify aura fini.', 'info');
+}
+
+$('btn-carte-generer').addEventListener('click', () => genererCarte(false));
+$('btn-carte-vide-generer').addEventListener('click', () => genererCarte(false));
+$('btn-carte-maj').addEventListener('click', () => genererCarte(true));
+$('btn-carte-recharger').addEventListener('click', () => rafraichirCarte(true));
+$('btn-carte-ouvrir').addEventListener('click', async () => resultat(await P.ouvrirCarte()));
+$('btn-carte-rapport').addEventListener('click', () => {
+  if (carteUi.rapportOuvert) {
+    fermerRapport();
+    return;
+  }
+  carteUi.rapportOuvert = true;
+  $('carte-rapport').hidden = false;
+  $('btn-carte-rapport').setAttribute('aria-pressed', 'true');
+  chargerRapport();
+});
+
+// Graphify a réécrit la carte (surveillance du processus principal) : recharge l'iframe et le rapport.
+// Onglet caché : seul l'état est noté, l'iframe se recharge à l'affichage.
+P.surCarte((e) => rendreCarte(e, true));
 
 async function preremplir(texte) {
   if (!etatUi.terminalActif) {
     toast('Le terminal n\'est pas démarré : clique sur Redémarrer.', 'erreur');
     return;
   }
-  resultat(await P.preremplir(texte));
-  if (term) term.focus();
+  if (resultat(await P.preremplir(texte))) afficherOnglet('terminal');
+  else if (term && ongletActif === 'terminal') term.focus();
 }
 
 // ---------- Jeux ----------
@@ -319,6 +581,7 @@ function rendreJeux() {
   $('btn-ouvrir-jeu').disabled = !jeu;
   const info = etatUi.jeux.find((j) => j.nom === jeu);
   $('btn-studio').title = info && info.place ? `Ouvre jeux/${jeu}/${jeu}.rbxlx dans Studio` : 'Lance Roblox Studio';
+  suivreJeuCarte();
 }
 
 $('form-nouveau').addEventListener('submit', (e) => {
@@ -529,12 +792,14 @@ async function autotest() {
     ecriture: false,
     colonnes: 0,
     lignes: 0,
+    carte: false,
     erreurs: erreursPage,
   };
   try {
     const ta = document.querySelector('#terminal .xterm-helper-textarea');
     r.css = Boolean(ta) && getComputedStyle(ta).position === 'absolute';
     r.styles = getComputedStyle($('barre')).display === 'flex';
+    r.carte = $('carte-cadre').getAttribute('sandbox') === 'allow-scripts' && $('vue-carte').hidden;
     if (term) {
       ajuster();
       await new Promise((ok) => term.write('autotest-xterm é\r\n', ok));
@@ -570,6 +835,7 @@ async function demarrer() {
   creerTerminal(config);
   majPastilleTerminal(false);
   rendreOutils([]);
+  rafraichirCarte(false);
 
   try {
     rendreEtat(await P.etat());

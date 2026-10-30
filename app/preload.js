@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('panel', {
   ouvrirDossier: (jeu) => ipcRenderer.invoke('dossier:ouvrir', String(jeu || '')),
   arrangerFenetres: () => ipcRenderer.invoke('fenetres:arranger'),
 
+  // Carte du code (Graphify) : jeu suivi, rapport, ouverture dans le navigateur, mises à jour.
+  etatCarte: (jeu) => ipcRenderer.invoke('carte:etat', String(jeu || '')),
+  rapportCarte: () => ipcRenderer.invoke('carte:rapport'),
+  ouvrirCarte: () => ipcRenderer.invoke('carte:ouvrir'),
+  surCarte: (rappel) => ecouter('carte:maj', rappel),
+
   lirePressePapiers: () => ipcRenderer.invoke('presse-papiers:lire'),
   ecrirePressePapiers: (texte) => ipcRenderer.invoke('presse-papiers:ecrire', String(texte || '')),
   ouvrirLien: (url) => ipcRenderer.invoke('lien:ouvrir', String(url || '')),

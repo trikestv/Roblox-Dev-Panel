@@ -438,16 +438,6 @@ input:focus-visible {
   border-bottom: 1px solid var(--bord);
   background: var(--carte);
 }
-.terminal-titre {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.terminal-titre svg {
-  color: var(--accent);
-}
 .terminal-jeu {
   flex: 1;
   min-width: 0;
@@ -459,6 +449,12 @@ input:focus-visible {
 .terminal-actions {
   display: flex;
   gap: 6px;
+}
+.vue {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .terminal-zone {
   flex: 1;
@@ -475,6 +471,194 @@ input:focus-visible {
   background: var(--bord-fort);
   border-radius: 8px;
 }
+/* ---------- Onglets du centre ---------- */
+.onglets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+.onglet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--texte-2);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.onglet svg {
+  color: var(--texte-3);
+}
+.onglet:hover {
+  background: var(--carte-2);
+  color: var(--texte);
+}
+.onglet.actif {
+  background: var(--accent-doux);
+  border-color: rgba(47, 140, 255, 0.45);
+  color: var(--texte);
+}
+.onglet.actif svg {
+  color: var(--accent);
+}
+.onglet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- Carte du code ---------- */
+.vue-carte {
+  background: var(--fond);
+}
+.carte-barre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--bord);
+  background: var(--fond-2);
+}
+.carte-source {
+  flex: 1;
+  min-width: 0;
+  color: var(--texte-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carte-source strong {
+  color: var(--texte);
+  font-weight: 600;
+}
+.carte-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.btn[aria-pressed='true'] {
+  background: var(--accent-doux);
+  border-color: rgba(47, 140, 255, 0.6);
+}
+.icone-btn.petit {
+  width: 28px;
+  height: 28px;
+}
+.icone-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.carte-corps {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.carte-graphe {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.carte-graphe iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #0f0f1a;
+}
+.carte-vide {
+  margin: auto;
+  width: min(600px, calc(100% - 32px));
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px 8px;
+  text-align: center;
+}
+.carte-vide .logo {
+  margin: 0 auto;
+}
+.carte-vide h2 {
+  margin: 16px 0 8px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.carte-vide p {
+  color: var(--texte-2);
+  line-height: 1.55;
+}
+.carte-rapport {
+  width: min(420px, 45%);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 6px 12px 14px;
+  border-left: 1px solid var(--bord);
+  background: var(--carte);
+}
+.rapport-texte {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+  color: var(--texte-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.rapport-texte::-webkit-scrollbar {
+  width: 8px;
+}
+.rapport-texte::-webkit-scrollbar-thumb {
+  background: var(--bord);
+  border-radius: 8px;
+}
+.rapport-texte h3,
+.rapport-texte h4,
+.rapport-texte h5,
+.rapport-texte h6 {
+  margin: 14px 0 6px;
+  color: var(--texte);
+  font-weight: 650;
+}
+.rapport-texte h3 {
+  font-size: 15px;
+}
+.rapport-texte h4 {
+  font-size: 13.5px;
+}
+.rapport-texte h5,
+.rapport-texte h6 {
+  font-size: 12.5px;
+}
+.rapport-texte p {
+  margin: 4px 0;
+}
+.rapport-texte ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.rapport-texte li {
+  margin: 2px 0;
+}
+.rapport-texte pre {
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: var(--rayon-petit);
+  border: 1px solid var(--bord);
+  background: var(--fond);
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+}
+
 .pastille {
   display: inline-flex;
   align-items: center;

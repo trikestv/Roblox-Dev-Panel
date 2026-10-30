@@ -3,6 +3,7 @@
 *.rbxlx.lock
 # Graphify
 graphify-out/
+graphify-out.panel/
 # OS
 .DS_Store
 Thumbs.db

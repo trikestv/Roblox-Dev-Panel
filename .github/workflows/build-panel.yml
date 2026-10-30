@@ -40,7 +40,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          node -e "for (const p of ['electron', 'electron-builder', 'node-pty', '@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links']) console.log(p, JSON.parse(require('fs').readFileSync('node_modules/' + p + '/package.json', 'utf8')).version)"
+          node -e "for (const p of ['electron', 'electron-builder', 'node-pty', '@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links', 'vis-network']) console.log(p, JSON.parse(require('fs').readFileSync('node_modules/' + p + '/package.json', 'utf8')).version)"
 
       - name: Vérifier la syntaxe et node-pty (sous Node)
         run: |
@@ -70,11 +70,18 @@ jobs:
             'node_modules/node-pty/lib/index.js', 'node_modules/node-pty/lib/worker/conoutSocketWorker.js',
             'node_modules/node-pty/lib/conpty_console_list_agent.js',
             'node_modules/node-pty/prebuilds/win32-x64/conpty.node', 'node_modules/node-pty/prebuilds/win32-x64/conpty_console_list.node',
-            'node_modules/node-pty/prebuilds/win32-x64/pty.node', 'node_modules/node-pty/prebuilds/win32-x64/winpty-agent.exe'
+            'node_modules/node-pty/prebuilds/win32-x64/pty.node', 'node_modules/node-pty/prebuilds/win32-x64/winpty-agent.exe',
+            'node_modules/vis-network/standalone/umd/vis-network.min.js'
           )
           foreach ($f in $fichiers) {
             if (-not (Test-Path (Join-Path $base $f))) { Write-Error "Absent du paquet : $f"; exit 1 }
           }
+          # vis-network servi par carte:// à la place d'unpkg : même fichier que l'empreinte SRI de graphify.export.to_html.
+          $vis = (Resolve-Path (Join-Path $base 'node_modules/vis-network/standalone/umd/vis-network.min.js')).Path
+          $sha = [System.Security.Cryptography.SHA384]::Create()
+          $empreinte = [Convert]::ToBase64String($sha.ComputeHash([System.IO.File]::ReadAllBytes($vis)))
+          if ($empreinte -ne 'Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1') { Write-Error "vis-network.min.js inattendu (sha384 $empreinte)"; exit 1 }
+          Write-Output "vis-network.min.js OK ($((Get-Item $vis).Length) octets)"
           if (-not (Test-Path 'dist/win-unpacked/Roblox Dev Panel.exe')) { Write-Error 'Exécutable absent : dist/win-unpacked/Roblox Dev Panel.exe'; exit 1 }
           $exes = Get-ChildItem dist -Filter 'Roblox-Dev-Panel-*.exe'
           $exes | Format-Table Name, Length
@@ -90,7 +97,7 @@ jobs:
           retention-days: 30
 
       # Lance l'app empaquetée : node-pty dans Electron (ConPTY, accents, arrêt),
-      # chargement de xterm sous la CSP, tasklist. Après l'artefact, pour qu'il reste téléchargeable.
+      # chargement de xterm sous la CSP, tasklist, schéma carte:// (vis-network local, refus hors dossier). Après l'artefact, pour qu'il reste téléchargeable.
       - name: Autotest de l'application empaquetée
         run: |
           $rapport = Join-Path $env:RUNNER_TEMP 'autotest-panel.json'
