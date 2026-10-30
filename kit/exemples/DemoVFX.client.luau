@@ -4,10 +4,10 @@
 -- dans ReplicatedStorage). Marche aussi dans StarterPlayerScripts grâce au garde ci-dessous.
 -- Prérequis : jeux/<Jeu>/ReplicatedStorage/Kit/VFX. Serveur : DemoVFX.server.luau. Retirer avant publication.
 --
---   Z Impact   X Explosion   C Etincelles   V Ramassage   B Soin   N Eclair   (rafales)
+--   Z Impact   X Explosion   C Etincelles   V Ramassage   T Soin   N Eclair   (rafales)
 --   H Aura     J Fumee       K Trainee      L Rayon                           (même touche : marche / arrêt)
 --   G galerie (rafales alignées devant le spawn)   F figer / reprendre   M tout nettoyer
--- Changer TOUCHES si le jeu utilise déjà ces touches.
+-- Changer TOUCHES si le jeu utilise déjà ces touches (B est pris par DemoUI : inventaire ; 1 à 9 par DemoAnimation).
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -24,7 +24,10 @@ then
 	return
 end
 
+-- Copie conforme de VFX.Poignee (Types.luau) : require dynamique (WaitForChild), type non importable ici.
 type Poignee = {
+	Nom: string,
+	Ancre: Attachment?,
 	EstActive: (self: Poignee) -> boolean,
 	Arreter: (self: Poignee, immediat: boolean?) -> (),
 	Figer: (self: Poignee, fige: boolean) -> (),
@@ -204,7 +207,7 @@ local TOUCHES: { { touche: Enum.KeyCode, action: string } } = {
 	{ touche = Enum.KeyCode.X, action = "Explosion" },
 	{ touche = Enum.KeyCode.C, action = "Etincelles" },
 	{ touche = Enum.KeyCode.V, action = "Ramassage" },
-	{ touche = Enum.KeyCode.B, action = "Soin" },
+	{ touche = Enum.KeyCode.T, action = "Soin" },
 	{ touche = Enum.KeyCode.N, action = "Eclair" },
 	{ touche = Enum.KeyCode.H, action = "Aura" },
 	{ touche = Enum.KeyCode.J, action = "Fumee" },
@@ -238,6 +241,6 @@ end
 Reseau.Ecouter()
 
 print(
-	"[DemoVFX] prêt. Z Impact, X Explosion, C Etincelles, V Ramassage, B Soin, N Eclair, "
+	"[DemoVFX] prêt. Z Impact, X Explosion, C Etincelles, V Ramassage, T Soin, N Eclair, "
 		.. "H Aura, J Fumee, K Trainee, L Rayon, G galerie, F figer, M nettoyer"
 )

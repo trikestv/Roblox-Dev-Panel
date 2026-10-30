@@ -123,10 +123,11 @@ function Outils.mouvementReduit(): boolean
 	return ok and valeur == true
 end
 
--- Budget de PointLight d'effets allumées (Limites.LUMIERES_MAX). Les lumières détruites sont purgées à chaque appel.
+-- Budget de PointLight d'effets allumées (Limites.LUMIERES_MAX). Purge à chaque appel des lumières sorties de
+-- Workspace : détruites, ou part ciblée retirée sans Destroy (Parent = nil, streaming) où leur Parent reste non nil.
 function Outils.reserverLumiere(lumiere: PointLight): boolean
 	for i = #lumieresActives, 1, -1 do
-		if lumieresActives[i].Parent == nil then
+		if not lumieresActives[i]:IsDescendantOf(Workspace) then
 			table.remove(lumieresActives, i)
 		end
 	end

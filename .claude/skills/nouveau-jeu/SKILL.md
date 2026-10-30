@@ -1,6 +1,6 @@
 ---
 name: nouveau-jeu
-description: Crée un nouveau jeu dans jeux/<NomDuJeu>/ (dossiers ServerScriptService, ReplicatedStorage, StarterPlayerScripts, StarterCharacterScripts au nommage Script Sync), y copie les kits demandés (UI, VFX, Animation, Modele3D) dans ReplicatedStorage/Kit/, écrit les scripts d'entrée Main.server.luau et Main.client.luau et un NOTES.md, guide les 3 étapes manuelles dans Studio (nouvelle place, File > Save to File, liaison Script Sync de chaque service) puis vérifie par le MCP Studio (search_game_tree, InstanceFileSyncService, playtest sans erreur). Sert aussi à ajouter un kit à un jeu existant ou à mettre à jour la copie d'un kit (diff avant écrasement). À utiliser dès que l'utilisateur veut commencer un jeu, un prototype ou une place, ou recopier un kit modifié dans un jeu.
+description: Crée un nouveau jeu dans jeux/<NomDuJeu>/ (dossiers ServerScriptService, ReplicatedStorage, StarterPlayerScripts, StarterCharacterScripts au nommage Script Sync), y copie les kits demandés (UI, VFX, Animation, Modele3D) dans ReplicatedStorage/Kit/, écrit les scripts d'entrée Main.server.luau (Script serveur) et Main.local.luau (LocalScript client), les dossiers assets/, ReplicatedStorage/Animations et ReplicatedStorage/Modeles3D et un NOTES.md, guide les 3 étapes manuelles dans Studio (nouvelle place, File > Save to File, liaison Script Sync de chaque service) puis vérifie par le MCP Studio (search_game_tree, InstanceFileSyncService, playtest sans erreur). Sert aussi à ajouter un kit à un jeu existant ou à mettre à jour la copie d'un kit (diff avant écrasement). À utiliser dès que l'utilisateur veut commencer un jeu, un prototype ou une place, ou recopier un kit modifié dans un jeu.
 argument-hint: "<NomDuJeu> [UI] [VFX] [Animation] [Modele3D]"
 ---
 
@@ -14,10 +14,13 @@ Résultat :
 jeux/<NomDuJeu>/
   ServerScriptService/Main.server.luau     Script RunContext Server : point d'entrée serveur
   ReplicatedStorage/Kit/<Module>/init.luau ModuleScript du kit, ses modules en enfants
-  StarterPlayerScripts/Main.client.luau    Script RunContext Client : point d'entrée client
+  ReplicatedStorage/Animations/.gitkeep    si kit Animation : définitions <Nom>.luau (skill animation-roblox)
+  ReplicatedStorage/Modeles3D/.gitkeep     si kit Modele3D : meshes « données » <Nom>.luau (skill modele-3d-blender)
+  StarterPlayerScripts/Main.local.luau     LocalScript : point d'entrée client (écrans UI en .local.luau à côté)
   StarterCharacterScripts/.gitkeep         vide pour l'instant
+  assets/.gitkeep                          FBX et .blend exportés de Blender (non synchronisés)
   NOTES.md                                 concept, boucle, systèmes, décisions, TODO
-  <NomDuJeu>.rbxlx                         place, enregistrée par l'utilisateur (étape 5)
+  <NomDuJeu>.rbxlx                         place, enregistrée par l'utilisateur (étape 5), versionnée
 ```
 
 ## 1. Nom et kits
@@ -39,17 +42,20 @@ racine="jeux/$nom"
 if [ -e "$racine" ]; then
   echo "$racine existe déjà : rien n'est créé"
 else
-  mkdir -p "$racine/ServerScriptService" "$racine/ReplicatedStorage/Kit" "$racine/StarterPlayerScripts" "$racine/StarterCharacterScripts"
+  mkdir -p "$racine/ServerScriptService" "$racine/ReplicatedStorage/Kit" "$racine/StarterPlayerScripts" \
+    "$racine/StarterCharacterScripts" "$racine/assets"
   for k in $kits; do
     if [ -f "kit/$k/init.luau" ]; then cp -R "kit/$k" "$racine/ReplicatedStorage/Kit/$k"; else echo "kit/$k introuvable"; fi
   done
-  touch "$racine/StarterCharacterScripts/.gitkeep"
+  case " $kits " in *" Animation "*) mkdir -p "$racine/ReplicatedStorage/Animations" && touch "$racine/ReplicatedStorage/Animations/.gitkeep" ;; esac
+  case " $kits " in *" Modele3D "*) mkdir -p "$racine/ReplicatedStorage/Modeles3D" && touch "$racine/ReplicatedStorage/Modeles3D/.gitkeep" ;; esac
+  touch "$racine/StarterCharacterScripts/.gitkeep" "$racine/assets/.gitkeep"
   echo "fichiers non .luau dans les kits :"; find "$racine/ReplicatedStorage/Kit" -type f ! -name '*.luau'
   find "$racine" -type f | sort
 fi
 ```
 
-Un fichier autre que `.luau` dans un kit est ignoré par Script Sync : le signaler, ne pas le supprimer de `kit/`. `cp` ne déclenche pas le hook StyLua/Selene : les kits sont déjà formatés.
+Un fichier autre que `.luau` dans un kit est ignoré par Script Sync : le signaler, ne pas le supprimer de `kit/`. Les `.gitkeep` gardent les dossiers vides dans Git ; Script Sync les ignore, et un dossier sans script n'apparaît dans Studio qu'à son premier module (`Animations`, `Modeles3D`). `assets/` ne porte le nom d'aucun service : jamais synchronisé. `cp` ne déclenche pas le hook StyLua/Selene : les kits sont déjà formatés.
 
 ## 3. Scripts d'entrée
 
@@ -74,7 +80,7 @@ Reseau.Initialiser()
 -- [Animation] PNJ et modèles animés côté serveur : Animation.Pour(humanoidDuPnj).
 require(Kit:WaitForChild("Animation") :: ModuleScript)
 
--- [Modele3D] préparation de modèles à l'exécution : Modele3D.Configurer, Modele3D.Dupliquer.
+-- [Modele3D] copies de modèles préparés (Modele3D.Dupliquer) et ancres de meshes « données » (Modele3D.PoserAncre).
 require(Kit:WaitForChild("Modele3D") :: ModuleScript)
 
 print("[NomDuJeu] serveur prêt")
@@ -82,21 +88,15 @@ print("[NomDuJeu] serveur prêt")
 
 Le kit UI n'est jamais requis côté serveur (il construit des interfaces client).
 
-`jeux/<NomDuJeu>/StarterPlayerScripts/Main.client.luau` :
+`jeux/<NomDuJeu>/StarterPlayerScripts/Main.local.luau` (LocalScript : un `.client.luau` dans StarterPlayerScripts tournerait deux fois, l'original et sa copie [scripting/locations.md]) :
 
 ```lua
 --!strict
--- Point d'entrée client de NomDuJeu (Script RunContext Client, seul script client du jeu).
+-- Point d'entrée client de NomDuJeu (LocalScript, copié dans PlayerScripts de chaque joueur).
 -- Le client affiche et envoie des intentions ; le serveur décide.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
--- Un Script RunContext Client placé dans StarterPlayerScripts s'exécute deux fois : l'original et sa copie
--- dans PlayerScripts [scripting/locations.md]. L'original s'arrête ici, la copie continue.
-if script:FindFirstAncestorOfClass("StarterPlayer") then
-	return
-end
 
 local Kit = ReplicatedStorage:WaitForChild("Kit")
 
@@ -110,13 +110,14 @@ ReseauVFX.Ecouter()
 -- [Animation] animations du personnage local : Animation.Pour(humanoid).
 require(Kit:WaitForChild("Animation") :: ModuleScript)
 
--- [Modele3D] meshes reconstruits côté client : Modele3D.Construire.
+-- [Modele3D] visuels des ancres posées par le serveur : Modele3D.SuivreAncres(), un seul appel par client et
+-- seulement quand ReplicatedStorage/Modeles3D contient un module (sinon WaitForChild attend sans fin).
 require(Kit:WaitForChild("Modele3D") :: ModuleScript)
 
 print(`[NomDuJeu] client prêt ({Players.LocalPlayer.Name})`)
 ```
 
-Si aucun kit n'est copié : garder seulement l'en-tête, le garde (client) et le `print` ; retirer alors `local Kit = …` et le `local ReplicatedStorage = …` devenus inutiles.
+Si aucun kit n'est copié : garder seulement l'en-tête et le `print` ; retirer alors `local Kit = …` et le `local ReplicatedStorage = …` devenus inutiles.
 
 ## 4. NOTES.md
 
@@ -138,7 +139,7 @@ En 2 ou 3 phrases : ce que fait le joueur, où, et pourquoi c'est amusant. Publi
 ## Systèmes
 | Système | Côté | Fichiers | État |
 |---|---|---|---|
-| Points d'entrée | serveur + client | ServerScriptService/Main.server.luau, StarterPlayerScripts/Main.client.luau | fait |
+| Points d'entrée | serveur + client | ServerScriptService/Main.server.luau, StarterPlayerScripts/Main.local.luau | fait |
 
 ## Hors Script Sync (seulement dans NomDuJeu.rbxlx)
 Ce qui a été créé dans Studio et ne vit pas en fichiers : modèles, Workspace, Lighting, StarterGui, assets insérés (avec leurs IDs).
@@ -156,7 +157,7 @@ Aucune API ne crée une place sur disque ni une liaison Script Sync (`InstanceFi
 
 1. **Nouvelle place** : dans Studio, page d'accueil › **New Experience** (modèle Baseplate).
 2. **Enregistrer** : **File › Save to File**, aller dans `<chemin du dossier>`, nom `NomDuJeu.rbxlx`, type `.rbxlx`, Save.
-3. **Lier Script Sync**, pour chacun de ces services dans l'Explorer : **ServerScriptService**, **ReplicatedStorage**, **StarterPlayer › StarterPlayerScripts** : clic droit › **Script Sync › Sync to…** › choisir le dossier `jeux\NomDuJeu` lui-même (pas le sous-dossier du service : Script Sync apparie seul les dossiers qui portent le nom du service) › Save. Si un dialogue de conflit s'ouvre : **Keep Disk** (« Keep Studio » donnerait raison à la place vide et supprimerait les fichiers créés ici).
+3. **Lier Script Sync**, pour chacun de ces services dans l'Explorer : **ServerScriptService**, **ReplicatedStorage**, **StarterPlayer › StarterPlayerScripts** : clic droit › **Script Sync › Sync to…** (selon la version, **Sync to…** est directement dans le menu) › choisir le dossier `jeux\NomDuJeu` lui-même (pas le sous-dossier du service : Script Sync apparie seul les dossiers qui portent le nom du service) › Save. Si un dialogue de conflit s'ouvre : **Keep Disk** (« Keep Studio » donnerait raison à la place vide et supprimerait les fichiers créés ici).
    StarterCharacterScripts : le lier de la même façon seulement quand il contiendra un script (un dossier sans script n'est pas synchronisé).
 
 Si le menu Script Sync n'existe pas : mettre Studio à jour (bouton Update) ; sur une ancienne version, File › Beta Features › Script Sync, Save, redémarrer Studio. Les liaisons sont mémorisées et reprennent seules à la réouverture de la place (réglage Auto resume sync on place open).
@@ -166,7 +167,7 @@ Attendre que l'utilisateur confirme, puis vérifier.
 ## 6. Vérification par le MCP
 
 1. `list_roblox_studios` → l'instance nommée comme la place (une place locale sans place ID est listée par son nom) → `studio_id`. `get_studio_state` → Edit.
-2. `search_game_tree` sur `ReplicatedStorage.Kit` (profondeur 2) → un ModuleScript par kit copié, avec ses enfants ; puis sur `ServerScriptService` et `StarterPlayer.StarterPlayerScripts` → un Script `Main` dans chacun.
+2. `search_game_tree` sur `ReplicatedStorage.Kit` (profondeur 2) → un ModuleScript par kit copié, avec ses enfants ; puis sur `ServerScriptService` → un Script `Main`, et sur `StarterPlayer.StarterPlayerScripts` → un LocalScript `Main`.
 3. `execute_luau`, `datamodel_type` = `Edit` (InstanceFileSyncService est PluginSecurity : jamais depuis un script du jeu) :
    ```lua
    local Sync = game:GetService("InstanceFileSyncService")
@@ -199,18 +200,20 @@ Attendre que l'utilisateur confirme, puis vérifier.
    ```
    Attendu : les 3 services en `SyncedAsRoot`, `Main` et `Kit` en `SyncedAsDescendant`, chaque `require` OK. `NotSynced` → liaison manquante (refaire l'étape 5.3 pour ce service). `absent` alors que le service est `SyncedAsRoot` → probablement mauvais dossier choisi à la liaison (sous-dossier au lieu de `jeux\NomDuJeu`) : vérifier avec clic droit › Script Sync › Reveal in Explorer ; sinon Script Sync › Stop Sync sur ce service en gardant les fichiers, puis relier.
 4. Playtest : `start_stop_play` (démarrer), `get_console_output` → `[NomDuJeu] serveur prêt` et `[NomDuJeu] client prêt (…)`, aucune erreur ni warning venant du jeu ; `start_stop_play` (arrêter). Une erreur : la corriger sur disque, relancer le playtest (il part de simulations neuves, sans cache de `require`).
-5. Résumé à l'utilisateur : arborescence créée, kits copiés, statuts, résultat du playtest. Proposer un commit (`jeux/NomDuJeu/`), sans le faire sans accord. Le `.rbxlx` est la seule sauvegarde de ce qui n'est pas du script (modèles, StarterGui, Workspace) : le dire.
+5. Résumé à l'utilisateur : arborescence créée, kits copiés, statuts, résultat du playtest. Proposer un commit (`jeux/NomDuJeu/`, `.rbxlx` compris : il est versionné, contrairement au `.gitignore` du starter Roblox), sans le faire sans accord. Le `.rbxlx` est la seule sauvegarde de ce qui n'est pas du script (modèles, StarterGui, Workspace) : le dire, et rappeler de le réenregistrer (File › Save to File, même fichier) après chaque changement fait dans Studio.
 
 ## 7. Règles pour la suite du jeu
 
 - Scripts : `name.luau` ModuleScript, `name.server.luau` Script serveur, `name.client.luau` Script client, `name.local.luau` LocalScript, dossier = Folder, `name/init.luau` = module avec enfants. Noms uniques dans un dossier, valides sous Windows (pas de `\ / : * ? " < > |`).
+- StarterPlayerScripts et StarterCharacterScripts : `.local.luau` uniquement (écrans UI, contrôles). Un `.client.luau` y tourne deux fois ; le réserver à ReplicatedStorage.
+- Données du jeu : animations dans `ReplicatedStorage/Animations/<Nom>.luau`, meshes « données » dans `ReplicatedStorage/Modeles3D/<Nom>.luau`, sources 3D dans `assets/`. IDs d'animations publiées : `ReplicatedStorage/Kit/Animation/Ids.luau` (copie du jeu, jamais écrasée).
 - Pas d'attributs ni de tags sur les scripts (Script Sync ne les écrit pas : perte possible). Pas d'instances autres que scripts et Folders dans les services liés : les RemoteEvents sont créés par le serveur à l'exécution, les modèles vont dans ServerStorage ou Workspace (modifiés par le MCP, sauvegardés dans le `.rbxlx`).
 - Ne jamais supprimer sur disque un dossier racine lié (`jeux/<Jeu>/ServerScriptService`…) : d'abord Script Sync › Stop Sync dans Studio. Les fichiers à l'intérieur se suppriment normalement.
 - Rouvrir le jeu plus tard sans clic : Claude peut lancer `"<dernier dossier %LOCALAPPDATA%\Roblox\Versions\…>\RobloxStudioBeta.exe" --task EditFile --localPlaceFile "<chemin absolu>\NomDuJeu.rbxlx"` (doc `studio/cli.md`), détaché (PowerShell `Start-Process`) ; Script Sync reprend seul.
 
 ## 8. Ajouter ou mettre à jour un kit dans un jeu existant
 
-Ajouter un kit absent : section 2 pour ce seul kit (`cp -R "kit/$k" "jeux/$nom/ReplicatedStorage/Kit/$k"`), puis ajouter son bloc dans les deux `Main`, puis section 6.
+Ajouter un kit absent : section 2 pour ce seul kit (`cp -R "kit/$k" "jeux/$nom/ReplicatedStorage/Kit/$k"`, plus `ReplicatedStorage/Animations/` ou `ReplicatedStorage/Modeles3D/` avec son `.gitkeep` pour Animation ou Modele3D), puis ajouter son bloc dans les deux `Main`, puis section 6.
 
 Mettre à jour une copie après une modification de `kit/<Module>/` — **diff avant d'écraser** :
 

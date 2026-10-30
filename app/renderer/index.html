@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src carte:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Roblox Dev Panel</title>
+    <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 7l9 5 9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+        <symbol id="i-dossier" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+        <symbol id="i-reglages" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+        <symbol id="i-fenetres" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16" stroke="currentColor" stroke-width="1.8"/></symbol>
+        <symbol id="i-relancer" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-effacer" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-jeu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(12 12 12)"/><rect x="10" y="10" width="4" height="4" fill="currentColor" transform="rotate(12 12 12)"/></symbol>
+        <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-graphe" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 7.1l7.4 0.6M7 8.4l1.4 7.2M16.6 10l-5.8 6.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+        <symbol id="i-rapport" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M10 13h6M10 17h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+        <symbol id="i-externe" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-generer" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      </defs>
+    </svg>
+
+    <header class="barre" id="barre">
+      <div class="marque">
+        <span class="logo"><svg><use href="#i-cube" /></svg></span>
+        <span class="nom">Roblox Dev Panel</span>
+        <span class="version" id="version"></span>
+      </div>
+      <button class="puce-dossier sans-drag" id="btn-dossier-panel" title="Ouvrir le dossier du panel dans l'Explorateur">
+        <svg><use href="#i-dossier" /></svg>
+        <span id="chemin-panel">Aucun dossier</span>
+      </button>
+      <div class="espace"></div>
+      <button class="icone-btn sans-drag" id="btn-arranger" title="Panel à gauche, Studio à droite">
+        <svg><use href="#i-fenetres" /></svg>
+      </button>
+      <button class="icone-btn sans-drag" id="btn-reglages" title="Changer le dossier Roblox-Dev-Panel">
+        <svg><use href="#i-reglages" /></svg>
+      </button>
+    </header>
+
+    <main class="grille">
+      <!-- Colonne gauche : jeux -->
+      <aside class="colonne gauche">
+        <section class="carte jeux">
+          <div class="carte-titre">
+            <span>Jeux</span>
+            <span class="compteur" id="nb-jeux">0</span>
+          </div>
+          <ul class="liste-jeux" id="liste-jeux" role="listbox" aria-label="Jeux"></ul>
+          <p class="vide" id="jeux-vide">Aucun jeu pour l'instant. Crée le premier ci-dessous.</p>
+        </section>
+
+        <section class="carte">
+          <div class="carte-titre"><span>Nouveau jeu</span></div>
+          <form class="nouveau-jeu" id="form-nouveau">
+            <input id="nom-jeu" type="text" placeholder="NomDuJeu" maxlength="50" autocomplete="off" spellcheck="false" />
+            <button class="btn accent" type="submit" title="Demande à Claude : /nouveau-jeu NomDuJeu">
+              <svg><use href="#i-plus" /></svg>Créer
+            </button>
+          </form>
+          <p class="aide">Lettres sans accent, chiffres et _ (ex. <code>ChasseAuTresor</code>). Claude lance <code>/nouveau-jeu</code>.</p>
+        </section>
+
+        <section class="carte">
+          <div class="carte-titre"><span>Dossiers</span></div>
+          <div class="pile">
+            <button class="btn" id="btn-ouvrir-jeu"><svg><use href="#i-dossier" /></svg>Ouvrir le dossier du jeu</button>
+            <button class="btn" id="btn-ouvrir-panel"><svg><use href="#i-dossier" /></svg>Ouvrir le dossier du panel</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Centre : terminal Claude et carte du code -->
+      <section class="centre carte terminal-carte">
+        <div class="terminal-barre">
+          <div class="onglets" role="tablist" aria-label="Vues">
+            <button class="onglet actif" id="onglet-terminal" role="tab" aria-selected="true" aria-controls="vue-terminal" title="Terminal Claude Code">
+              <svg><use href="#i-terminal" /></svg>
+              <span>Terminal</span>
+              <span class="pastille" id="etat-terminal"><span class="point gris"></span><span>arrêté</span></span>
+            </button>
+            <button class="onglet" id="onglet-carte" role="tab" aria-selected="false" aria-controls="vue-carte" tabindex="-1" title="Carte du code (Graphify)">
+              <svg><use href="#i-graphe" /></svg>
+              <span>Carte du code</span>
+            </button>
+          </div>
+          <div class="terminal-jeu" id="terminal-jeu"></div>
+          <div class="terminal-actions" id="actions-terminal">
+            <button class="btn petit" id="btn-redemarrer" title="Redémarrer le terminal (Ctrl+Maj+R)">
+              <svg><use href="#i-relancer" /></svg>Redémarrer
+            </button>
+            <button class="btn petit" id="btn-effacer" title="Effacer l'affichage">
+              <svg><use href="#i-effacer" /></svg>Effacer
+            </button>
+          </div>
+        </div>
+
+        <div class="vue" id="vue-terminal" role="tabpanel" aria-labelledby="onglet-terminal">
+          <div class="terminal-zone" id="terminal"></div>
+        </div>
+
+        <div class="vue vue-carte" id="vue-carte" role="tabpanel" aria-labelledby="onglet-carte" hidden>
+          <div class="carte-barre">
+            <div class="carte-source" id="carte-source">Aucune carte</div>
+            <div class="carte-actions">
+              <button class="btn petit accent" id="btn-carte-generer" title="Demande à Claude : /graphify sur le jeu choisi">
+                <svg><use href="#i-generer" /></svg>Générer
+              </button>
+              <button class="btn petit" id="btn-carte-maj" title="Demande à Claude : /graphify --update (seulement les fichiers modifiés)">
+                <svg><use href="#i-relancer" /></svg>Mettre à jour
+              </button>
+              <button class="btn petit" id="btn-carte-rapport" aria-pressed="false" title="Afficher GRAPH_REPORT.md">
+                <svg><use href="#i-rapport" /></svg>Rapport
+              </button>
+              <button class="btn petit" id="btn-carte-ouvrir" title="Ouvrir graph.html dans le navigateur">
+                <svg><use href="#i-externe" /></svg>Ouvrir dans le navigateur
+              </button>
+              <button class="icone-btn petit" id="btn-carte-recharger" title="Recharger la carte">
+                <svg><use href="#i-relancer" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="carte-corps">
+            <div class="carte-graphe">
+              <iframe id="carte-cadre" sandbox="allow-scripts" title="Carte du code" referrerpolicy="no-referrer" hidden></iframe>
+              <div class="carte-vide" id="carte-vide">
+                <span class="logo grand"><svg><use href="#i-graphe" /></svg></span>
+                <h2 id="carte-vide-titre">Pas encore de carte du code</h2>
+                <p id="carte-vide-detail"></p>
+                <p>
+                  <strong>Graphify</strong> lit les scripts et les notes du jeu, en tire un graphe (modules, fonctions, liens entre fichiers,
+                  regroupés en communautés) et écrit <code>graphify-out/</code> : <code>graph.html</code> (cette carte interactive),
+                  <code>graph.json</code> et <code>GRAPH_REPORT.md</code> (le rapport). Claude le lance avec le skill <code>/graphify</code>.
+                </p>
+                <p>
+                  Il faut <strong>Python 3</strong> : dans PowerShell, <code>winget install Python.Python.3.13</code>, puis Redémarrer le terminal.
+                  Au premier lancement, Graphify installe le paquet Python <code>graphifyy</code>.
+                </p>
+                <p class="aide">La carte est servie par le panel, sans Internet, et se recharge seule quand Graphify la réécrit.</p>
+                <div class="dialogue-actions">
+                  <button class="btn accent large" id="btn-carte-vide-generer"><svg><use href="#i-generer" /></svg>Générer la carte</button>
+                </div>
+              </div>
+            </div>
+            <aside class="carte-rapport" id="carte-rapport" hidden>
+              <div class="carte-titre">
+                <span>Rapport</span>
+                <span class="sous">GRAPH_REPORT.md</span>
+              </div>
+              <div class="rapport-texte" id="rapport-texte"></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- Colonne droite : état et actions -->
+      <aside class="colonne droite">
+        <section class="carte">
+          <div class="carte-titre"><span>Roblox Studio</span></div>
+          <div class="lignes-etat">
+            <div class="ligne-etat"><span class="point gris" id="pt-studio-mcp"></span><span class="etiquette">MCP</span><span class="valeur" id="tx-studio-mcp">…</span></div>
+            <div class="ligne-etat"><span class="point gris" id="pt-studio-ouvert"></span><span class="etiquette">Fenêtre</span><span class="valeur" id="tx-studio-ouvert">…</span></div>
+          </div>
+          <div class="boutons">
+            <button class="btn accent large" id="btn-studio">Ouvrir Studio</button>
+            <button class="btn" data-demande="playtest">Playtest</button>
+            <button class="btn" data-demande="capture">Capture</button>
+            <button class="btn" data-demande="console">Console</button>
+          </div>
+        </section>
+
+        <section class="carte">
+          <div class="carte-titre"><span>Blender</span></div>
+          <div class="lignes-etat">
+            <div class="ligne-etat"><span class="point gris" id="pt-blender-mcp"></span><span class="etiquette">MCP</span><span class="valeur" id="tx-blender-mcp">…</span></div>
+            <div class="ligne-etat"><span class="point gris" id="pt-blender-ouvert"></span><span class="etiquette">Fenêtre</span><span class="valeur" id="tx-blender-ouvert">…</span></div>
+          </div>
+          <div class="boutons">
+            <button class="btn" id="btn-blender">Ouvrir Blender</button>
+            <button class="btn" data-demande="verifier-blender">Vérifier</button>
+          </div>
+        </section>
+
+        <section class="carte">
+          <div class="carte-titre"><span>Créer</span><span class="sous" id="creer-jeu"></span></div>
+          <div class="boutons creer">
+            <button class="btn tuile" data-creer="ui"><span class="tuile-icone ui"></span>UI</button>
+            <button class="btn tuile" data-creer="vfx"><span class="tuile-icone vfx"></span>VFX</button>
+            <button class="btn tuile" data-creer="animation"><span class="tuile-icone anim"></span>Animation</button>
+            <button class="btn tuile" data-creer="modele"><span class="tuile-icone modele"></span>Modèle 3D</button>
+            <button class="btn tuile large" data-creer="systeme"><span class="tuile-icone systeme"></span>Système</button>
+          </div>
+          <p class="aide">Préremplit ta demande dans le terminal : complète-la puis Entrée.</p>
+        </section>
+
+        <section class="carte">
+          <div class="carte-titre"><span>Projet</span><span class="sous" id="maj"></span></div>
+          <div class="boutons">
+            <button class="btn" data-demande="verifier-setup">Vérifier le setup</button>
+            <button class="btn" id="btn-actualiser"><svg><use href="#i-relancer" /></svg>Actualiser</button>
+          </div>
+        </section>
+
+        <section class="carte">
+          <div class="carte-titre"><span>Outils</span></div>
+          <div class="lignes-etat" id="outils"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Accueil : choix du dossier -->
+    <div class="voile" id="accueil" hidden>
+      <div class="dialogue">
+        <span class="logo grand"><svg><use href="#i-cube" /></svg></span>
+        <h1>Bienvenue dans Roblox Dev Panel</h1>
+        <p>
+          Choisis le dossier <strong>Roblox-Dev-Panel</strong> (celui qui contient <code>CLAUDE.md</code>, <code>jeux/</code> et
+          <code>kit/</code>). Claude Code s'y lancera dans le terminal intégré.
+        </p>
+        <div class="suggestions" id="suggestions"></div>
+        <p class="erreur" id="accueil-erreur" hidden></p>
+        <div class="dialogue-actions">
+          <button class="btn accent large" id="btn-choisir"><svg><use href="#i-dossier" /></svg>Choisir le dossier…</button>
+        </div>
+        <p class="aide" id="accueil-defaut"></p>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+    <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+    <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+    <script src="renderer.js"></script>
+  </body>
+</html>

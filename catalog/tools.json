@@ -36,7 +36,7 @@
     "statut": "installe",
     "cout": "Gratuit",
     "licence": "Propriétaire (Roblox)",
-    "lien": "https://create.roblox.com/download",
+    "lien": "https://create.roblox.com/docs/studio/setup",
     "source": "content/en-us/studio/setup.md",
     "verifie_le": "2026-10-30",
     "note": "Garder Studio à jour (bouton Update en haut à droite) : le MCP exige la dernière version. Minimum Windows 10 ou macOS 10.14, 3 Go de RAM ; 8 Go conseillés."
@@ -46,7 +46,7 @@
     "categorie": "mcp",
     "role": "Donne à Claude l'accès à Studio : arbre du jeu, scripts, exécution Luau (Edit, Client, Server), playtest, console, captures, entrées clavier et souris simulées, génération et insertion d'assets.",
     "pilotable_par_claude": "oui",
-    "comment": "Outils mcp__Roblox_Studio__* : list_roblox_studios, get_studio_state, search_game_tree, inspect_instance, script_read, multi_edit, script_search, script_grep, execute_luau, start_stop_play, get_console_output, screen_capture, character_navigation, user_keyboard_input, user_mouse_input, subagent, http_get, skill, search_asset, insert_asset, upload_image, store_image, generate_*. Chaque appel prend un studio_id.",
+    "comment": "Outils mcp__Roblox_Studio__* : list_roblox_studios, get_studio_state, search_game_tree, inspect_instance, script_read, multi_edit, script_search, script_grep, execute_luau, start_stop_play, get_console_output, screen_capture, character_navigation, user_keyboard_input, user_mouse_input, subagent, http_get, skill, search_asset, insert_asset, upload_image, store_image, generate_mesh, generate_material, generate_procedural_model, wait_job_finished. Chaque appel prend un studio_id.",
     "statut": "installe",
     "cout": "Gratuit",
     "licence": "Propriétaire (Roblox), intégré à Studio",
@@ -60,7 +60,7 @@
     "categorie": "scripting",
     "role": "Synchronise dans les deux sens les Script, LocalScript, ModuleScript et Folder de Studio avec les fichiers .luau de jeux/<Jeu>/.",
     "pilotable_par_claude": "partiel",
-    "comment": "Claude écrit les fichiers .luau sur disque et lit l'état par execute_luau (InstanceFileSyncService:GetStatus, PluginSecurity). La liaison d'un service (clic droit > Script Sync > Sync to…) est manuelle : aucune API ne la crée.",
+    "comment": "Claude écrit les fichiers .luau sur disque et lit l'état par execute_luau (InstanceFileSyncService:GetStatus, PluginSecurity). La liaison d'un service (clic droit > Script Sync > Sync to…, ou directement Sync to… selon la version) est manuelle : aucune API ne la crée.",
     "statut": "installe",
     "cout": "Gratuit",
     "licence": "Propriétaire (Roblox), intégré à Studio",
@@ -179,7 +179,7 @@
     "lien": "https://www.blender.org/lab/mcp-server/",
     "source": "https://projects.blender.org/lab/blender_mcp (résumés de recherche) ; README stefancrm/claude-blender-mcp-connector-setup-kit",
     "verifie_le": "2026-10-30",
-    "note": "Deux morceaux : l'add-on dans Blender (serveur TCP localhost:9876, Blender ≥ 5.1) et le serveur MCP lancé par uv (uv --directory C:\\blender_mcp\\mcp run blender-mcp). Exécute le code sans garde-fou : travailler sur des copies de .blend. Ne jamais lancer uvx blender-mcp : ce paquet PyPI est le projet communautaire."
+    "note": "Deux morceaux : l'add-on dans Blender (serveur TCP localhost:9876, Blender ≥ 5.1) et le serveur MCP lancé par uv (uv --directory C:\\blender_mcp\\mcp run blender-mcp). Exécute le code sans garde-fou : travailler sur des copies de .blend. Ne jamais lancer uvx blender-mcp : ce paquet PyPI est le projet communautaire. Non déclaré dans .mcp.json (chemin propre au PC) : claude mcp add --scope local blender -- uv --directory C:\\blender_mcp\\mcp run blender-mcp. À confirmer sur le PC (sources officielles injoignables à la rédaction) : add-on peut-être embarqué dans Blender 5.2 LTS, libellés Start MCP Server / Auto Start, URL du dépôt, sous-dossier mcp et commande blender-mcp, liste des outils (/mcp)."
   },
   {
     "nom": "uv",
@@ -200,14 +200,14 @@
     "categorie": "toolchain",
     "role": "Installe et fige les versions de Selene et StyLua (et de luau-lsp en option).",
     "pilotable_par_claude": "oui",
-    "comment": "Outil Bash : rokit add, rokit install, rokit list.",
+    "comment": "Outil Bash : rokit install (depuis la racine du panel, lit rokit.toml), rokit list, rokit self-update.",
     "statut": "a_installer",
     "cout": "Gratuit",
     "licence": "MIT",
     "lien": "https://github.com/rojo-rbx/rokit",
     "source": "https://raw.githubusercontent.com/rojo-rbx/rokit/main/README.md ; content/en-us/projects/external-tools.md",
     "verifie_le": "2026-10-30",
-    "note": "Version 1.2.0. Windows : Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression, puis redémarrage (Rokit le demande ; un redémarrage du terminal suffit peut-être). Terminal non interactif (Claude) : rokit add --force ou rokit install --no-trust-check."
+    "note": "Version 1.2.0. rokit.toml à la racine fige StyLua 2.6.0 et Selene 0.32.0 : installation par rokit install depuis le panel. Windows : Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression, puis redémarrage (Rokit le demande ; un redémarrage du terminal suffit peut-être ; en attendant, ~/.rokit/bin/rokit). Terminal non interactif (Claude) : rokit install --no-trust-check."
   },
   {
     "nom": "Selene",
@@ -221,7 +221,7 @@
     "lien": "https://github.com/Kampfkarren/selene",
     "source": "https://raw.githubusercontent.com/Kampfkarren/selene/main/docs/src/roblox.md ; LICENSE.md",
     "verifie_le": "2026-10-30",
-    "note": "Version 0.32.0. La bibliothèque standard Roblox se télécharge au premier lancement (internet requis une fois) puis se met en cache 6 h : selene update-roblox-std la force. Code de sortie 1 aussi pour un simple avertissement."
+    "note": "Version figée par rokit.toml : 0.32.0. La bibliothèque standard Roblox se télécharge au premier lancement (internet requis une fois) puis se met en cache 6 h : selene update-roblox-std la force. Code de sortie 1 aussi pour un simple avertissement."
   },
   {
     "nom": "StyLua",
@@ -235,7 +235,7 @@
     "lien": "https://github.com/JohnnyMorganz/StyLua",
     "source": "https://raw.githubusercontent.com/JohnnyMorganz/StyLua/main/README.md ; Cargo.toml",
     "verifie_le": "2026-10-30",
-    "note": "Version 2.6.0. stylua.toml du panel valide ; AutoPreferDouble garde des guillemets simples quand ils évitent un échappement."
+    "note": "Version figée par rokit.toml : 2.6.0. stylua.toml du panel valide ; AutoPreferDouble garde des guillemets simples quand ils évitent un échappement."
   },
   {
     "nom": "Luau Language Server (luau-lsp)",

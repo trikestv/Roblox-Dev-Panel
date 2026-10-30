@@ -5,7 +5,7 @@
 # Exécution par Claude (MCP Blender, outil execute_blender_code) :
 #   import runpy, json
 #   m = runpy.run_path(r"<RACINE_PANEL>/kit/blender/animation/exporter_animation_fbx.py")
-#   print(json.dumps(m["exporter_animation"](r"<RACINE_PANEL>/jeux/<Jeu>/fbx/Salut.fbx", "RigR15", "Salut"),
+#   print(json.dumps(m["exporter_animation"](r"<RACINE_PANEL>/jeux/<Jeu>/assets/Salut.fbx", "RigR15", "Salut"),
 #                    ensure_ascii=False, indent=1))
 #   m["verifier_animation"]("RigR15", "Salut")   # contrôles seuls, sans écrire de fichier
 # Repli si runpy est refusé : coller tout ce fichier puis l'appel dans le même code.

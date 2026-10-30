@@ -3,8 +3,12 @@
 *.rbxlx.lock
 # Graphify
 graphify-out/
+graphify-out.panel/
 # OS
 .DS_Store
 Thumbs.db
 # Réglages Claude Code personnels
 .claude/settings.local.json
+# Bytecode Python (py_compile des scripts Blender)
+__pycache__/
+*.pyc

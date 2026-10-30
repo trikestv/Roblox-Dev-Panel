@@ -471,7 +471,7 @@ function MeshDepuisDonnees.SuivreAncres(options: OptionsSuivi?): () -> ()
 		if not inst:IsDescendantOf(Workspace) then
 			return
 		end
-		local ancre: BasePart = inst
+		local ancre = inst :: BasePart
 		local nom = ancre:GetAttribute(MeshDepuisDonnees.ATTRIBUT)
 		if type(nom) ~= "string" then
 			avertir("attribut", `{ancre:GetFullName()} : attribut {MeshDepuisDonnees.ATTRIBUT} manquant`)
@@ -482,7 +482,7 @@ function MeshDepuisDonnees.SuivreAncres(options: OptionsSuivi?): () -> ()
 			avertir("module:" .. nom, `module de données {nom} introuvable dans {dossier:GetFullName()}`)
 			return
 		end
-		local module: ModuleScript = trouve
+		local module = trouve :: ModuleScript
 		local valeurEchelle = ancre:GetAttribute(MeshDepuisDonnees.ATTRIBUT_ECHELLE)
 		local echelle = if type(valeurEchelle) == "number" and valeurEchelle > 0 then valeurEchelle else 1
 		enCours[ancre] = true
@@ -492,11 +492,14 @@ function MeshDepuisDonnees.SuivreAncres(options: OptionsSuivi?): () -> ()
 				return require(module)
 			end)
 			if okRequire then
-				local part, raison = MeshDepuisDonnees.Construire(donnees, { Nom = nom .. "_Visuel", Echelle = echelle })
-				if part then
+				-- pcall : des données invalides lèvent une erreur (resoudre) ; sans lui, l'ancre resterait « en cours ».
+				local okConstruire, part, raison =
+					pcall(MeshDepuisDonnees.Construire, donnees, { Nom = nom .. "_Visuel", Echelle = echelle })
+				if okConstruire and part then
 					visuel = part
 				else
-					avertir("construire:" .. nom, `{nom} : {raison} (repli : {repli})`)
+					local cause = if okConstruire then raison else tostring(part)
+					avertir("construire:" .. nom, `{nom} : {cause} (repli : {repli})`)
 				end
 			else
 				avertir("require:" .. nom, `{nom} : require a échoué ({tostring(donnees)})`)

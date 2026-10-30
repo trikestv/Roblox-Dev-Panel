@@ -1,0 +1,9 @@
+{
+  "name": "roblox-dev-panel",
+  "version": "0.1.0",
+  "description": "Panneau Roblox Dev Panel à côté de la conversation : jeux, Studio, Blender, outils et actions rapides",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "trikestv"
+  }
+}

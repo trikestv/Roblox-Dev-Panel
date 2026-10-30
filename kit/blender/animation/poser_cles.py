@@ -231,7 +231,7 @@ def _images_completes(definition):
     if duree > dernier:
         finale = {}
         for image in images:
-            for partie, valeur in image.get("Poses", {}).items():
+            for partie, valeur in (image.get("Poses") or {}).items():
                 if definition.get("Boucle"):
                     finale.setdefault(partie, valeur)
                 else:
@@ -296,7 +296,7 @@ def poser_definition(nom_armature, definition, nom_action=None, fps=30, axes="au
 
     parties_animees = []
     for image in images:
-        for partie in image.get("Poses", {}):
+        for partie in (image.get("Poses") or {}):
             if partie not in parties_animees:
                 parties_animees.append(partie)
     sans_os = [p for p in parties_animees if p not in corr]
@@ -322,7 +322,7 @@ def poser_definition(nom_armature, definition, nom_action=None, fps=30, axes="au
         courbes_pos = [cb.fcurves.ensure(chemin + ".location", index=i, group_name=nom_os) for i in range(3)]
         precedent = None
         for image in images:
-            valeur = image.get("Poses", {}).get(partie)
+            valeur = (image.get("Poses") or {}).get(partie)
             if valeur is None:
                 continue
             basis = basis_depuis_pose(bone, _cframe_vers_matrice(valeur), s, e)
@@ -343,7 +343,7 @@ def poser_definition(nom_armature, definition, nom_action=None, fps=30, axes="au
 
     # LowerTorso : déplacement horizontal = animation qui n'est plus « sur place » (spec Roblox).
     for image in images:
-        valeur = image.get("Poses", {}).get("LowerTorso")
+        valeur = (image.get("Poses") or {}).get("LowerTorso")
         if valeur is not None:
             t = _cframe_vers_matrice(valeur).translation
             if abs(t.x) > 0.05 or abs(t.z) > 0.05:

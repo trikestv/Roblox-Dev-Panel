@@ -56,15 +56,21 @@ end
 
 -- Compte les triangles d'un mesh en le chargeant en EditableMesh FixedSize (cède ; permission requise).
 local function compterTriangles(contenu: Content): number?
+	local okCreation, em = pcall(function(): EditableMesh?
+		return AssetService:CreateEditableMeshAsync(contenu, { FixedSize = true })
+	end)
+	if not okCreation or em == nil then
+		return nil -- permission refusée, budget mémoire épuisé (nil) ou contenu invalide
+	end
+	local mesh = em :: EditableMesh
 	local ok, resultat = pcall(function(): number
-		local em = AssetService:CreateEditableMeshAsync(contenu, { FixedSize = true })
 		local total = 0
-		for _, face in em:GetFaces() do
-			total += if #em:GetFaceVertices(face) == 4 then 2 else 1
+		for _, face in mesh:GetFaces() do
+			total += if #mesh:GetFaceVertices(face) == 4 then 2 else 1
 		end
-		em:Destroy()
 		return total
 	end)
+	mesh:Destroy() -- libère la mémoire tout de suite, même après une erreur [EditableMesh.yaml Destroy]
 	if ok and type(resultat) == "number" then
 		return resultat
 	end

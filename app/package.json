@@ -1,0 +1,81 @@
+{
+  "name": "roblox-dev-panel",
+  "productName": "Roblox Dev Panel",
+  "version": "0.1.0",
+  "description": "Panel de développement Roblox piloté par Claude Code : terminal Claude, carte du code (Graphify), jeux, état de Studio et Blender.",
+  "author": "trikestv",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/xterm": "6.0.0",
+    "node-pty": "1.1.0",
+    "vis-network": "9.1.6"
+  },
+  "devDependencies": {
+    "electron": "44.10.0",
+    "electron-builder": "26.17.0"
+  },
+  "build": {
+    "appId": "io.github.trikestv.robloxdevpanel",
+    "productName": "Roblox Dev Panel",
+    "copyright": "trikestv",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "package.json",
+      "!**/*.pdb",
+      "!node_modules/node-pty/deps/**",
+      "!node_modules/node-pty/third_party/**",
+      "!node_modules/node-pty/src/**",
+      "!node_modules/node-pty/prebuilds/darwin-*/**",
+      "!node_modules/node-pty/prebuilds/win32-arm64/**",
+      "!node_modules/**/*.map",
+      "!node_modules/@xterm/*/src/**",
+      "!node_modules/vis-network/{dist,esnext,peer,declarations,styles}/**",
+      "!node_modules/vis-network/standalone/esm/**",
+      "!node_modules/vis-network/standalone/umd/vis-network.js"
+    ],
+    "asar": false,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Roblox Dev Panel",
+      "artifactName": "Roblox-Dev-Panel-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Roblox-Dev-Panel-Portable-${version}.${ext}"
+    }
+  }
+}

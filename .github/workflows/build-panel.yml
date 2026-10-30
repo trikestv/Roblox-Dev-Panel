@@ -1,0 +1,116 @@
+name: Application Windows
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - ".github/workflows/build-panel.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-panel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build .exe (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    defaults:
+      run:
+        working-directory: app
+        shell: pwsh
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      # Pas de package-lock.json : npm install (npm ci l'exige).
+      - name: Installer les dépendances
+        run: |
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node -e "for (const p of ['electron', 'electron-builder', 'node-pty', '@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links', 'vis-network']) console.log(p, JSON.parse(require('fs').readFileSync('node_modules/' + p + '/package.json', 'utf8')).version)"
+
+      - name: Vérifier la syntaxe et node-pty (sous Node)
+        run: |
+          foreach ($f in 'main.js', 'preload.js', 'renderer/renderer.js') {
+            node --check $f
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          # node-pty fournit des binaires N-API précompilés : aucune compilation.
+          foreach ($f in 'conpty.node', 'conpty_console_list.node', 'pty.node', 'winpty-agent.exe', 'winpty.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe') {
+            if (-not (Test-Path "node_modules/node-pty/prebuilds/win32-x64/$f")) { Write-Error "Binaire node-pty absent : $f"; exit 1 }
+          }
+          node -e "const p = require('node-pty').spawn('cmd.exe', ['/c', 'echo pty-ok'], { cols: 80, rows: 24 }); let o = ''; p.onData((d) => { o += d; }); p.onExit(() => { console.log(o.includes('pty-ok') ? 'node-pty OK' : 'Sortie inattendue : ' + o); process.exit(0); }); setTimeout(() => { console.log('node-pty : délai dépassé (non bloquant)'); process.exit(0); }, 15000);"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Construire l'installateur et la version portable
+        run: |
+          npx electron-builder --win --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Vérifier le contenu
+        run: |
+          $base = 'dist/win-unpacked/resources/app'
+          $fichiers = @(
+            'main.js', 'preload.js', 'package.json', 'renderer/index.html', 'renderer/renderer.js', 'renderer/styles.css',
+            'node_modules/@xterm/xterm/lib/xterm.js', 'node_modules/@xterm/xterm/css/xterm.css',
+            'node_modules/@xterm/addon-fit/lib/addon-fit.js', 'node_modules/@xterm/addon-web-links/lib/addon-web-links.js',
+            'node_modules/node-pty/lib/index.js', 'node_modules/node-pty/lib/worker/conoutSocketWorker.js',
+            'node_modules/node-pty/lib/conpty_console_list_agent.js',
+            'node_modules/node-pty/prebuilds/win32-x64/conpty.node', 'node_modules/node-pty/prebuilds/win32-x64/conpty_console_list.node',
+            'node_modules/node-pty/prebuilds/win32-x64/pty.node', 'node_modules/node-pty/prebuilds/win32-x64/winpty-agent.exe',
+            'node_modules/vis-network/standalone/umd/vis-network.min.js'
+          )
+          foreach ($f in $fichiers) {
+            if (-not (Test-Path (Join-Path $base $f))) { Write-Error "Absent du paquet : $f"; exit 1 }
+          }
+          # vis-network servi par carte:// à la place d'unpkg : même fichier que l'empreinte SRI de graphify.export.to_html.
+          $vis = (Resolve-Path (Join-Path $base 'node_modules/vis-network/standalone/umd/vis-network.min.js')).Path
+          $sha = [System.Security.Cryptography.SHA384]::Create()
+          $empreinte = [Convert]::ToBase64String($sha.ComputeHash([System.IO.File]::ReadAllBytes($vis)))
+          if ($empreinte -ne 'Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1') { Write-Error "vis-network.min.js inattendu (sha384 $empreinte)"; exit 1 }
+          Write-Output "vis-network.min.js OK ($((Get-Item $vis).Length) octets)"
+          if (-not (Test-Path 'dist/win-unpacked/Roblox Dev Panel.exe')) { Write-Error 'Exécutable absent : dist/win-unpacked/Roblox Dev Panel.exe'; exit 1 }
+          $exes = Get-ChildItem dist -Filter 'Roblox-Dev-Panel-*.exe'
+          $exes | Format-Table Name, Length
+          if (-not ($exes | Where-Object Name -like 'Roblox-Dev-Panel-Setup-*')) { Write-Error 'Installateur Setup absent'; exit 1 }
+          if (-not ($exes | Where-Object Name -like 'Roblox-Dev-Panel-Portable-*')) { Write-Error 'Version Portable absente'; exit 1 }
+
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Roblox-Dev-Panel-Windows
+          path: app/dist/Roblox-Dev-Panel-*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      # Lance l'app empaquetée : node-pty dans Electron (ConPTY, accents, arrêt),
+      # chargement de xterm sous la CSP, tasklist, schéma carte:// (vis-network local, refus hors dossier). Après l'artefact, pour qu'il reste téléchargeable.
+      - name: Autotest de l'application empaquetée
+        run: |
+          $rapport = Join-Path $env:RUNNER_TEMP 'autotest-panel.json'
+          $env:RDP_AUTOTEST = $rapport
+          $exe = (Resolve-Path 'dist/win-unpacked/Roblox Dev Panel.exe').Path
+          $p = Start-Process -FilePath $exe -PassThru
+          $null = $p.Handle # sans cela, ExitCode peut rester vide
+          if (-not $p.WaitForExit(150000)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Write-Error "L'application n'a pas quitté en 150 s"
+            exit 1
+          }
+          if (-not (Test-Path $rapport)) { Write-Error "Rapport d'autotest absent (code $($p.ExitCode))"; exit 1 }
+          Get-Content $rapport -Encoding utf8
+          if ($p.ExitCode -ne 0) { Write-Error "Autotest en échec (code $($p.ExitCode))"; exit 1 }
+          Write-Output 'Autotest OK'
