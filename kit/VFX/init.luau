@@ -157,8 +157,12 @@ end
 	ou options.Duree. Cible hors Workspace : avertissement et poignée inerte (aucune erreur).
 ]]
 function VFX.Jouer(nom: NomRecette | string, cible: Cible, options: OptionsVFX?): Poignee
-	if RunService:IsServer() and not RunService:IsClient() and not RunService:IsEdit() then
-		error("VFX.Jouer : interdit côté serveur (effets répliqués à tous) ; valider puis appeler Reseau.Diffuser", 2)
+	-- IsRunning et non IsEdit : IsEdit exige une capacité plugin, un script de jeu y provoque une erreur (Studio 0.745).
+	if RunService:IsServer() and not RunService:IsClient() and RunService:IsRunning() then
+		error(
+			"VFX.Jouer : interdit côté serveur (effets répliqués à tous) ; valider puis appeler Reseau.Diffuser",
+			2
+		)
 	end
 	if typeof(nom) ~= "string" then
 		error("VFX.Jouer : nom de recette (string) attendu", 2)

@@ -145,7 +145,8 @@ local function optionsRecues(brut: any): OptionsVFX
 	local options: OptionsVFX = {}
 	if type(brut) == "table" then
 		local couleur = brut.Couleur
-		if typeof(couleur) == "ColorSequence" then
+		-- selene: allow(if_same_then_else)
+		if typeof(couleur) == "ColorSequence" then -- branches séparées : raffinement de type par typeof
 			options.Couleur = couleur
 		elseif typeof(couleur) == "Color3" and couleurValide(couleur) then
 			options.Couleur = couleur
@@ -201,7 +202,8 @@ end
 
 -- Serveur, en jeu : crée (ou retrouve) les deux remotes dans ReplicatedStorage. Idempotent.
 function Reseau.Initialiser(): ()
-	if not RunService:IsServer() or RunService:IsEdit() then
+	-- IsRunning et non IsEdit : IsEdit exige une capacité plugin, un script de jeu y provoque une erreur (Studio 0.745).
+	if not RunService:IsServer() or not RunService:IsRunning() then
 		error("Reseau.Initialiser : serveur en jeu uniquement (ni client, ni mode Edit)", 2)
 	end
 	if rapide == nil then
@@ -243,11 +245,14 @@ function Reseau.Diffuser(
 	options: OptionsVFX?,
 	diffusion: Diffusion?
 ): number
-	if not RunService:IsServer() or RunService:IsEdit() then
+	-- IsRunning et non IsEdit : IsEdit exige une capacité plugin, un script de jeu y provoque une erreur (Studio 0.745).
+	if not RunService:IsServer() or not RunService:IsRunning() then
 		error("Reseau.Diffuser : serveur en jeu uniquement", 2)
 	end
 	if typeof(nom) ~= "string" or not VFX.Existe(nom) then
-		warn(`[VFX] Reseau.Diffuser : recette inconnue du serveur « {tostring(nom)} » (VFX.Definir côté serveur aussi)`)
+		warn(
+			`[VFX] Reseau.Diffuser : recette inconnue du serveur « {tostring(nom)} » (VFX.Definir côté serveur aussi)`
+		)
 		return 0
 	end
 	local position = positionDe(cible)

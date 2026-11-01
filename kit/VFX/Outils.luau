@@ -87,7 +87,8 @@ function Outils.resoudre(cible: Cible, normale: Vector3?): Resolution?
 		elseif cible:IsA("Attachment") then
 			local parent = cible.Parent
 			local support: (BasePart | Attachment)? = nil
-			if parent and parent:IsA("BasePart") then
+			-- selene: allow(if_same_then_else)
+			if parent and parent:IsA("BasePart") then -- branches séparées : raffinement de type par IsA
 				support = parent
 			elseif parent and parent:IsA("Attachment") then
 				support = parent
@@ -204,6 +205,7 @@ local function restituer(instance: Instance, attribut: string): number?
 end
 
 local function figerUn(instance: Instance, fige: boolean)
+	-- selene: allow(if_same_then_else)
 	if instance:IsA("ParticleEmitter") then
 		if fige then
 			memoriser(instance, ATTRIBUT_TIMESCALE, instance.TimeScale)
