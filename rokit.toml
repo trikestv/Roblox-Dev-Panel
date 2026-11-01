@@ -1,4 +1,7 @@
-# Outils Luau du panel, installés par `rokit install` (versions vérifiées le 2026-10-30).
+# Outils Luau du panel, installés par `rokit install` (versions vérifiées le 2026-11-01).
 [tools]
 stylua = "JohnnyMorganz/StyLua@2.6.0"
 selene = "Kampfkarren/selene@0.32.0"
+lune = "lune-org/lune@0.11.1"
+rojo = "rojo-rbx/rojo@7.7.1"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
