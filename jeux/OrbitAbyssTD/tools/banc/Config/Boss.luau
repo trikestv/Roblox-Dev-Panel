@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma : 12 boss, 24 capacités LAC-10, seuils de PV à la place des intervalles (verdict LAC-10).
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 type Effet = Types.Effet
 type Capacite = Types.Capacite
 

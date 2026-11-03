@@ -21,7 +21,7 @@
 ## Références
 
 - `docs/CAHIER_DES_CHARGES.md` : la demande d'origine, complète et non modifiée. Elle fait foi pour le jeu, sauf les écarts acceptés dans `docs/DECISIONS.md` ; toute nouvelle divergence est tranchée avec l'utilisateur puis notée dans `NOTES.md`.
-- `docs/ARCHITECTURE.md`, `docs/SCHEMA_CONFIGS.md`, `docs/schema/` : la conception validée, à suivre. Son plan amendé (§12) remplace la section 5 du cahier.
+- `docs/ARCHITECTURE.md`, `docs/SCHEMA_CONFIGS.md`, `ReplicatedStorage/Noyau/Types.luau` : la conception validée, à suivre. Son plan amendé (§12) remplace la section 5 du cahier.
 - `docs/DECISIONS.md` : questions ouvertes, écarts au cahier, valeurs par défaut. `docs/audit/` : détail des constats cités (`ECO-`, `LAC-`, `MON-`, `CON-`).
 - `NOTES.md` : mémoire du jeu (état des systèmes, décisions, TODO), à lire en entier avant tout travail.
 - `CHANGELOG.md` : une entrée par mise à jour, avec sa ligne `graphify: OK`.

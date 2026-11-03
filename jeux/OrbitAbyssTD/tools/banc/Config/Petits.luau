@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma : petits modules regroupés ici pour aller vite ; un fichier par module dans le jeu.
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 
 local P = {}
 

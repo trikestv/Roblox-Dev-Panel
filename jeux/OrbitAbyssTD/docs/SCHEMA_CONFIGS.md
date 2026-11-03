@@ -1,10 +1,10 @@
 # OrbitAbyssTD : schéma des configs
 
-Proposition de l'étape 2, à valider. Types réels et compilés : `docs/schema/Types.luau`. Cas difficiles écrits dans ces types : `docs/schema/Exemples.luau`. Toutes les valeurs viennent du cahier ou de l'audit : **aucune n'a passé le simulateur**, l'étape 6 les ajustera.
+Conception de l'étape 2, validée par l'utilisateur le 2026-11-01. Types réels et compilés : `ReplicatedStorage/Noyau/Types.luau`. Cas difficiles écrits dans ces types : `tools/tests/config/Exemples.luau`, retirés à l'étape 6a. Toutes les valeurs viennent du cahier ou de l'audit : **aucune n'a passé le simulateur**, l'étape 6 les ajustera.
 
 ## 1. Conventions
 
-- **Emplacement** : `ReplicatedStorage/Config/`, `init.luau` avec enfants, pur. Tout y est lisible par les clients, donc aucun secret. Le noyau ne le requiert jamais : l'hôte lui passe une `Resolue`. Balayages et tests travaillent sur `Config.copier(cfg)`.
+- **Emplacement** : `ReplicatedStorage/Config/`, `init.luau` avec enfants, pur. Tout y est lisible par les clients, donc aucun secret. Le noyau ne le requiert jamais : l'hôte lui passe une `Resolue`. Balayages et tests travaillent sur `Config.copier(cfg)`, regelée par `Config.geler` avant `Validation` (A4).
 - **Échelle** : fiches à l'échelle Monde 1. `Regles.champsAFacteur` liste 8 champs (`degats`, `taux`, `valeur`, `pvUnite`, `dpsUnite`, `dpsContact`, `armure`, `pvBase`), appliqués une seule fois par `Stats.affiche`, à l'affichage. Tout champ d'effet est classé, avec ou sans facteur. Aucun champ monétaire n'a de facteur : `taux` est le seul DoT, en dégâts/s, les intérêts de la Banque s'écrivent `pct` (E2).
 - **PV et prime** : `pv0 = ceil(pvBase ÷ diviseurEssaim × multDifficulté × 1,11^(v-1) × k(N)) × multPV`, multPV valant 1, 3 (mini-boss) ou 6 (boss) ; `prime = ceil(pv0 ÷ 5)`, part `ceil(prime ÷ N)`.
 - **Niveaux** : `ParNiveau` vaut un nombre ou une table d'une valeur par niveau, l'index 1 étant le niveau 0.
@@ -13,11 +13,11 @@ Proposition de l'étape 2, à valider. Types réels et compilés : `docs/schema/
 - **Déterminisme** : ce qui pèse sur la simulation est une liste. Sous Lune, le même littéral écrit dans deux ordres donne `bhfgadec` puis `habgedfc` avec `pairs`. `Tranche.poids` n'est donc pas un dictionnaire.
 - **Couleurs** : chaînes `#RRGGBB`, car `Color3` n'existe pas sous Lune.
 - **`contenu`** : `prototype` (cardinalités et références D3, D6, D7 en alerte, étapes 3 à 5), `lancement` (égalité avec le cahier), `extension` (minimums, pour ajouter du contenu ensuite).
-- **Modules à venir** : avant l'étape de son module, `Config/init` pose un bouchon vide à sa clé. Le type `Config` reste complet, et le contrôle de la section s'active avec le module.
+- **Modules à venir** : avant l'étape de son module, `Config/init` pose un bouchon vide à sa clé. Le type `Config` reste complet, et le contrôle de la section s'active avec le module. `Validation` signale chaque bouchon par une alerte `S0`, dans tous les modes de `contenu` : une section non contrôlée reste visible.
 
 ## 2. Modules
 
-Tous les chemins sont sous `ReplicatedStorage/Config/`. `Config/init` expose le type racine `Config`, réuni par `Types.luau`.
+Tous les chemins sont sous `ReplicatedStorage/Config/`. `Config/init` expose le type racine `Config`, réuni par `Noyau/Types`.
 
 | Module | Type | Contenu | Bouton | Étape |
 |---|---|---|---|---|
@@ -284,7 +284,7 @@ cauchemar = { id = "cauchemar", rang = 4, vagues = 40, multPV = 3.5, multVitesse
 | `musique`, `sonAmbiance` | `SonId` | |
 | `decor` | string | Nom du Model dans `Assets/<monde>/Decors` |
 
-Exemple complet : `fosseAbyssale` dans `Exemples.luau`.
+Exemple complet : `fosseAbyssale` dans `tools/tests/config/Exemples.luau`.
 
 ### 4.11 `ProfilVagues`
 
@@ -696,7 +696,7 @@ Quatre extensions chiffrées sur copie, 11 lignes de types et 4 de `Validation`,
 
 - `Types.luau` et `Exemples.luau` : StyLua, Selene, luau-lsp `--platform=standard` en `--!strict`, 0 erreur. 6 fautes injectées dans une copie (rareté hors union, nombre en chaîne, verbe inconnu, champ absent, loi incomplète, rang en chaîne) : 6 refus.
 - `Exemples.luau` chargé sous Lune, contrôles rejoués dessus : ids, `ParNiveau`, $/DPS, `contres` prouvés, seuils, 302 cellules posables, chemin de 308 studs, transit réel de 30,3 s, courants compris, sur 41,6 % du chemin, tranches, vagues spéciales.
-- Banc complet, `tools/banc/lancer.luau`, copie de `Types.luau` identique au livrable, contrôles de §7 écrits : 19 gabarits, 27 fiches, 57 tours, 24 mobs, 12 boss, 12 sous-maps. 0 erreur, 0 alerte, 108 mutations sur 108 refusées, luau-lsp strict 0 erreur. Passe aussi avec 4 bons, 12 bons, 51 produits et 51 passes, et en `extension` avec une 20e tour, un 20e gabarit et une 13e map. Géométrie du banc abstraite : la spirale réelle d'Horizon, 316,8 studs, donne 26,0 s et sera refusée par F2 tant que l'étape 6a n'aura pas recalé le rayon de LAC-18 ou porté le chemin à environ 370 studs, au-delà des 340 de LAC-30.
+- Banc complet, `tools/banc/lancer.luau`, qui lit `Noyau/Types` sans copie depuis l'étape 3, contrôles de §7 écrits : 19 gabarits, 27 fiches, 57 tours, 24 mobs, 12 boss, 12 sous-maps. 0 erreur, 0 alerte, 108 mutations sur 108 refusées, luau-lsp strict 0 erreur. Passe aussi avec 4 bons, 12 bons, 51 produits et 51 passes, et en `extension` avec une 20e tour, un 20e gabarit et une 13e map. Géométrie du banc abstraite : la spirale réelle d'Horizon, 316,8 studs, donne 26,0 s et sera refusée par F2 tant que l'étape 6a n'aura pas recalé le rayon de LAC-18 ou porté le chemin à environ 370 studs, au-delà des 340 de LAC-30.
 - Erreurs volontaires de la critique rejouées sur ce banc : combinaisons d'effets 24 refusées sur 25, bornes 24 sur 24, gabarits 21 sur 21, ID inexistants 35 sur 39, unicité 4 sur 6. Le reste est sans objet : icône, décor, portail, ciel, contrôlés à partir de l'étape 7 ; boss en `periode` et `maxParJoueur` générique, désormais pris en charge ; `gelCinematiqueS`, supprimé.
 - $/DPS minimum, plancher 35 : Légendaire 36,7, Rapide 37,9, Starter et Zone 41,3, Chaîne 45,1, Lourde et Anti-air 45,9, Sniper 64,3. Avec plafond d'écart : 35,3, 35,1, 35,9.
 - Le mode strict ne refuse pas un champ en trop hors union (`varainte` passe avec les deux solveurs). Sur `Effet`, une union, le résultat dépend du solveur : le solveur par défaut refuse `rayonn` dans `valeurs`, V2 l'accepte et refuse à l'inverse `bouclierr` dans `contres`. Chacun attrape 22 cas sur 31, pas tout à fait les mêmes. A3, E2 et D1 restent obligatoires quel que soit le solveur, avec des champs obligatoires partout où c'est possible.

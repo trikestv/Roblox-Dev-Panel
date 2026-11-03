@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma (scratchpad) : 19 gabarits, 27 fiches, perks N3, ultimes N5, langage d'effets de moteur.md §8.
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 type Fiche = Types.Fiche
 type Effet = Types.Effet
 

@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma : assemble, indexe et gèle. Ne lance jamais Validation : c'est au point d'entrée de le faire.
-local Types = require("@self/Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 local Gabarits = require("@self/Gabarits")
 local Mobs = require("@self/Mobs")
 local Boss = require("@self/Boss")

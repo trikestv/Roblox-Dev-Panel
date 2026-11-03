@@ -1,6 +1,6 @@
 # OrbitAbyssTD : architecture
 
-Proposition de l'étape 2, à valider. Aucun code de jeu n'existe encore. Le cahier (`docs/CAHIER_DES_CHARGES.md`) fait foi ; ses écarts et les questions ouvertes sont dans `docs/DECISIONS.md`, le schéma des données dans `docs/SCHEMA_CONFIGS.md`, les types réels dans `docs/schema/Types.luau`.
+Conception de l'étape 2, validée par l'utilisateur le 2026-11-01. Le cahier (`docs/CAHIER_DES_CHARGES.md`) fait foi ; ses écarts et les questions ouvertes sont dans `docs/DECISIONS.md`, le schéma des données dans `docs/SCHEMA_CONFIGS.md`, les types réels dans `ReplicatedStorage/Noyau/Types.luau`.
 
 Repères : `l.N` = ligne du cahier ; `Q1` à `Q14` = questions de `DECISIONS.md` ; `ECO-`, `LAC-`, `MON-`, `CON-`, `CONX-`, `OUB-` = constats d'audit, verdict du sceptique appliqué : index dans `docs/audit/audit_index.md`, détail par id dans `docs/audit/audit.json`, faits vérifiés dans Studio, qui priment, dans `docs/audit/CORRECTIONS.md`.
 
@@ -32,7 +32,7 @@ jeux/OrbitAbyssTD/
   OrbitAbyssTD.rbxlx            seule copie de ServerStorage.Assets et des réglages de place
   default.project.json          sourcemap Rojo pour luau-lsp, jamais de rojo serve
   .gitattributes                *.luau eol=lf, sinon StyLua voit tous les fichiers en écart
-  .luaurc [3]                   alias game="." : @game/... résolu sous Lune et par luau-lsp
+  .luaurc [3]                   alias game="./" : @game/... résolu sous Lune et par luau-lsp ; un "." nu, Lune le lit depuis le cwd
   .graphifyignore               assets/, balance/, docs/, tools/banc/, NOTES.md, CHANGELOG.md, CLAUDE.md (CON-21)
   docs/
     CAHIER_DES_CHARGES.md       la demande, non modifiée
@@ -40,8 +40,6 @@ jeux/OrbitAbyssTD/
     SCHEMA_CONFIGS.md           modules de config, types, Validation
     DECISIONS.md                questions, écarts, valeurs par défaut
     audit/                      audit_index.md, audit.json (125 constats, cartes), CORRECTIONS.md (faits Studio) : résout les ids cités
-    schema/Types.luau           contrat de l'étape 2 ; déplacé à l'étape 3 vers ReplicatedStorage/Noyau/Types.luau
-    schema/Exemples.luau        cas difficiles ; déplacé à l'étape 3 vers tools/tests/config/, retiré à 6a
   balance/report.md [6b]        rapport exigé par l.165, avec les lectures des critères
   assets/                       hors Script Sync
     recettes/ [7]               briques.py et une recette déclarative par lot, au-dessus du Constructeur (CON-3)
@@ -50,11 +48,16 @@ jeux/OrbitAbyssTD/
     sons/ [7]                   WAV de synthèse, seulement si le Creator Store ne suffit pas (CON-4)
   tools/                        hors Script Sync
     banc/                       archive de l'étape 2, hors jeu : Config (57 tours, 12 sous-maps), Validation, Stats, lancer.luau,
-                                proto/ (moteur, rng, bench de §4.10). Base de Validation et des entrées de config à l'étape 3
+                                proto/ (moteur, rng, bench de §4.10). Lit Noyau/Types, sans copie. Ses valeurs sont figées :
+                                à l'étape 3, jeu de données complet de tests/config/banc, jusqu'à la config en lancement (6a)
     valider_config.luau [3]     lune run : Validation, code de sortie 1 si erreur
     balance_sim/ [6b]           lancer.luau (entrée), Bot.luau, Criteres.luau, Rapport.luau
-    tests/ [3]                  lancer.luau, purete.luau (identifiants et boucles interdits dans Noyau/) ; noyau/, config/,
-                                protocole/, serveur/ (Valider, Recompenses, Migrations, Recus, Session)
+    tests/ [3]                  lancer.luau, Aide, purete.luau (identifiants interdits dans Noyau/ et Config/, boucles dans
+                                Noyau/) ; config/ (Exemples, retiré à 6a, Mutations, banc, reelle, negatif, cas_difficiles),
+                                noyau/, protocole/ (aller_retour, charge, traduction), serveur/ (Valider, Seau, Mode, rejeu,
+                                coquille : Main sur de faux services ; Recompenses, Migrations, Recus, Session),
+                                client/ (horloge, intentions, silhouettes, miroir : le vrai Miroir sur les paquets de la vraie
+                                Diffusion ; coquille : Main.local et toute la chaîne, Parts de @lune/roblox)
     studio/                     scripts passés à execute_luau : Stress [4] (porte 1), ControleMap (map contre config),
                                 ControleManifeste (lots importés), BancEcoute (CON-4) [7]
   ServerScriptService/
@@ -63,7 +66,7 @@ jeux/OrbitAbyssTD/
       Mode [3]                  hub ou partie, publié par workspace:SetAttribute("Mode")
       Environnement [3]         GameId vers préfixe de store, IDs, adaptateurs réels ou bouchons (OUB-4)
       Diffusion [3]             seul créateur des remotes S→C, lots, snapshot
-      DebugStudio [3]           BindableFunction : sauter vague, cash, lire l'état (CON-12), Studio seulement
+      DebugStudio [3]           BindableFunction : sauter vague, cash, lire l'état, avancer, rejouer une graine (CON-12), Studio seulement
       ChargeurMonde [7]         copie par tranches ServerStorage vers AssetsPartie et Workspace (CONX-1)
       Ambiance [7]              Lighting de la sous-map au chargement (l.48, LAC-44)
       Intentions/ [3]           init : seul OnServerEvent. Valider, Seau : purs, testés sous Lune (MON-11)
@@ -358,7 +361,7 @@ Mesures du prototype, Lune 0.11.1 sur ce PC, sans dispatch d'effets ni unités :
 
 Règle : changement d'état = fiable ; valeur périodique auto-réparée = non fiable.
 
-**Lot fiable** : `u32 tick`, puis familles `u8 op, u8 n, n × enregistrement`, coalescées par lot.
+**Lot fiable** : `u32 tick`, puis familles `u8 op, u8 n, n × enregistrement`, coalescées par lot. Au-delà de 255 enregistrements, une famille se coupe en deux familles de même op. Écriture dans cet ordre, ce qui crée avant ce qui retire : VAGUE, SPAWN, INVOQUE, TOUR, UNITE, STATUT, CIBLE, CAPACITE, MECANIQUE, MORT, VIES, REFUS, HORLOGE, FIN ; ordre du journal dans une famille. `Protocole.traduire` fait passer le journal aux messages, sans Roblox. Toute valeur est bornée à son champ à l'écriture. Abscisses en u16 au 1/64 de stud.
 
 | Op | Octets | Enregistrement |
 |---|---|---|
@@ -367,30 +370,30 @@ Règle : changement d'état = fiable ; valeur périodique auto-réparée = non f
 | MORT | 3 | u16 id, u8 cause (kill, fuite) |
 | STATUT | 5 | u16 id, u8 masque, u8 ralenti %, u8 durée en dixièmes de s |
 | CIBLE | 4 | u16 tid, u16 id : « T vise C », le client rejoue à la cadence (CON-9) |
-| TOUR | 3 à 7 | u16 tid, u8 quoi, puis selon le cas : joueur, iDeck, cx, cz, niveau, mode |
+| TOUR | 3 à 7 | u16 tid, u8 quoi, puis selon le cas : joueur (rang du snapshot), iDeck, cx, cz, niveau, mode |
 | UNITE | 7 ou 9 | u16 id, u16 tid, u8 quoi (nait, bloque, fin), u16 s, puis u16 idEnnemi si `bloque` |
-| VAGUE | 5 | u8 vague, u8 phase, u16 fin en pas relatifs, u8 corps |
+| VAGUE | 5 | u8 vague, u8 phase, u16 fin en pas relatifs (0 = sans échéance), u8 corps |
 | VIES | 3 | u16 vies, u8 perdues |
 | CAPACITE | 4 | u8 capacité, u8 genre de source (boss, tour), u16 id de la source |
 | MECANIQUE | 3 | u8 quoi, u16 zone |
 | REFUS | 3 | u16 idRequete, u8 raison |
-| HORLOGE | 14 | u32 tick, f64 `GetServerTimeNow`, u8 vitesse et gel, à chaque changement |
+| HORLOGE | 14 | u32 tick, f64 `GetServerTimeNow`, u8 vitesse, u8 gel, à chaque changement et juste après un snapshot |
 | FIN | 4 | u8 victoire, u8 vague, u8 vies, u8 cause |
 
-**Non fiable** :
+**Non fiable**, `u8 genre` en tête :
 
-- COMPTEURS 4 Hz : u32 tick, cash par joueur, parts de PV et de bouclier du boss en u16 (`round(65535 × pv / pvMax)`), n ≤ 40 × (u16 id, u16 dégâts agrégés 0,25 s). 187 o. Le client n'a pas besoin de `pvMax`, inconnu de lui en coop, et le champ ne déborde pas si Q7 monte le multiplicateur.
-- RESYNC 1 Hz : u32 tick, n × (u16 id, u16 s quantifié). 805 o pour 200 ennemis. Tranches de 200 entrées maximum : unités alliées en plus, bit 15 de l'id.
+- COMPTEURS 4 Hz : u32 tick, u8 n, cash par joueur en u32, parts de PV et de bouclier du boss en u16 (`round(65535 × pv / pvMax)`), u8 n, n ≤ 40 × (u16 id, u16 dégâts agrégés 0,25 s). 187 o. Le client n'a pas besoin de `pvMax`, inconnu de lui en coop, et le champ ne déborde pas si Q7 monte le multiplicateur.
+- RESYNC 1 Hz : u32 tick, n × (u16 id, u16 s quantifié), n déduit de la taille. 805 o pour 200 ennemis. Tranches de 200 entrées maximum : unités alliées en plus, bit 15 de l'id. Une tranche part même vide : son tick recale le client.
 
-**Snapshot** : 3,1 Ko pour 80 tours et 200 ennemis, graine comprise, sur `Partie`, en réponse à `Arrivee`. Tous les clients démarrent par lui, arrivants tardifs compris. `Diffusion` n'envoie les lots qu'aux joueurs arrivés, sinon la file du RemoteEvent, bornée, déborde chez un client sans handler. Lots de tick antérieur ignorés ; RemoteEvent ordonnés entre instances, décodeurs sans yield.
+**Snapshot** : 3,1 Ko pour 80 tours et 200 ennemis, graine comprise, sur `Partie`, en réponse à `Arrivee` : un lot à une seule famille `INSTANTANE`, suivi d'un lot HORLOGE au seul joueur, car il ne porte pas de temps serveur. Le lot en cours part avant lui : tout ce qui précède y est déjà. Une seconde `Arrivee` du même joueur est sans effet. Tous les clients démarrent par lui, arrivants tardifs compris. `Diffusion` n'envoie les lots qu'aux joueurs arrivés, sinon la file du RemoteEvent, bornée, déborde chez un client sans handler. Lots de tick antérieur ignorés ; RemoteEvent ordonnés entre instances, décodeurs sans yield.
 
-**Pose client** : `s += Mouvement.vitesse(ennemi, masques, n) × dtSim` à chaque image, même fonction que le serveur (`EnnemiMouvement`), `Noyau/Mouvement` et `Noyau/Chemin` partagés. `Miroir` tient ce qu'elle lit : ralenti daté par STATUT ; masques recalculés par `Effets.masques(toursVues, resolue)` à chaque op TOUR, fonction pure sans `Etat`, appelée aussi par le serveur ; blocage par UNITE `bloque` et son `idEnnemi` ; accélération d'un boss déduite de CAPACITE et de la config, sans octet de plus. RESYNC corrige en 0,25 s lissées ce qui reste. Tick estimé : ancre + `(GetServerTimeNow − t0) × vitesse / 0,05`.
+**Pose client** : `s += Mouvement.vitesse(ennemi, masques, n) × dtSim` à chaque image, même fonction que le serveur (`EnnemiMouvement`), `Noyau/Mouvement` et `Noyau/Chemin` partagés. `Miroir` tient ce qu'elle lit : ralenti daté par STATUT ; masques recalculés par `Effets.masques(toursVues, resolue)` à chaque op TOUR, fonction pure sans `Etat`, appelée aussi par le serveur ; blocage par UNITE `bloque` et son `idEnnemi` ; accélération d'un boss déduite de CAPACITE et de la config, sans octet de plus. RESYNC corrige en 0,25 s lissées ce qui reste. Un ennemi arrivé à la sortie y attend sa MORT : seul le serveur décide d'une fuite. Tick estimé : ancre + `(GetServerTimeNow − t0) × vitesse / 0,05`. HORLOGE pose l'ancre ; entre deux, le tick de chaque paquet la recale, si le client est en retard sur lui ou en avance de plus de 0,3 s réelle, car un serveur à la peine perd des pas sans rien envoyer (accumulateur plafonné de `Systemes/Partie`). FIN l'arrête au tick du lot.
 
 **Débit calculé** par client, vrais `buffer` sous Lune, surcoût par Fire 9 à 30 o (non documenté), sans compression moteur : typique ×1, 1,2 à 1,5 Ko/s ; pire cas ×1, 2,5 à 2,8 ; pire cas ×3, 3,9 à 4,2. Cible ~3 Ko/s tenue à ×1. Mesure réelle à la porte 1 : `Stats.DataReceiveKbps`, Network Simulator pour les pertes.
 
 ## 6. Intentions
 
-`Systemes/Intentions` crée `Intention` et seul connecte `OnServerEvent` (MON-11, LAC-42). Les remotes S→C sont créées par `Diffusion`. Schémas dans `Config/Intentions`. Pipeline commun : seau global (10/s partie, 2/s hub), `idRequete` entier de 0 à 65535, sinon ignoré, seau par intention, nom connu, mode (`partie`, `hub` ou `tous`), arité, types, nombres finis par `x == x and x ~= math.huge and x ~= -math.huge`, forme de `Kit/VFX/Outils.fini` (Selene refuse `math.isfinite`), bornes en forme positive `not (x >= a and x <= b)`, entiers, chaîne ≤ 32 + `utf8.len`, enum, résolution vers Config, puis validation d'état chez le propriétaire. Dépassement : ignoré, compté, sans kick. Le profil ne reçoit que des ids de config, jamais la chaîne du client. `idRequete` suit la commande jusqu'à `Evenement.refus`, puis l'op REFUS : non contrôlé, il ferait lever `writeu16` dans `Diffusion` et couperait le lot de tous les joueurs.
+`Systemes/Intentions` crée `Intention` et seul connecte `OnServerEvent` (MON-11, LAC-42). Les remotes S→C sont créées par `Diffusion`. Schémas dans `Config/Intentions`. Pipeline commun : seau global (10/s partie, 2/s hub), `idRequete` entier de 0 à 65535, sinon ignoré, nom connu, seau par intention (dans cet ordre : un nom du client ne crée jamais de seau), mode (`partie`, `hub` ou `tous`), arité, types, nombres finis par `x == x and x ~= math.huge and x ~= -math.huge`, forme de `Kit/VFX/Outils.fini` (Selene refuse `math.isfinite`), bornes en forme positive `not (x >= a and x <= b)`, entiers, chaîne ≤ 32 + `utf8.len`, enum, résolution vers Config, puis validation d'état chez le propriétaire. Dépassement : ignoré, compté, sans kick. Le profil ne reçoit que des ids de config, jamais la chaîne du client. `idRequete` suit la commande jusqu'à `Evenement.refus`, puis l'op REFUS : non contrôlé, il ferait lever `writeu16` dans `Diffusion` et couperait le lot de tous les joueurs.
 
 | Intention | Arguments | Seau (rafale, /s) | Traitée par |
 |---|---|---|---|
@@ -476,10 +479,10 @@ Serveur, `Main.server.luau` :
 2. `Mode.Determiner()` : partie si `game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0`, sinon hub. En Studio, `Config/Debug.mode` prime. Résultat publié par `workspace:SetAttribute("Mode", …)`, car `PrivateServerId` est `NotReplicated`.
 3. `Validation.verifier(Config)` : en cas d'erreur, journal, `Recus.Pret` jamais appelé, parties fermées.
 4. `Diffusion`, `Intentions`, `Profil` (`BindToClose`), `Passes`, dans les deux modes.
-5. Hub : clone `Assets.Hub`, ambiance et sons de `Config/Hub`. Partie : `Arrivee`, `ChargeurMonde`, ambiance. Dans les deux modes, `LoadCharacterAsync` par joueur et à nouveau sur `Humanoid.Died`, `CharacterAutoLoads` étant coupé ; en partie, le personnage apparaît à `SousMap.departJoueurs` (Q3).
+5. Hub : clone `Assets.Hub`, ambiance et sons de `Config/Hub`. Partie : `Arrivee`, `ChargeurMonde`, ambiance. Dans les deux modes, `LoadCharacterAsync` par joueur et à nouveau sur `Humanoid.Died`, `CharacterAutoLoads` étant coupé par `Main`, avant tout `require` ; en partie, le personnage apparaît à `SousMap.departJoueurs` (Q3).
 6. `Recus.Pret(dependances)` libère les reçus en attente.
 
-Réglages de place, par `execute_luau` en Edit après le OK, sinon à la main : `CharacterAutoLoads = false`, `StreamingEnabled = false` (une seule scène dans Workspace, aucun foyer à gérer ; vrai par défaut dans cette place), `LightingStyle = Realistic` et `PrioritizeLightingQuality = true`, à confirmer par capture (E13), `ScreenOrientation`.
+Réglages de place, par `execute_luau` en Edit après le OK, sinon à la main : `StreamingEnabled = false` (une seule scène dans Workspace, aucun foyer à gérer ; vrai par défaut dans cette place), `LightingStyle = Realistic` et `PrioritizeLightingQuality = true`, à confirmer par capture (E13), `ScreenOrientation = LandscapeSensor` (convention du skill `ui-studio`).
 
 Client : un LocalScript hors ReplicatedFirst ne tourne qu'après le chargement, les `require` par chaîne y sont sûrs. `Main.local` attend l'attribut `Mode`. ModePartie : écran de chargement, attribut `Pret` = n puis attente de `#AssetsPartie:GetDescendants() >= n`, avec délai et retour au hub, préchargement, remotes, `Arrivee`, snapshot, HUD.
 
@@ -507,11 +510,11 @@ Coût calculé : `GetRangeAsync` compte les éléments rendus, 1 au minimum, soi
 
 ## 9. Rendu client
 
-**Chargement** (CONX-1). Le hub ne réplique que `Assets.Hub`. En partie, `ChargeurMonde` copie par tranches decks, unités des Invocateurs (`<id>_unite`), mobs des vagues et boss vers `AssetsPartie`, décor nommé vers Workspace, puis pose `SetAttribute("Pret", n)`, n étant le nombre de descendants copiés : la doc ne garantit pas l'ordre de réplication entre objets et attribut. Le client précharge deck et boss. Conséquence : aucun modèle au hub, donc icônes Deck et Boutique par atlas, sans ViewportFrame.
+**Chargement** (CONX-1). Le hub ne réplique que `Assets.Hub`. En partie, `ChargeurMonde` copie par tranches decks, unités des Invocateurs (`<id>_unite`), mobs des vagues et boss vers `AssetsPartie`, décor nommé vers Workspace, puis pose `SetAttribute("Pret", n)` sur `AssetsPartie`, n étant le nombre de descendants copiés : la doc ne garantit pas l'ordre de réplication entre objets et attribut. Jusqu'à l'étape 7, `Systemes/Partie` crée le dossier vide avec `Pret = 0`. Le client précharge deck et boss. Conséquence : aucun modèle au hub, donc icônes Deck et Boutique par atlas, sans ViewportFrame.
 
 **Instances.** Serveur sans instance d'ennemi ni de tour. Tours rendues aussi par le client : même pool, skin résolu par `visuel(tourId, niveau, skinId)`, visée sans conflit de réplication. Jusqu'à l'étape 6, `Silhouettes` construit les Parts depuis les données ; `Visuels` masque le passage aux assets.
 
-**Pool.** `PoolModeles` précrée par sous-map des parts ancrées, sans collision ni requête, parquées loin ; `BulkMoveTo` en `FireCFrameChanged`.
+**Pool.** `PoolModeles` précrée par sous-map des parts ancrées, sans collision ni requête, parquées loin ; `BulkMoveTo` en `FireCFrameChanged`. `Visuels.besoins` compte `corpsBase + corpsParVague × vagues` exemplaires par mob, 1 mini-boss, 1 boss ; une réserve à sec clone plutôt que de laisser un ennemi invisible.
 
 **Caméras** (Q3). Deux modes au choix de chaque joueur, par un bouton du HUD de 44 px au moins, ou la touche de `Config/Camera` au clavier. `orbitale` : bornée à la grille, personnage immobile. `avatar` : caméra Roblox par défaut, personnage libre. Le personnage existe dans les deux modes, pour une bascule immédiate. Le choix reste côté client, mémorisé dans `Profil.reglages.camera` ; l'envoi de `Reglages` attend 5 s sans changement. Le placement passe par le même `Placement` et ne dépend jamais de la position de l'avatar. Le noyau ignore les avatars : un personnage ne bloque rien, ne subit rien et ne donne aucun droit, et tours, ennemis et unités restent sans collision. Chute hors de la carte : mort Roblox, réapparition à `departJoueurs`, sans pénalité. La cinématique de boss prend la main puis rend le mode en cours.
 
@@ -548,7 +551,7 @@ Exigences d'écran du cahier : carte, portail ou sous-map verrouillés affichent
 
 ## 11. Tests
 
-1. **Lune, à chaque commit** : `purete.luau` (identifiants interdits dans `Noyau/`, `require` hors du dossier), noyau, déterminisme ×1/×2/×3, `valider_config.luau`, `Protocole` aller-retour et ≤ 900 o, `Valider` (NaN, inf, UTF-8), `Recompenses`, `Migrations`, `Recus.Appliquer`, `Recus` (config qui lève : callback posé, réponse `NotProcessedYet` ; aucun `require` de `Config` ou `Profil` en tête de `Recus/init.luau`), `Session` (crash, écriture à issue inconnue, écriture en échec puis rappel du reçu avec crédit resté à 1, Granted perdu, deux serveurs, verrou expiré, retour rapide, départ pendant le chargement, arrêt serveur sans écriture en vol). Un test par triplet du catalogue d'effets.
+1. **Lune, à chaque commit** : `purete.luau` (identifiants interdits dans `Noyau/`, `require` hors du dossier), noyau, déterminisme ×1/×2/×3, `valider_config.luau`, `Protocole` aller-retour et ≤ 900 o, `Valider` (NaN, inf, UTF-8), `Miroir` contre le vrai serveur (×1, ×2, ×3, latence, pertes, gel), `Recompenses`, `Migrations`, `Recus.Appliquer`, `Recus` (config qui lève : callback posé, réponse `NotProcessedYet` ; aucun `require` de `Config` ou `Profil` en tête de `Recus/init.luau`), `Session` (crash, écriture à issue inconnue, écriture en échec puis rappel du reçu avec crédit resté à 1, Granted perdu, deux serveurs, verrou expiré, retour rapide, départ pendant le chargement, arrêt serveur sans écriture en vol). Un test par triplet du catalogue d'effets.
 2. **Playtest MCP par système**, mode forcé : console, capture avec `camera_position` et `look_at_position`, état lu par `DebugStudio`. `execute_luau` n'a pas le niveau de permission d'un script de jeu : seul un vrai playtest prouve qu'une API passe.
 3. **Coop** : `StudioTestService:ExecuteMultiplayerTestAsync` (8 clients, plugin requis, non essayé). Essayer `execute_luau` en Edit, sinon plugin local déclenché par attribut, Server & Clients manuel en repli.
 4. **Portes de stress** (CON-13) :

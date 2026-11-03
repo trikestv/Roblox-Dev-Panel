@@ -1,6 +1,5 @@
 --!strict
--- Types.luau : tous les types d'OrbitAbyssTD, contrat de l'étape 2.
--- Cible : déplacé à l'étape 3 dans ReplicatedStorage/Noyau/Types.luau, seul module de types du jeu.
+-- Types.luau : tous les types d'OrbitAbyssTD, seul module de types du jeu, copie unique.
 -- Le noyau ne requiert rien hors de son dossier ; Config, Protocole, serveur et client requièrent ce module.
 -- Aucune valeur, aucun type Roblox : il coûte 0 à l'exécution, compile en --platform=standard, se charge sous Lune.
 --
@@ -826,7 +825,20 @@ export type NiveauResolu = {
 	effets: { [string]: { EffetResolu } }, -- clé : Quand ; lecture directe, jamais parcourue avec pairs
 }
 export type FicheResolue = { tour: TourId, gabarit: Gabarit, combat: Combat, niveaux: { NiveauResolu } }
+export type TempsResolu = { -- durées en pas entiers, arrondies une fois par Stats.resoudre (ARCHITECTURE §4.1)
+	dt: number, -- secondes par pas
+	preparationPas: number,
+	pausePas: number,
+	tickPVPas: number,
+	essaimPas: number, -- entre deux unités d'un corps d'essaim
+	minuteurPas: number, -- ECO-17 : 0 = la vague suivante attend la fin de celle-ci
+}
+export type PhaseResolue = { cyclePas: number, surfacePas: number } -- immergé, fouisseur : en phase à partir de surfacePas
 export type Resolue = {
+	temps: TempsResolu,
+	phases: { [string]: PhaseResolue }, -- clé : trait à mécanique "phase"
+	multZone: number, -- Trait bouclier, sur une attaque de zone
+	multVolant: number, -- Trait volant, source sans multTrait.volant
 	regles: Regles,
 	economie: Economie,
 	coop: Coop,
@@ -839,8 +851,8 @@ export type Resolue = {
 	mobs: { [MobId]: Mob },
 	boss: Boss,
 	traits: { [string]: Trait },
-	seuilsBoss: { { pct: number, effet: EffetResolu } },
-	periodesBoss: { { periodePas: number, effet: EffetResolu } },
+	seuilsBoss: { SeuilRestant }, -- pct décroissants
+	periodesBoss: { { periodePas: number, effet: EffetResolu } }, -- vide jusqu'à l'étape 6a : aucun boss de l'étape 3 n'a de période
 	multPVParVague: { number }, -- 1,11^(v-1), calculé ici : ^ est interdit dans le pas
 	multArmureParVague: { number }, -- 1,06^(v-1)
 	indexMobs: { MobId }, -- trié par id, même calcul des deux côtés : c'est le mobIndex du réseau
@@ -853,10 +865,11 @@ export type RngEtat = { a: number, b: number, c: number, d: number } -- xoshiro1
 export type Phase = "preparation" | "combat" | "pause" | "finie"
 export type GenreEnnemi = "normal" | "miniBoss" | "boss"
 
-export type Apparition = { pas: number, mob: string, genre: GenreEnnemi, s0: number? } -- s0 : invocation de boss
+-- vague : deux vagues se chevauchent au minuteur (ECO-17). s0 : invocation de boss, sans prime.
+export type Apparition = { pas: number, mob: string, genre: GenreEnnemi, vague: number, s0: number? }
 
-export type Dot = { source: number, taux: number, fin: number } -- source : tid ; tick commun
-export type SeuilRestant = { pct: number, effet: EffetResolu }
+export type Dot = { source: number, taux: number, fin: number } -- source : tid ; taux en dégâts/s, tick commun
+export type SeuilRestant = { pct: number, capacite: CapaciteId, effet: EffetResolu }
 
 export type Ennemi = {
 	id: number, -- u16, jamais réutilisé dans une partie : l'ordre du tableau est l'ordre d'apparition
@@ -866,11 +879,15 @@ export type Ennemi = {
 	sPrec: number,
 	i: number, -- échantillon courant
 	vBase: number,
+	vMin: number, -- vBase × Regles.vitesseMin : le plancher de vitesse, sans lire la config dans le pas
 	pv: number,
 	pvMax: number,
 	prime: number, -- 0 pour un invoqué
 	viesFuite: number,
 	armure: number,
+	traits: { TraitId }, -- la liste de la fiche, lue par multTrait
+	regen: number, -- part de pvMax rendue à chaque tick de PV, 0 sans le trait
+	multControle: number, -- 1, ou Regles.ratioBoss pour un boss et un mini-boss, sur les auras de ralenti et de marque
 	-- drapeaux
 	volant: boolean,
 	cache: boolean,
@@ -901,6 +918,10 @@ export type Ennemi = {
 -- Ce que lit Mouvement.vitesse : le serveur passe son Ennemi, Miroir tient les mêmes champs, donc une seule formule.
 export type EnnemiMouvement = {
 	vBase: number,
+	vMin: number,
+	multControle: number,
+	s: number,
+	sPrec: number,
 	i: number,
 	ralVal: number,
 	ralFin: number,
@@ -973,6 +994,18 @@ export type JoueurPartie = {
 	derniereVagueActive: number,
 }
 
+-- Entrée de Partie.creer : le roster revalidé par l'hôte.
+export type JoueurDepart = { id: number, deck: { TourId }, pass3: boolean }
+
+-- Ce qu'une source apporte à un coup : Degats ignore d'où il vient.
+export type Frappe = {
+	degats: number,
+	zone: boolean, -- Zone, rebonds, capacités ; ni perce ni Piège (LAC-11)
+	ignore: number, -- part de l'armure ignorée
+	multTrait: { [string]: number }?,
+	multBouclier: number, -- 1, ou 3 pour le Brouilleur sur bouclierPV
+}
+
 export type Masques = { -- par échantillon, recalculés si Etat.auraSale
 	marque: { number },
 	ralenti: { number },
@@ -982,11 +1015,12 @@ export type Masques = { -- par échantillon, recalculés si Etat.auraSale
 	multSeg: { number },
 }
 
+export type CauseFin = "victoire" | "vies" | "boss" | "miniBoss" -- ce qui a retiré la dernière vie (OUB-2)
 export type Resultat = {
 	victoire: boolean,
 	vague: number,
 	vies: number,
-	cause: "victoire" | "vies" | "boss" | "miniBoss", -- ce qui a retiré la dernière vie (OUB-2)
+	cause: CauseFin,
 }
 
 export type Etat = {
@@ -1004,8 +1038,11 @@ export type Etat = {
 	k: number, -- multiplicateur de PV coop, figé pour la vague
 	file: { Apparition },
 	iFile: number,
-	restants: { number }, -- par vague
+	restants: { number }, -- par vague : à venir ou vivants
+	effectifs: { number }, -- par vague, invoqués compris : base de la vague validée
 	tues: { number }, -- par vague
+	vaguesSoldees: number, -- dernière vague dont la fin est passée, dans l'ordre
+	bossTue: boolean,
 	prochainEnnemi: number,
 	prochaineTour: number,
 	prochaineUnite: number,
@@ -1079,7 +1116,17 @@ export type Evenement =
 	| { type: "statut", n: number, id: number, nom: string, valeur: number, fin: number }
 	| { type: "mort", n: number, id: number, prime: number }
 	| { type: "fuite", n: number, id: number, vies: number }
-	| { type: "tour", n: number, tid: number, quoi: QuoiTour, joueur: number, valeur: number? }
+	| {
+		type: "tour",
+		n: number,
+		tid: number,
+		quoi: QuoiTour,
+		joueur: number,
+		valeur: number?,
+		iDeck: number?, -- iDeck, cx, cz : pose seulement, l'op TOUR les porte
+		cx: number?,
+		cz: number?,
+	}
 	| { type: "capacite", n: number, capacite: CapaciteId, source: number? }
 	| { type: "unite", n: number, id: number, tid: number, quoi: "nait" | "bloque" | "fin", s: number, ennemi: number? }
 	| { type: "mecanique", n: number, quoi: "preavis" | "active" | "fin", zone: ZoneId? }
@@ -1134,6 +1181,18 @@ export type Compteurs = {
 }
 export type Resync = { tick: number, positions: { { id: number, s: number } } } -- unités alliées : bit 15 de id
 
+-- Une tour telle qu'un client la reçoit. joueur : rang dans Instantane.joueurs, le même que dans COMPTEURS.
+export type TourReseau = {
+	id: number,
+	joueur: number,
+	iDeck: number,
+	cx: number,
+	cz: number,
+	niveau: number,
+	mode: ModeCiblage,
+	inactif: boolean,
+}
+
 export type Instantane = { -- snapshot : tous les clients démarrent par lui
 	tick: number,
 	graine: number,
@@ -1145,8 +1204,8 @@ export type Instantane = { -- snapshot : tous les clients démarrent par lui
 	vitesse: number,
 	gel: boolean,
 	joueurs: { { id: number, cash: number, deck: { TourId } } },
-	tours: { TourPosee },
-	ennemis: { { id: number, mobIndex: number, s: number, statut: StatutReseau? } },
+	tours: { TourReseau },
+	ennemis: { { id: number, mobIndex: number, miniBoss: boolean, s: number, statut: StatutReseau? } },
 	unites: { { id: number, tid: number, s: number } },
 }
 

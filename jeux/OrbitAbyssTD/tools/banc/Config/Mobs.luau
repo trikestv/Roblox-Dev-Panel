@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma : 24 mobs, valeurs de départ LAC-06, armure LAC-04.
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 type Mob = Types.Mob
 
 local MARCHE: Types.ProfilAnim = { repos = "marche", amplitude = 0.2, periodeS = 0.6, recul = 0 }

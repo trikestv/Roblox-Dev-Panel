@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma : 57 tours. Générées ici pour aller vite ; le jeu aura une entrée écrite par tour.
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 type Tour = Types.Tour
 
 local function tour(monde: Types.MondeId, nom: string, gabarit: Types.GabaritId, variante: string?): Tour

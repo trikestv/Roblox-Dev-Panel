@@ -1,6 +1,6 @@
 --!strict
 -- Banc d'essai du schéma : 12 sous-maps avec un chemin abstrait commun (LAC-43). Le jeu aura un fichier par sous-map.
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 type SousMap = Types.SousMap
 type Effet = Types.Effet
 

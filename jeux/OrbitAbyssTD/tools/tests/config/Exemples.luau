@@ -1,9 +1,9 @@
 --!strict
--- Exemples.luau : les cas difficiles du schéma, écrits dans les types réels. Contrat de l'étape 2.
--- Dépend de Types.luau seul. Valeurs de départ : cahier, audit, jamais encore passées au simulateur.
+-- Exemples.luau : les cas difficiles du schéma, écrits dans les types réels. Contrat de l'étape 2, retiré à l'étape 6a.
+-- Dépend de Noyau/Types seul. Valeurs de départ : cahier, audit, jamais encore passées au simulateur.
 -- Échelle Monde 1 partout : un dégât de Terre ou d'Eau s'affiche × facteur, jamais écrit × facteur ici.
 
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 
 type Effet = Types.Effet
 type Fiche = Types.Fiche

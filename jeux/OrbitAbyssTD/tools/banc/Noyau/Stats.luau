@@ -1,7 +1,7 @@
 --!strict
 -- Banc d'essai du schéma : le seul calcul de $/DPS, de gains et de cases, partagé par Validation, la fiche Deck et le simulateur.
 -- Pur : reçoit la config en paramètre, ne fait aucun require de Config en valeur.
-local Types = require("../Config/Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 type Config = Types.Config
 type Tour = Types.Tour
 type Fiche = Types.Fiche

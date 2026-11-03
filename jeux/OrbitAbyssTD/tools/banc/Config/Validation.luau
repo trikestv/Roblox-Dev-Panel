@@ -1,7 +1,7 @@
 --!strict
 -- Banc d'essai du schéma : prototype du module Validation (pur, exécutable sous Lune et au démarrage du serveur).
 -- Chaque message commence par son code. Une cardinalité manquante ne reste un avertissement qu'en contenu "prototype".
-local Types = require("./Types")
+local Types = require("@game/ReplicatedStorage/Noyau/Types")
 local Stats = require("../Noyau/Stats")
 
 type Config = Types.Config
