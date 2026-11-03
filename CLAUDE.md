@@ -4,7 +4,9 @@ Ce dossier est le « panel » de développement Roblox : un projet Claude Code. 
 
 ## Règles
 
-- **Tout en local, tout par Claude.** Pas de service cloud tiers (Figma, Meshy, Tripo, Open Cloud…), pas d'outil sans MCP (Moon Animator, plugins VFX). Les outils intégrés à Studio, y compris ses outils de génération exposés par le MCP, sont autorisés. Les assets importés dans Studio sont hébergés par Roblox : c'est normal.
+- **Tout en local, tout par Claude.** Pas de service cloud tiers (Figma, Meshy, Tripo, Open Cloud…), pas d'outil sans MCP (Moon Animator, plugins VFX). Les outils intégrés à Studio, y compris ses outils de génération exposés par le MCP, sont autorisés. Les assets importés dans Studio sont hébergés par Roblox : c'est normal. Exceptions voulues par l'utilisateur : voir « Animations & VFX » (animation-mcp et son plugin, keyframe-uploader pour publier via Open Cloud).
+- **Outils tiers** : installés dans `tools/` (jamais dans le code d'un jeu), à une version ou un commit épinglé. Avant d'exécuter un script d'installation tiers, lis-le en entier et résume-le ; attends l'accord de l'utilisateur s'il modifie une config globale (`~/.claude.json`, PATH, registre, dossier Plugins de Studio) ou télécharge des binaires. Jamais de `irm | iex` ni de `npx -y` non épinglé. Revue de référence : `docs/recherche/revue-outils-anim-vfx.json`.
+- **Clés API** : ne jamais en écrire dans un fichier (ni via `claude mcp add -e`, qui écrit en clair dans `~/.claude.json`) et ne jamais en demander dans le chat.
 - **Code d'abord.** UI, VFX, animations (définitions) et logique sont du Luau dans des fichiers synchronisés par Script Sync : versionnés, éditables directement. Le MCP Studio sert à tester, inspecter, capturer, et à agir sur ce qui n'est pas du code (modèles, Workspace, StarterGui).
 - **Étapes manuelles** : seulement quand aucun outil ne peut les faire (ex. dialogue Import 3D, publication d'une animation). Dis-le clairement et donne le chemin exact du menu.
 - Avant une modification lourde dans Studio (suppression, remplacement, script qui modifie beaucoup d'instances), décris ce qui va changer et attends l'accord.
@@ -31,6 +33,7 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 - `vfx-roblox` : effets avec `kit/VFX`.
 - `animation-roblox` : animations (procédural, séquences générées en Luau, Blender) avec `kit/Animation`.
 - `modele-3d-blender` : modèles 3D (Blender, génération Studio) avec `kit/blender/modele` et `kit/Modele3D`.
+- `/installer-anim-vfx` : installe, vérifie et teste la chaîne animations + VFX (animation-mcp, animate-roblox-characters, keyframe-uploader) avec revue préalable et accord.
 - Panneau `roblox-dev-panel` (mod Claude Code, `.claude/skills/roblox-dev-panel/`) : ses boutons t'envoient des demandes ; `/panel` le rouvre.
 
 Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
@@ -43,7 +46,10 @@ N'attends pas qu'on nomme un skill : dès qu'une demande correspond à une ligne
 |---|---|
 | interface, HUD, menu, bouton, boutique, inventaire, barre de vie, écran, thème, mobile | `ui-studio` |
 | effet, particules, explosion, impact, aura, traînée, laser, éclair, soin, fumée | `vfx-roblox` |
-| animation, emote, attaque, marche/course/saut, PNJ animé, objet qui tourne/flotte/s'ouvre, recul | `animation-roblox` |
+| attaque, combo, coup, animation de combat | animation-mcp (outils MCP) ; sinon `animation-roblox` |
+| animation de personnage hors combat : idle, emote, marche stylisée | `animate-roblox-characters` s'il est installé ; sinon `animation-roblox` |
+| objet qui tourne/flotte/s'ouvre, recul, animation procédurale | `animation-roblox` |
+| installer, réparer ou tester les outils d'animation et de VFX | `installer-anim-vfx` |
 | objet 3D, modèle, mesh, décor, bâtiment, arbre, rocher, prop, import FBX, Blender | `modele-3d-blender` |
 | nouveau jeu, prototype, nouvelle place, ajouter ou mettre à jour un kit dans un jeu | `nouveau-jeu` |
 | jeu existant, fichier `.rbxl`/`.rbxlx`, jeu publié à reprendre | `importer-jeu` |
@@ -87,6 +93,24 @@ Avant tout travail sur `jeux/<Jeu>/` :
 3. Lis les scripts concernés avant de les modifier : le code synchronisé fait foi, pas les souvenirs d'une conversation précédente.
 
 Après chaque changement notable (système ajouté, décision, bug connu), mets `NOTES.md` à jour, sans attendre qu'on te le demande. C'est la mémoire du jeu d'une session à l'autre.
+
+## Animations & VFX
+
+Qualité maximale, vérifiée à chaque étape. Installation des outils : skill `/installer-anim-vfx`.
+
+**Animations**
+- Toujours dans Blender, sur un rig exporté depuis Studio, jamais un rig refait à la main. animation-mcp reconstruit une armature à partir d'un profil JSON : pour un avatar non standard, exporte d'abord son profil avec « Export Rig Profile » (plugin AnimMCPImporter) et ajoute-le dans `tools/animation-mcp/assets/rigs/`.
+- Polish dans le Graph Editor (aucune interpolation linéaire restante), vérification du foot-lock (glissement ≤ 0,02 stud) et de la boucle, aperçu GIF avant tout export.
+- Combat (attaques, combos, coups) : animation-mcp et sa boucle critique/réparation, Blender lancé par lui-même. Personnages hors combat (idle, emotes, marche stylisée) : skill `animate-roblox-characters` s'il est installé, dans le Blender ouvert via le MCP Blender Lab ; ne combine jamais les deux dans une même tâche (le skill interdit le Blender en arrière-plan qu'utilise animation-mcp). Animations d'objets et procédurales : skill `animation-roblox` (kit/Animation).
+- Publication : `rpx` (keyframe-uploader, Open Cloud) ou « Save to Roblox » dans Studio, toujours après accord. La clé Open Cloud n'est saisie que par l'utilisateur, dans son propre terminal, limitée à la session ; Claude ne lance pas `rpx setup` et ne lit jamais la clé.
+
+**VFX**
+- Toujours en plusieurs couches (ex. anneau mesh + flash additif + étincelles + fumée en alpha), chacune avec son timing.
+- Meshes VFX (slashes, anneaux, auras) modélisés dans Blender ; textures flipbook rendues dans Blender en planche 2×2, 4×4 ou 8×8 (roblox-vfx-lab est introuvable publiquement au 2026-11-03 : ne pas l'installer tant qu'il n'est pas relu). Assemblage via le MCP Studio : emitters, beams, trails, `LightEmission`, timing, scripts de déclenchement.
+- Les effets sont des ModuleScripts réutilisables dans `ReplicatedStorage/VFX/<Effet>.luau`, bâtis sur `ReplicatedStorage.Kit.VFX`, déclenchés côté client (le serveur diffuse via `Kit.VFX.Reseau`).
+- Tout upload (`vfx_upload`, `upload_image`, import d'asset, `rpx`) est public, modéré et permanent : demande toujours avant.
+
+**Vérification obligatoire** : `screen_capture` après chaque effet ou animation (plusieurs instants pour une animation), correction, puis seulement ensuite le suivant.
 
 ## Vérifier son travail
 
