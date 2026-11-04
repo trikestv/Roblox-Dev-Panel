@@ -120,9 +120,22 @@ local spawnLocation = Workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 local origine = if spawnLocation then (spawnLocation :: SpawnLocation).CFrame else CFrame.new(0, 0.5, 0)
 local devant = origine * CFrame.new(0, 3, -16)
 
-local piece = partie("DemoPiece", Vector3.new(0.4, 2, 2), devant * CFrame.new(-6, 0, 0), Color3.fromRGB(255, 200, 40), Enum.PartType.Cylinder)
-local gemme = partie("DemoGemme", Vector3.new(1.2, 1.2, 1.2), devant * CFrame.new(-2, 0, 0), Color3.fromRGB(80, 200, 255))
-local orbe = partie("DemoOrbe", Vector3.new(1.5, 1.5, 1.5), devant * CFrame.new(2, 0, 0), Color3.fromRGB(255, 90, 160), Enum.PartType.Ball)
+local piece = partie(
+	"DemoPiece",
+	Vector3.new(0.4, 2, 2),
+	devant * CFrame.new(-6, 0, 0),
+	Color3.fromRGB(255, 200, 40),
+	Enum.PartType.Cylinder
+)
+local gemme =
+	partie("DemoGemme", Vector3.new(1.2, 1.2, 1.2), devant * CFrame.new(-2, 0, 0), Color3.fromRGB(80, 200, 255))
+local orbe = partie(
+	"DemoOrbe",
+	Vector3.new(1.5, 1.5, 1.5),
+	devant * CFrame.new(2, 0, 0),
+	Color3.fromRGB(255, 90, 160),
+	Enum.PartType.Ball
+)
 local porte = partie("DemoPorte", Vector3.new(4, 7, 0.4), devant * CFrame.new(7, 0.5, 0), Color3.fromRGB(120, 85, 60))
 
 Animation.Procedural.Tourner(piece, { Vitesse = 120 })

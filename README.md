@@ -6,7 +6,7 @@ Panel de développement Roblox piloté par Claude, 100 % en local. Le dossier es
 
 1. Installer et connecter les outils : [`docs/INSTALLATION.md`](docs/INSTALLATION.md) (Windows, notes macOS).
 2. Ouvrir ce dossier dans Claude Code et lancer `/verifier-setup`.
-3. Créer un jeu : `/nouveau-jeu MonJeu`, puis faire les 3 étapes manuelles indiquées dans Studio.
+3. Créer un jeu : `/nouveau-jeu MonJeu`, puis faire les 3 étapes manuelles indiquées dans Studio. Jeu déjà existant (fichier `.rbxl`/`.rbxlx` ou jeu publié) : `/importer-jeu MonJeu` (ou **Importer un jeu…** dans l'application), qui audite la place avant de la lier par Script Sync.
 4. Demander ce que tu veux, en français : « fais un HUD avec barre de vie et boutique », « une explosion quand la caisse est détruite », « un PNJ qui salue », « un baril low-poly ».
 
 ## Le panneau
@@ -49,7 +49,7 @@ Téléchargement : onglet **Actions** du dépôt GitHub › workflow **Applicati
 |---|---|
 | `CLAUDE.md` | Règles et organisation que Claude suit dans ce projet |
 | `.mcp.json` | Serveur MCP `Roblox_Studio` (Windows ; sur macOS, Quick connect dans Studio) |
-| `.claude/skills/` | `verifier-setup`, `nouveau-jeu`, `ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender`, et le panneau `roblox-dev-panel` |
+| `.claude/skills/` | `verifier-setup`, `nouveau-jeu`, `importer-jeu`, `ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender`, et le panneau `roblox-dev-panel` |
 | `.claude/hooks/` | StyLua + Selene après chaque édition de fichier Luau |
 | `kit/` | Code réutilisable copié dans chaque jeu : UI, VFX, Animation, Modele3D, scripts Blender, démos ([`kit/README.md`](kit/README.md)) |
 | `jeux/` | Un dossier par jeu, lié à Studio par Script Sync |

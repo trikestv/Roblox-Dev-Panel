@@ -190,7 +190,8 @@ function Preparer.Configurer(cible: Instance, options: OptionsPreparation): Rapp
 		error(`Preparer.Configurer : Categorie inconnue « {tostring(options.Categorie)} »`, 2)
 	end
 	local modifs: { string } = {}
-	local enEdition = RunService:IsEdit()
+	-- IsRunning et non IsEdit : IsEdit exige une capacité plugin, un script de jeu y provoque une erreur (Studio 0.745).
+	local enEdition = not RunService:IsRunning()
 	-- Copies locales des options : le typage strict raffine les locales, pas les champs de table.
 	local nom = options.Nom
 	local ancrerForce = options.Ancrer
@@ -233,7 +234,11 @@ function Preparer.Configurer(cible: Instance, options: OptionsPreparation): Rapp
 	end
 
 	local collision = options.Collision
-		or (if options.Categorie == "Obstacle" and options.Concave then Enum.CollisionFidelity.Default else profil.Collision)
+		or (
+			if options.Categorie == "Obstacle" and options.Concave
+				then Enum.CollisionFidelity.Default
+				else profil.Collision
+		)
 	local ancre = if ancrerForce ~= nil then ancrerForce else profil.Ancre
 	local rendu = options.Rendu or Enum.RenderFidelity.Automatic
 	local precision = options.PrecisionCollision
@@ -246,7 +251,8 @@ function Preparer.Configurer(cible: Instance, options: OptionsPreparation): Rapp
 		if ombre ~= nil then
 			p.CastShadow = ombre
 		end
-		if p:IsA("MeshPart") then
+		-- selene: allow(if_same_then_else)
+		if p:IsA("MeshPart") then -- branches séparées : raffinement de type par IsA
 			p.RenderFidelity = rendu
 		elseif p:IsA("PartOperation") and rendu ~= Enum.RenderFidelity.Performance then
 			p.RenderFidelity = rendu -- Performance non accepté par PartOperation [PartOperation.yaml]
@@ -313,7 +319,10 @@ function Preparer.Configurer(cible: Instance, options: OptionsPreparation): Rapp
 		local homonyme = dossier:FindFirstChild(modele.Name)
 		if homonyme and homonyme ~= modele then
 			if not options.Remplacer then
-				error(`Preparer.Configurer : {homonyme:GetFullName()} existe déjà (Remplacer = true pour l'écraser)`, 2)
+				error(
+					`Preparer.Configurer : {homonyme:GetFullName()} existe déjà (Remplacer = true pour l'écraser)`,
+					2
+				)
 			end
 			homonyme:Destroy()
 			table.insert(modifs, `ancien {modele.Name} remplacé`)

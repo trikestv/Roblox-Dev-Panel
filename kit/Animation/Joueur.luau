@@ -265,7 +265,12 @@ local function creerLecteur(animateur: Animator): Lecteur
 
 		-- Rappel à chaque KeyframeMarker « marqueur » de la piste (valeur = KeyframeMarker.Value, "" si vide).
 		-- Effets client seulement : aucune conséquence gameplay ne doit dépendre d'un marqueur reçu d'un client.
-		SurMarqueur = function(self: Lecteur, nom: string, marqueur: string, rappel: (valeur: string) -> ()): RBXScriptConnection
+		SurMarqueur = function(
+			self: Lecteur,
+			nom: string,
+			marqueur: string,
+			rappel: (valeur: string) -> ()
+		): RBXScriptConnection
 			verifier("SurMarqueur")
 			if entrees[nom] == nil then
 				self:Charger(nom)

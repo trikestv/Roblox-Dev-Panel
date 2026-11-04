@@ -1,0 +1,4 @@
+# core.autocrlf remettrait du CRLF au checkout : StyLua (line_endings = "Unix") verrait alors tous les fichiers en écart.
+*.luau text eol=lf
+# Place Studio : aucune conversion de fins de ligne.
+*.rbxlx -text

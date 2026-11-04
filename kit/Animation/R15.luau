@@ -206,7 +206,10 @@ function R15.Articulations(modele: Model): { [string]: Articulation }
 			local remplacer = existant == nil
 			if existant then
 				if existant.Partie1 ~= partie1 then
-					error(`Deux parties nommées « {nom} » sont articulées dans {modele:GetFullName()} : renommer l'une`, 2)
+					error(
+						`Deux parties nommées « {nom} » sont articulées dans {modele:GetFullName()} : renommer l'une`,
+						2
+					)
 				end
 				remplacer = estContrainte and (existant.Instance :: Instance):IsA("Motor6D")
 			end

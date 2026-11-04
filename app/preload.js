@@ -36,6 +36,17 @@ contextBridge.exposeInMainWorld('panel', {
   ouvrirDossier: (jeu) => ipcRenderer.invoke('dossier:ouvrir', String(jeu || '')),
   arrangerFenetres: () => ipcRenderer.invoke('fenetres:arranger'),
 
+  // Import d'un jeu existant : fichier choisi par le dialogue du processus principal, ou jeu publié (IDs).
+  choisirPlace: () => ipcRenderer.invoke('import:choisir'),
+  importerJeu: (d) =>
+    ipcRenderer.invoke('import:jeu', {
+      source: String((d && d.source) || ''),
+      nom: String((d && d.nom) || ''),
+      chemin: String((d && d.chemin) || ''),
+      placeId: String((d && d.placeId) || ''),
+      universeId: String((d && d.universeId) || ''),
+    }),
+
   // Carte du code (Graphify) : jeu suivi, rapport, ouverture dans le navigateur, mises à jour.
   etatCarte: (jeu) => ipcRenderer.invoke('carte:etat', String(jeu || '')),
   rapportCarte: () => ipcRenderer.invoke('carte:rapport'),

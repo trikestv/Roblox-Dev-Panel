@@ -1,0 +1,27 @@
+{
+  "name": "OrbitAbyssTD",
+  "syncRules": [
+    {
+      "pattern": "*.local.luau",
+      "use": "clientScript",
+      "suffix": ".local.luau"
+    }
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$path": "ReplicatedStorage"
+    },
+    "ServerScriptService": {
+      "$path": "ServerScriptService"
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "StarterPlayerScripts"
+      },
+      "StarterCharacterScripts": {
+        "$path": "StarterCharacterScripts"
+      }
+    }
+  }
+}

@@ -90,8 +90,18 @@ local function boite(cible: Instance): (Vector3?, string?)
 	for _, d in cible:GetDescendants() do
 		if d:IsA("BasePart") then
 			local cf, s = d.CFrame, d.Size / 2
-			for _, signe in { Vector3.new(1, 1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, -1, 1), Vector3.new(1, 1, -1),
-				Vector3.new(-1, -1, 1), Vector3.new(-1, 1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, -1, -1) } do
+			for _, signe in
+				{
+					Vector3.new(1, 1, 1),
+					Vector3.new(-1, 1, 1),
+					Vector3.new(1, -1, 1),
+					Vector3.new(1, 1, -1),
+					Vector3.new(-1, -1, 1),
+					Vector3.new(-1, 1, -1),
+					Vector3.new(1, -1, -1),
+					Vector3.new(-1, -1, -1),
+				}
+			do
 				local coin = cf:PointToWorldSpace(s * signe)
 				mini = if mini then mini:Min(coin) else coin
 				maxi = if maxi then maxi:Max(coin) else coin
@@ -229,7 +239,10 @@ function Rapport.Analyser(cible: Instance, options: OptionsRapport?): RapportMod
 		table.insert(avert, `{#parts} parts : envisager un mesh unique ou des Packages.`)
 	end
 	if nonAncrees > 0 then
-		table.insert(avert, `{nonAncrees} part(s) non ancrée(s) : elles tombent en jeu sauf si c'est voulu (Dynamique).`)
+		table.insert(
+			avert,
+			`{nonAncrees} part(s) non ancrée(s) : elles tombent en jeu sauf si c'est voulu (Dynamique).`
+		)
 	end
 	if cible:IsA("Model") and not primaire then
 		table.insert(avert, "Pas de PrimaryPart (inutile pour un décor ancré, requise pour un objet physique).")
@@ -247,7 +260,10 @@ function Rapport.Analyser(cible: Instance, options: OptionsRapport?): RapportMod
 		table.insert(avert, `{doubleFace} MeshPart DoubleSided : rendu plus coûteux (importer.md).`)
 	end
 	if #scripts > 0 then
-		table.insert(avert, "Scripts présents : les lire avant tout playtest, ou RetirerScripts = true (Creator Store).")
+		table.insert(
+			avert,
+			"Scripts présents : les lire avant tout playtest, ou RetirerScripts = true (Creator Store)."
+		)
 	end
 	if meshParts > 0 and nbUniques < meshParts then
 		-- Information utile : les copies d'un même mesh partagent un draw call.

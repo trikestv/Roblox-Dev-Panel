@@ -12,3 +12,12 @@ Thumbs.db
 # Bytecode Python (py_compile des scripts Blender)
 __pycache__/
 *.pyc
+
+# Outils externes (clones et venvs tiers) : seul tools/README.md est versionné
+tools/*
+!tools/README.md
+
+# Skill animate-roblox-characters : téléchargements et sorties
+.claude/skills/animate-roblox-characters/assets/external/
+*.blend1
+*.rbxanim

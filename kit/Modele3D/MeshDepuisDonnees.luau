@@ -85,10 +85,10 @@ function MeshDepuisDonnees.Valider(valeur: unknown): (DonneesMaillage?, string?)
 		end
 	end
 	if d.couleurs ~= nil and d.modeCouleurs ~= "face" and d.modeCouleurs ~= "coin" then
-		return nil, "modeCouleurs doit valoir \"face\" ou \"coin\""
+		return nil, 'modeCouleurs doit valoir "face" ou "coin"'
 	end
 	if d.ombrage ~= nil and d.ombrage ~= "plat" and d.ombrage ~= "lisse" then
-		return nil, "ombrage doit valoir \"plat\" ou \"lisse\""
+		return nil, 'ombrage doit valoir "plat" ou "lisse"'
 	end
 	return d :: DonneesMaillage, nil
 end
@@ -378,7 +378,11 @@ end
 
 -- Serveur (ou Edit) : pose une ancre invisible, ancrée, taguée, à la taille de la boîte du mesh. Elle sert de
 -- collision Box (Collision ~= false) ; chaque client y accroche le visuel (SuivreAncres).
-function MeshDepuisDonnees.PoserAncre(source: DonneesMaillage | ModuleScript, cframeBase: CFrame, options: OptionsAncre?): Part
+function MeshDepuisDonnees.PoserAncre(
+	source: DonneesMaillage | ModuleScript,
+	cframeBase: CFrame,
+	options: OptionsAncre?
+): Part
 	local d = resoudre(source, 2)
 	local opts: OptionsAncre = options or {}
 	local echelle = opts.Echelle or 1

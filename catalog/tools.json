@@ -432,5 +432,61 @@
     "source": "https://raw.githubusercontent.com/Roblox/studio-rust-mcp-server/main/README.md",
     "verifie_le": "2026-10-30",
     "note": "« No longer being actively developed » : remplacé par le serveur intégré à Studio. Le désinstaller s'il est présent (doublon d'outils)."
+  },
+  {
+    "nom": "animation-mcp",
+    "categorie": "animation",
+    "role": "Animations de combat R15 par l'IA (Blender en sous-processus, boucle critique/réparation), plugin Studio AnimMCPImporter",
+    "pilotable_par_claude": "oui",
+    "comment": "MCP (tools/animation-mcp, commit f6b9919, mcp<2)",
+    "statut": "a_installer",
+    "cout": "gratuit",
+    "licence": "aucune (tous droits réservés par défaut)",
+    "lien": "https://github.com/ThatGuyTHD/animation-mcp",
+    "source": "docs/recherche/revue-outils-anim-vfx.json",
+    "verifie_le": "2026-11-03",
+    "note": "OK avec précautions : projet jeune, sans licence ; épingler mcp<2 sinon le serveur ne démarre pas"
+  },
+  {
+    "nom": "animate-roblox-characters",
+    "categorie": "animation",
+    "role": "Skill Claude Code : animation de personnages R6/R15 dans Blender (polish Graph Editor, foot-lock, boucle, GIF)",
+    "pilotable_par_claude": "oui",
+    "comment": "skill projet (.claude/skills), clone tag v1.0.0",
+    "statut": "a_installer",
+    "cout": "gratuit",
+    "licence": "MIT (add-on Cautioned GPL-3.0)",
+    "lien": "https://github.com/dillydog580/animate-roblox-characters",
+    "source": "docs/recherche/revue-outils-anim-vfx.json",
+    "verifie_le": "2026-11-03",
+    "note": "OK avec précautions : R15 via plugin Creator Store (exception à valider), ne pas installer ahujasid/blender-mcp"
+  },
+  {
+    "nom": "keyframe-uploader (rpx)",
+    "categorie": "publication",
+    "role": "Publication en lot de KeyframeSequence via Open Cloud",
+    "pilotable_par_claude": "partiel",
+    "comment": "venv tools/keyframe-uploader (==0.1.0 + hash) ; rpx setup et clé par l'utilisateur",
+    "statut": "a_installer",
+    "cout": "gratuit",
+    "licence": "voir dépôt",
+    "lien": "https://github.com/thezoMx/keyframe_uploader",
+    "source": "docs/recherche/revue-outils-anim-vfx.json",
+    "verifie_le": "2026-11-03",
+    "note": "rpx setup stocke la clé en clair dans HKCU\\Environment : préférer une clé limitée à la session"
+  },
+  {
+    "nom": "roblox-vfx-lab",
+    "categorie": "vfx",
+    "role": "MCP de flipbooks WGSL/WebGPU et upload via le MCP Studio",
+    "pilotable_par_claude": "non",
+    "comment": "introuvable publiquement",
+    "statut": "ecarte",
+    "cout": "?",
+    "licence": "MIT (selon un annuaire, non vérifiable)",
+    "lien": "https://github.com/NevelStudios/roblox-vfx-lab",
+    "source": "docs/recherche/revue-outils-anim-vfx.json",
+    "verifie_le": "2026-11-03",
+    "note": "Ne pas installer : dépôt et paquet introuvables, code non relisible ; npx -y github: non épinglé = risque d'usurpation"
   }
 ]

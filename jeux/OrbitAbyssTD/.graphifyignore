@@ -1,0 +1,8 @@
+# Écart E2 : le graphe cartographie le code. Le reste changerait à chaque mise à jour, pour un coût élevé.
+assets/
+balance/
+docs/
+tools/banc/
+NOTES.md
+CHANGELOG.md
+CLAUDE.md

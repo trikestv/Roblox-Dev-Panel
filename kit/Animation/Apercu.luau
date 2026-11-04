@@ -48,7 +48,8 @@ local function racineDe(modele: Model): BasePart?
 end
 
 local function animateurDe(modele: Model): Animator?
-	local controleur: Instance? = modele:FindFirstChildOfClass("Humanoid") or modele:FindFirstChildOfClass("AnimationController")
+	local controleur: Instance? = modele:FindFirstChildOfClass("Humanoid")
+		or modele:FindFirstChildOfClass("AnimationController")
 	if controleur == nil then
 		return nil
 	end
@@ -127,7 +128,8 @@ function Apercu.Preparer(modele: Model): Animator
 	if not modele:IsDescendantOf(Workspace) then
 		error(`Apercu.Preparer : {modele:GetFullName()} doit être dans Workspace`, 2)
 	end
-	local controleur: Instance? = modele:FindFirstChildOfClass("Humanoid") or modele:FindFirstChildOfClass("AnimationController")
+	local controleur: Instance? = modele:FindFirstChildOfClass("Humanoid")
+		or modele:FindFirstChildOfClass("AnimationController")
 	if controleur == nil then
 		error(`Apercu.Preparer : ni Humanoid ni AnimationController dans {modele:GetFullName()}`, 2)
 	end

@@ -122,7 +122,11 @@ type ImageNormalisee = {
 }
 
 -- Valide la définition et renvoie les images triées, complétées jusqu'à Duree, et la durée finale.
-local function normaliser(def: DefinitionAnimation, parents: { [string]: string }, racine: string): ({ ImageNormalisee }, number)
+local function normaliser(
+	def: DefinitionAnimation,
+	parents: { [string]: string },
+	racine: string
+): ({ ImageNormalisee }, number)
 	if typeof(def) ~= "table" then
 		error("Définition attendue (table)", 0)
 	end
@@ -305,7 +309,8 @@ function Sequence.Creer(def: DefinitionAnimation, options: OptionsSequence?): Ke
 				local ou = `{def.Nom}, {nom} à {image.Temps}s`
 				pose.CFrame = cf
 				pose.Weight = 1
-				pose.EasingStyle = convertirStyle(if stylePartie and stylePartie.Style then stylePartie.Style else image.Style, ou)
+				pose.EasingStyle =
+					convertirStyle(if stylePartie and stylePartie.Style then stylePartie.Style else image.Style, ou)
 				pose.EasingDirection = convertirDirection(
 					if stylePartie and stylePartie.Direction then stylePartie.Direction else image.Direction,
 					ou
@@ -519,11 +524,12 @@ function Sequence.DepuisTable(t: { [string]: any }): DefinitionAnimation
 		if typeof(nom) ~= "string" or nom == "" then
 			error("Nom manquant", 0)
 		end
-		local priorite = if typeof(t.Priorite) == "string"
-			then Enum.AnimationPriority:FromName(t.Priorite)
-			else nil
+		local priorite = if typeof(t.Priorite) == "string" then Enum.AnimationPriority:FromName(t.Priorite) else nil
 		if priorite == nil then
-			error(`{nom} : Priorite inconnue ({t.Priorite}) : Idle, Movement, Action, Action2, Action3, Action4, Core`, 0)
+			error(
+				`{nom} : Priorite inconnue ({t.Priorite}) : Idle, Movement, Action, Action2, Action3, Action4, Core`,
+				0
+			)
 		end
 		if typeof(t.Images) ~= "table" then
 			error(`{nom} : Images manquantes`, 0)
@@ -599,7 +605,10 @@ function Sequence.Lire(clip: KeyframeSequence): DefinitionAnimation
 		end
 		for _, marqueur in keyframe:GetMarkers() do
 			local m = marqueur :: KeyframeMarker
-			table.insert(marqueurs, { Temps = keyframe.Time, Nom = m.Name, Valeur = if m.Value ~= "" then m.Value else nil })
+			table.insert(
+				marqueurs,
+				{ Temps = keyframe.Time, Nom = m.Name, Valeur = if m.Value ~= "" then m.Value else nil }
+			)
 		end
 		if next(poses) ~= nil then
 			table.insert(images, {
