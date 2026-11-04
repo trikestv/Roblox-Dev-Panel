@@ -107,6 +107,7 @@ uv venv tools\keyframe-uploader\.venv --python 3.12
 Set-Content -Encoding ascii tools\keyframe-uploader\requirements.txt 'keyframe-uploader==0.1.0 --hash=sha256:0c4c3d211d29ab5ec501b3a2bb628f8829454becffe129bb0b249ef1298b895e'
 uv pip install --python tools\keyframe-uploader\.venv\Scripts\python.exe --require-hashes --only-binary :all: -r tools\keyframe-uploader\requirements.txt
 git clone https://github.com/thezoMx/keyframe_uploader tools\keyframe-uploader\src
+git -C tools\keyframe-uploader\src checkout --detach 05f16f23c8f0f349ade057a0d5afa8718d856da8   # commit relu (revue du 2026-11-03)
 ```
 **Ne lance pas `rpx setup`** : c'est l'utilisateur qui le fait. Conseille-lui de ne pas y saisir la clé (appuyer sur Entrée à l'étape 1) et de la fournir seulement dans son propre terminal, le temps de la session :
 ```powershell
