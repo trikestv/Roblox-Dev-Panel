@@ -16,3 +16,8 @@ __pycache__/
 # Outils externes (clones et venvs tiers) : seul tools/README.md est versionné
 tools/*
 !tools/README.md
+
+# Skill animate-roblox-characters : téléchargements et sorties
+.claude/skills/animate-roblox-characters/assets/external/
+*.blend1
+*.rbxanim
