@@ -34,6 +34,7 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 - `animation-roblox` : animations (procédural, séquences générées en Luau, Blender) avec `kit/Animation`.
 - `modele-3d-blender` : modèles 3D (Blender, génération Studio) avec `kit/blender/modele` et `kit/Modele3D`.
 - `/installer-anim-vfx` : installe, vérifie et teste la chaîne animations + VFX (animation-mcp, animate-roblox-characters, keyframe-uploader) avec revue préalable et accord.
+- `/verifier-tout` : vérifie tout le panel (prérequis, MCP testés par un vrai appel, Studio et jeu, chaîne animations + VFX, skills, qualité des kits, sécurité, git) et rend un bilan, sans rien réparer.
 - Panneau `roblox-dev-panel` (mod Claude Code, `.claude/skills/roblox-dev-panel/`) : ses boutons t'envoient des demandes ; `/panel` le rouvre.
 
 Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
@@ -53,6 +54,7 @@ N'attends pas qu'on nomme un skill : dès qu'une demande correspond à une ligne
 | objet 3D, modèle, mesh, décor, bâtiment, arbre, rocher, prop, import FBX, Blender | `modele-3d-blender` |
 | nouveau jeu, prototype, nouvelle place, ajouter ou mettre à jour un kit dans un jeu | `nouveau-jeu` |
 | jeu existant, fichier `.rbxl`/`.rbxlx`, jeu publié à reprendre | `importer-jeu` |
+| tout vérifier, « est-ce que tout est installé / marche », bilan complet, après une mise à jour | `verifier-tout` |
 | installation, outil ou MCP qui ne répond pas, Script Sync bloqué, hook en échec | `verifier-setup` |
 | carte du code, architecture d'un gros jeu, « qui appelle quoi » | `graphify` |
 | remotes, triche, sécurité, sauvegarde/DataStore, lag/mémoire, tests, architecture d'un système | skills `roblox-dev:*` s'ils existent |
