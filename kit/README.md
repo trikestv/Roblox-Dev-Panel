@@ -54,3 +54,14 @@ Exécutés dans Blender 5.2 via le MCP Blender (`runpy.run_path(...)` puis appel
 | `DemoVFX.server.luau`, `DemoAnimation.server.luau`, `DemoModele3D.server.luau` | `jeux/<Jeu>/ServerScriptService/` |
 
 À retirer avant publication.
+
+## Qualité du code (CI)
+
+Le workflow `.github/workflows/qualite.yml` (« Qualité du code ») se lance à chaque push ou pull request qui touche `kit/`, `tests/`, `selene.toml`, `stylua.toml` ou `rokit.toml`, et à la demande (Actions > Run workflow). Deux jobs :
+
+- **Luau (StyLua, Selene, luau-lsp strict)** : `stylua --check`, `selene kit` (les avertissements comptent, comme le hook local), puis `luau-lsp analyze` en mode strict avec les définitions Roblox et une sourcemap Rojo (`tests/ci/kits.project.json` : kits dans `ReplicatedStorage.Kit`, démos dans `ServerScriptService.Exemples`, `kit/tests` dans `ServerStorage.KitTests`). Deux passes : niveau script de jeu (définitions `None`) pour tout le code, et niveau plugin (`PluginSecurity`) pour ce qui ne tourne que par `execute_luau` (`kit/Animation/Apercu.luau`, `kit/tests`).
+- **Blender 5.2 (scripts du kit)** : `bpy==5.2.3` sans interface, puis `python tests/blender/run_all.py`, qui exécute vraiment chaque générateur, le nettoyage, l'inspection et les exports FBX/Luau, construit un rig R15 depuis `tests/blender/fixtures/`, pose une animation et vérifie l'aller-retour définition ↔ Blender.
+
+**Lire un check rouge** : ouvrir le job en échec, puis l'étape en rouge. StyLua affiche le diff attendu, Selene et luau-lsp donnent `fichier:ligne` et la règle, et `run_all.py` finit par un tableau récapitulatif (`ÉCHEC` = assertion ou exception, avec sa trace plus haut ; `SAUTÉ` = son prérequis a échoué). En local : `stylua kit` corrige le formatage, et `python tests/blender/run_all.py` relance les tests Blender (Python 3.13 + `pip install -r tests/blender/requirements.txt`).
+
+**Corriger** : toujours dans `kit/`, jamais dans la copie d'un jeu. Ensuite, recopier le kit dans chaque jeu avec la procédure de mise à jour de `/nouveau-jeu` (diff avant écrasement, `Kit/Animation/Ids.luau` conservé).

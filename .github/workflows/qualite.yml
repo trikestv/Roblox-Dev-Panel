@@ -1,0 +1,168 @@
+name: Qualité du code
+
+# Contrôle réel des kits : Luau (formatage, lint, types stricts) et scripts Blender exécutés dans bpy 5.2.
+# Versions épinglées = rokit.toml (StyLua, Selene) + luau-lsp, Rojo et bpy ci-dessous. Lecture : kit/README.md.
+
+on:
+  push:
+    paths:
+      - "kit/**"
+      - "tests/**"
+      - "selene.toml"
+      - "stylua.toml"
+      - "rokit.toml"
+      - ".github/workflows/qualite.yml"
+  pull_request:
+    paths:
+      - "kit/**"
+      - "tests/**"
+      - "selene.toml"
+      - "stylua.toml"
+      - "rokit.toml"
+      - ".github/workflows/qualite.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qualite-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  luau:
+    name: Luau (StyLua, Selene, luau-lsp strict)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STYLUA_VERSION: v2.6.0
+      SELENE_VERSION: 0.32.0
+      LUAU_LSP_VERSION: 1.70.1
+      ROJO_VERSION: v7.7.1
+      # Fichiers prévus pour execute_luau (niveau plugin, ex. Animator:StepAnimations) : analysés à part avec les
+      # définitions PluginSecurity ; tout le reste l'est au niveau d'un script de jeu (définitions None).
+      FICHIERS_NIVEAU_PLUGIN: kit/Animation/Apercu.luau
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer StyLua, Selene, luau-lsp et Rojo (versions épinglées)
+        run: |
+          outils="$RUNNER_TEMP/outils-luau"
+          archives="$RUNNER_TEMP/archives-luau"
+          mkdir -p "$outils" "$archives"
+          cd "$archives"
+          gh release download "$STYLUA_VERSION" -R JohnnyMorganz/StyLua -p "stylua-linux-x86_64.zip"
+          gh release download "$SELENE_VERSION" -R Kampfkarren/selene -p "selene-${SELENE_VERSION}-linux.zip"
+          gh release download "$LUAU_LSP_VERSION" -R JohnnyMorganz/luau-lsp -p "luau-lsp-linux-x86_64.zip"
+          gh release download "$ROJO_VERSION" -R rojo-rbx/rojo -p "rojo-${ROJO_VERSION#v}-linux-x86_64.zip"
+          ls -l
+          for archive in *.zip; do unzip -o -q "$archive" -d "$outils"; done
+          chmod +x "$outils"/*
+          echo "$outils" >> "$GITHUB_PATH"
+
+      - name: Versions
+        run: |
+          stylua --version
+          selene --version
+          luau-lsp --version
+          rojo --version
+
+      - name: StyLua (formatage)
+        run: |
+          dossiers=()
+          for d in kit tests; do [ -d "$d" ] && dossiers+=("$d"); done
+          stylua --check "${dossiers[@]}"
+
+      # selene.toml : std = "roblox". Selene 0.32 génère cette bibliothèque tout seul s'il n'en a pas en cache ;
+      # l'étape explicite rend un échec réseau lisible au lieu de le mêler aux résultats du lint.
+      - name: Selene (bibliothèque Roblox)
+        run: selene update-roblox-std
+
+      - name: Selene (lint, avertissements compris)
+        run: selene kit
+
+      - name: Sourcemap Rojo des kits
+        run: |
+          rojo sourcemap tests/ci/kits.project.json --absolute --output sourcemap.json
+          echo "Sourcemap : $(wc -c < sourcemap.json) octets"
+
+      - name: Définitions Roblox de luau-lsp ${{ env.LUAU_LSP_VERSION }}
+        run: |
+          defs="$RUNNER_TEMP/luau-defs"
+          mkdir -p "$defs"
+          for niveau in None PluginSecurity; do
+            curl -fsSL --retry 3 -o "$defs/globalTypes.$niveau.d.luau" \
+              "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/$LUAU_LSP_VERSION/scripts/globalTypes.$niveau.d.luau"
+          done
+          ls -l "$defs"
+
+      - name: luau-lsp analyze (strict, niveau script de jeu)
+        run: |
+          dossiers=(kit/UI kit/VFX kit/Animation kit/Modele3D kit/exemples)
+          ignores=()
+          for f in $FICHIERS_NIVEAU_PLUGIN; do ignores+=(--ignore "$f"); done
+          if [ -d kit/tests ]; then ignores+=(--ignore "kit/tests/**"); fi
+          luau-lsp analyze \
+            --platform roblox \
+            --definitions "@roblox=$RUNNER_TEMP/luau-defs/globalTypes.None.d.luau" \
+            --sourcemap sourcemap.json \
+            --base-luaurc tests/ci/strict.luaurc \
+            "${ignores[@]}" \
+            "${dossiers[@]}"
+
+      - name: luau-lsp analyze (strict, niveau plugin pour execute_luau)
+        run: |
+          fichiers=($FICHIERS_NIVEAU_PLUGIN)
+          if [ -d kit/tests ]; then fichiers+=(kit/tests); fi
+          luau-lsp analyze \
+            --platform roblox \
+            --definitions "@roblox=$RUNNER_TEMP/luau-defs/globalTypes.PluginSecurity.d.luau" \
+            --sourcemap sourcemap.json \
+            --base-luaurc tests/ci/strict.luaurc \
+            "${fichiers[@]}"
+
+  blender:
+    name: Blender 5.2 (scripts du kit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer Python 3.13 (seule version acceptée par bpy 5.2)
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tests/blender/requirements.txt
+
+      # Bibliothèques que bpy/__init__.so lie sans les embarquer (X11, xkbcommon), plus celles chargées à la
+      # demande par Blender (GL/EGL, Xxf86vm, SM) : aucun écran n'est nécessaire.
+      - name: Bibliothèques système de bpy
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libx11-6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libxxf86vm1 libsm6 libgl1 libegl1
+
+      - name: Installer bpy 5.2.3
+        run: |
+          python -m pip install -r tests/blender/requirements.txt
+          python -c "import bpy; print('bpy', bpy.app.version_string)"
+
+      - name: Bibliothèques manquantes (diagnostic)
+        if: failure()
+        run: |
+          so=$(python -c "import importlib.util; print(importlib.util.find_spec('bpy').origin)")
+          ldd "$so" | grep "not found" || echo "Aucune bibliothèque manquante d'après ldd."
+
+      - name: Syntaxe des scripts Python
+        run: python -m py_compile kit/blender/modele/*.py kit/blender/animation/*.py tests/blender/run_all.py
+
+      - name: Tests Blender du kit
+        run: python tests/blender/run_all.py

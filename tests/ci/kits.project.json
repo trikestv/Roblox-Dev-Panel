@@ -1,0 +1,24 @@
+{
+	"name": "KitsCI",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Kit": {
+				"$className": "Folder",
+				"UI": { "$path": "../../kit/UI" },
+				"VFX": { "$path": "../../kit/VFX" },
+				"Animation": { "$path": "../../kit/Animation" },
+				"Modele3D": { "$path": "../../kit/Modele3D" }
+			}
+		},
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"Exemples": { "$path": "../../kit/exemples" }
+		},
+		"ServerStorage": {
+			"$className": "ServerStorage",
+			"KitTests": { "$path": { "optional": "../../kit/tests" } }
+		}
+	}
+}
