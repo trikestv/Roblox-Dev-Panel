@@ -267,7 +267,9 @@ function Preparer.Configurer(cible: Instance, options: OptionsPreparation): Rapp
 						triangulaire.CollisionPrecision = math.clamp(precision, 0, 1)
 					end
 				end)
-				if not ok then
+				-- Relecture : depuis la mise à jour de Studio du 2026-11-05, l'écriture peut réussir sans effet
+				-- (valeur inchangée, aucune erreur).
+				if not ok or triangulaire.CollisionFidelity ~= collision then
 					collisionsIgnorees += 1
 				end
 			else
@@ -282,7 +284,7 @@ function Preparer.Configurer(cible: Instance, options: OptionsPreparation): Rapp
 	if collisionsIgnorees > 0 then
 		table.insert(
 			modifs,
-			`CollisionFidelity {collision.Name} non appliquée sur {collisionsIgnorees} part(s) (possible seulement en Edit)`
+			`CollisionFidelity {collision.Name} non appliquée sur {collisionsIgnorees} part(s) (Edit seulement ; Studio peut aussi ignorer l'écriture : la fixer à la création, CreateMeshPartAsync, ou essayer dans Propriétés)`
 		)
 	else
 		table.insert(modifs, `CollisionFidelity {collision.Name}`)

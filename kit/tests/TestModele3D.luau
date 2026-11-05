@@ -49,6 +49,23 @@ local estServeur = not enEdit and RunService:IsServer()
 local estClient = not enEdit and RunService:IsClient()
 local contexte = if enEdit then "Edit" elseif estServeur then "Server" else "Client"
 
+-- Comportement de Studio sur CollisionFidelity, sondé ici plutôt que supposé : depuis la mise à jour du
+-- 2026-11-05, elle est lisible en jeu et son écriture par script est sans effet (aucune erreur), même en Edit.
+local fideliteLisible, fideliteEcrivable = false, false
+do
+	local sonde = Instance.new("MeshPart")
+	fideliteLisible = pcall(function()
+		local _ = sonde.CollisionFidelity
+	end)
+	if fideliteLisible then
+		pcall(function()
+			sonde.CollisionFidelity = Enum.CollisionFidelity.Hull
+		end)
+		fideliteEcrivable = sonde.CollisionFidelity == Enum.CollisionFidelity.Hull
+	end
+	sonde:Destroy()
+end
+
 local dossierKit = ReplicatedStorage:FindFirstChild("Kit")
 local sourceModele3D = if dossierKit then dossierKit:FindFirstChild("Modele3D") else nil
 local moduleSource: ModuleScript
@@ -290,7 +307,7 @@ local function verifierProfil(modele: Model, profil: Profil, quoi: string)
 		egal(p.CanTouch, profil.toucher, `{quoi} : {p.Name}.CanTouch`)
 		egal(p.CanQuery, profil.requete, `{quoi} : {p.Name}.CanQuery`)
 	end
-	if enEdit then
+	if enEdit and fideliteEcrivable then
 		for _, mp in meshParts(modele) do
 			egal(mp.CollisionFidelity.Name, profil.fidelite, `{quoi} : {mp.Name}.CollisionFidelity`)
 		end
@@ -309,9 +326,11 @@ local function exigerPreparation()
 	end
 end
 
--- Modifications attendues sur CollisionFidelity selon le contexte (écriture possible seulement en Edit).
+-- Modifications attendues sur CollisionFidelity selon le contexte (écriture possible seulement en Edit, et
+-- seulement si cette version de Studio l'applique : sinon le kit doit la signaler non appliquée).
 local function verifierCollisions(modifications: { string }, fidelite: string, quoi: string)
-	if enEdit then
+	-- Écriture sans effet mais cible Box : les MeshPart sans mesh du test sont déjà en Box, rien n'est à signaler.
+	if enEdit and (fideliteEcrivable or fidelite == "Box") then
 		contient(modifications, `CollisionFidelity {fidelite}`, quoi)
 	else
 		contient(modifications, "non appliquée sur 2 part(s)", quoi)
@@ -371,15 +390,18 @@ ajouter("Rapport.Analyser : chiffres d'un modèle connu", function()
 	egal(#r.ExemplesNonAncrees, 4, "ExemplesNonAncrees")
 	egal(#r.Scripts, 1, "Scripts")
 	vrai(string.find(r.Scripts[1], "ScriptTest", 1, true), "Scripts : chemin du script")
-	egal(r.CollisionsLisibles, enEdit, `CollisionsLisibles ({contexte})`)
+	egal(r.CollisionsLisibles, fideliteLisible, `CollisionsLisibles ({contexte})`)
 	contient(r.Avertissements, "non ancrée", "avertissement d'ancrage")
 	contient(r.Avertissements, "Pas de PrimaryPart", "avertissement PrimaryPart")
 	contient(r.Avertissements, "Scripts présents", "avertissement scripts")
 	if enEdit then
-		egal(#r.CollisionsCouteuses, 1, "CollisionsCouteuses")
-		contient(r.CollisionsCouteuses, "Pied1 (PreciseConvexDecomposition)", "collision coûteuse")
+		-- Sans écriture possible, Pied1 reste en Box : aucune collision coûteuse à détecter.
+		egal(#r.CollisionsCouteuses, if fideliteEcrivable then 1 else 0, "CollisionsCouteuses")
+		if fideliteEcrivable then
+			contient(r.CollisionsCouteuses, "Pied1 (PreciseConvexDecomposition)", "collision coûteuse")
+		end
 		egal(r.RenduPrecis, 1, "RenduPrecis")
-	else
+	elseif not fideliteLisible then
 		contient(r.Avertissements, "illisible", "avertissement CollisionFidelity en jeu")
 	end
 	vrai(#HttpService:JSONEncode(r) > 100, "rapport encodable en JSON")
@@ -853,6 +875,14 @@ ajouter("MeshDepuisDonnees.SuivreAncres : visuels créés, suivis, retirés, arr
 			Mesh.SuivreAncres({ Dossier = dossier, Tag = TAG_TEST })
 		end)
 		return
+	end
+	-- API EditableMesh désactivée pour la place : SuivreAncres pose un bloc de repli à la place de CubeTest_Visuel
+	-- (comportement voulu) ; les visuels de mesh ne sont alors pas vérifiables ici.
+	local essai, raisonEssai = Mesh.CreerEditableMesh(CUBE)
+	if essai then
+		essai:Destroy()
+	elseif not enEdit and raisonEssai and string.find(raisonEssai, "refusé", 1, true) then
+		ignorer(`{contexte} : {raisonEssai}`)
 	end
 	-- Modules de données : CubeTest valide, CubeCasse invalide (repli attendu).
 	local modules: Instance = Instance.new("Folder") -- Instance : OptionsSuivi.Dossier attend Instance? exactement

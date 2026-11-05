@@ -395,9 +395,14 @@ function Procedural.Recul(cible: CibleRecul, options: OptionsRecul?): Poignee
 		-- décalage précédent avant d'appliquer le nouveau : pas de dérive.
 		local dernierEcrit: CFrame? = nil
 		local dernierDecalage = CFrame.identity
+		-- Comparaison tolérante : AnimationConstraint arrondit la rotation de Transform à l'écriture (relu ≠ écrit,
+		-- vu en Studio le 2026-11-05) ; une égalité stricte croirait le joint réécrit et cumulerait le décalage.
+		local function inchange(actuel: CFrame): boolean
+			return dernierEcrit ~= nil and actuel:FuzzyEq(dernierEcrit :: CFrame, 1e-4)
+		end
 		local function retirer()
 			local actuel = lire()
-			if dernierEcrit ~= nil and actuel == dernierEcrit then
+			if inchange(actuel) then
 				ecrire(actuel * dernierDecalage:Inverse())
 			end
 			dernierEcrit = nil
@@ -409,9 +414,7 @@ function Procedural.Recul(cible: CibleRecul, options: OptionsRecul?): Poignee
 		connexion = RunService.PreSimulation:Connect(function(dt: number)
 			temps += dt
 			local actuel = lire()
-			local base = if dernierEcrit ~= nil and actuel == dernierEcrit
-				then actuel * dernierDecalage:Inverse()
-				else actuel
+			local base = if inchange(actuel) then actuel * dernierDecalage:Inverse() else actuel
 			dernierDecalage = decalage(temps)
 			local nouveau = base * dernierDecalage
 			ecrire(nouveau)

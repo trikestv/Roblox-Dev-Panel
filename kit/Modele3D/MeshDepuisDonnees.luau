@@ -284,7 +284,14 @@ function MeshDepuisDonnees.CreerEditableMesh(source: DonneesMaillage | ModuleScr
 	end)
 	if not okRemplir then
 		mesh:Destroy()
-		return nil, `{d.nom} : {tostring(erreurRemplir)}`
+		local texte = tostring(erreurRemplir)
+		-- Serveur d'une place où l'API est désactivée : la création réussit, l'écriture est refusée (vu en Studio
+		-- le 2026-11-05 : « EditableMesh is not accessible. Go to the Security Tab… »).
+		if string.find(texte, "not accessible", 1, true) then
+			return nil,
+				`{d.nom} : EditableMesh refusé ({texte}) : activer Allow Mesh / Image APIs (Paramètres d'expérience > Sécurité)`
+		end
+		return nil, `{d.nom} : {texte}`
 	end
 	return mesh, nil
 end

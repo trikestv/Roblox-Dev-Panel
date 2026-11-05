@@ -75,6 +75,19 @@ local function pas(animateur: Animator, dt: number)
 	end
 end
 
+-- Écart gardé avant la fin d'une piste. En Edit (StepAnimations), une piste non bouclée amenée à t ≥ Length reste
+-- bloquée dans l'Animator : toujours listée par GetPlayingAnimationTracks et toujours mélangée aux poses suivantes,
+-- même après Stop(0), Destroy et un nouveau pas (vu en Studio le 2026-11-05 : épaule à 50° au lieu de 100°).
+-- Poser ne l'amène donc jamais exactement à sa fin ; la pose à Length - 1 ms est la pose finale à l'œil.
+local MARGE_FIN = 1e-3
+
+local function arreterPistes(animateur: Animator)
+	for _, piste in animateur:GetPlayingAnimationTracks() do
+		piste:Stop(0)
+		piste:Destroy()
+	end
+end
+
 -- Remet chaque joint au repos (Transform identité) ; Motor6D : CurrentAngle = 0 comme l'exemple officiel.
 local function remettreJoints(modele: Model)
 	for _, descendant in modele:GetDescendants() do
@@ -167,10 +180,7 @@ function Apercu.Poser(modele: Model, source: SourceApercu, temps: number): Anima
 		error("Apercu.Poser : temps (nombre ≥ 0) attendu", 2)
 	end
 	local animateur = Apercu.Preparer(modele)
-	for _, piste in animateur:GetPlayingAnimationTracks() do
-		piste:Stop(0)
-		piste:Destroy()
-	end
+	arreterPistes(animateur)
 	pas(animateur, 0)
 	remettreJoints(modele)
 
@@ -181,7 +191,7 @@ function Apercu.Poser(modele: Model, source: SourceApercu, temps: number): Anima
 	piste:Play(0, 1, 0)
 	pas(animateur, 0)
 	local longueur = piste.Length
-	piste.TimePosition = if longueur > 0 then math.min(temps, longueur) else temps
+	piste.TimePosition = if longueur > MARGE_FIN then math.min(temps, longueur - MARGE_FIN) else temps
 	pas(animateur, 0)
 	return piste
 end
@@ -192,10 +202,7 @@ function Apercu.Reinitialiser(modele: Model)
 	exigerEdit("Reinitialiser")
 	local animateur = animateurDe(modele)
 	if animateur then
-		for _, piste in animateur:GetPlayingAnimationTracks() do
-			piste:Stop(0)
-			piste:Destroy()
-		end
+		arreterPistes(animateur)
 		pas(animateur, 0)
 	end
 	remettreJoints(modele)
