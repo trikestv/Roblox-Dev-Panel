@@ -1,0 +1,614 @@
+{
+ "_note": "Format de R15.Decrire (kit/Animation/R15.luau) pour un rig R15 bloc au repos, valeurs du test (pas un relevé Studio).",
+ "Racine": "HumanoidRootPart",
+ "Parties": {
+  "HumanoidRootPart": {
+   "Taille": [
+    2,
+    2,
+    1
+   ],
+   "CFrame": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LowerTorso": {
+   "Taille": [
+    2,
+    0.4,
+    1
+   ],
+   "CFrame": [
+    0,
+    -0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "UpperTorso": {
+   "Taille": [
+    2,
+    1.6,
+    1
+   ],
+   "CFrame": [
+    0,
+    0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "Head": {
+   "Taille": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "CFrame": [
+    0,
+    1.6,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightUpperArm": {
+   "Taille": [
+    1,
+    1.2,
+    1
+   ],
+   "CFrame": [
+    1.5,
+    0.4,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightLowerArm": {
+   "Taille": [
+    1,
+    0.8,
+    1
+   ],
+   "CFrame": [
+    1.5,
+    -0.6,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightHand": {
+   "Taille": [
+    1,
+    0.4,
+    1
+   ],
+   "CFrame": [
+    1.5,
+    -1.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightUpperLeg": {
+   "Taille": [
+    1,
+    1.0,
+    1
+   ],
+   "CFrame": [
+    0.5,
+    -1.5,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightLowerLeg": {
+   "Taille": [
+    1,
+    0.8,
+    1
+   ],
+   "CFrame": [
+    0.5,
+    -2.4,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightFoot": {
+   "Taille": [
+    1,
+    0.2,
+    1
+   ],
+   "CFrame": [
+    0.5,
+    -2.9,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftUpperArm": {
+   "Taille": [
+    1,
+    1.2,
+    1
+   ],
+   "CFrame": [
+    -1.5,
+    0.4,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftLowerArm": {
+   "Taille": [
+    1,
+    0.8,
+    1
+   ],
+   "CFrame": [
+    -1.5,
+    -0.6,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftHand": {
+   "Taille": [
+    1,
+    0.4,
+    1
+   ],
+   "CFrame": [
+    -1.5,
+    -1.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftUpperLeg": {
+   "Taille": [
+    1,
+    1.0,
+    1
+   ],
+   "CFrame": [
+    -0.5,
+    -1.5,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftLowerLeg": {
+   "Taille": [
+    1,
+    0.8,
+    1
+   ],
+   "CFrame": [
+    -0.5,
+    -2.4,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftFoot": {
+   "Taille": [
+    1,
+    0.2,
+    1
+   ],
+   "CFrame": [
+    -0.5,
+    -2.9,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "Joints": {
+  "LowerTorso": {
+   "Parent": "HumanoidRootPart",
+   "Classe": "Motor6D",
+   "Repere": [
+    0,
+    -0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "UpperTorso": {
+   "Parent": "LowerTorso",
+   "Classe": "Motor6D",
+   "Repere": [
+    0,
+    -0.6,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "Head": {
+   "Parent": "UpperTorso",
+   "Classe": "Motor6D",
+   "Repere": [
+    0,
+    1.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightUpperArm": {
+   "Parent": "UpperTorso",
+   "Classe": "Motor6D",
+   "Repere": [
+    1.0,
+    0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightLowerArm": {
+   "Parent": "RightUpperArm",
+   "Classe": "Motor6D",
+   "Repere": [
+    1.5,
+    -0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightHand": {
+   "Parent": "RightLowerArm",
+   "Classe": "Motor6D",
+   "Repere": [
+    1.5,
+    -1.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightUpperLeg": {
+   "Parent": "LowerTorso",
+   "Classe": "Motor6D",
+   "Repere": [
+    0.5,
+    -1.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightLowerLeg": {
+   "Parent": "RightUpperLeg",
+   "Classe": "Motor6D",
+   "Repere": [
+    0.5,
+    -2.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "RightFoot": {
+   "Parent": "RightLowerLeg",
+   "Classe": "Motor6D",
+   "Repere": [
+    0.5,
+    -2.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftUpperArm": {
+   "Parent": "UpperTorso",
+   "Classe": "Motor6D",
+   "Repere": [
+    -1.0,
+    0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftLowerArm": {
+   "Parent": "LeftUpperArm",
+   "Classe": "Motor6D",
+   "Repere": [
+    -1.5,
+    -0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftHand": {
+   "Parent": "LeftLowerArm",
+   "Classe": "Motor6D",
+   "Repere": [
+    -1.5,
+    -1.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftUpperLeg": {
+   "Parent": "LowerTorso",
+   "Classe": "Motor6D",
+   "Repere": [
+    -0.5,
+    -1.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftLowerLeg": {
+   "Parent": "LeftUpperLeg",
+   "Classe": "Motor6D",
+   "Repere": [
+    -0.5,
+    -2.0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "LeftFoot": {
+   "Parent": "LeftLowerLeg",
+   "Classe": "Motor6D",
+   "Repere": [
+    -0.5,
+    -2.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ }
+}
