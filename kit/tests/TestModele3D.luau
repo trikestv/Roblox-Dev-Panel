@@ -162,11 +162,8 @@ local function procheV(obtenu: Vector3, attendu: Vector3, tolerance: number, quo
 end
 
 local function procheCouleur(obtenue: Color3, attendue: Color3, quoi: string)
-	local ecart = math.max(
-		math.abs(obtenue.R - attendue.R),
-		math.abs(obtenue.G - attendue.G),
-		math.abs(obtenue.B - attendue.B)
-	)
+	local ecart =
+		math.max(math.abs(obtenue.R - attendue.R), math.abs(obtenue.G - attendue.G), math.abs(obtenue.B - attendue.B))
 	if ecart > 1.5 / 255 then
 		error(`{quoi} : attendu {attendue:ToHex()}, obtenu {obtenue:ToHex()}`, 0)
 	end

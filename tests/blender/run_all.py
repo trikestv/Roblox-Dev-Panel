@@ -25,8 +25,8 @@ TYPES_MODELE3D = RACINE / "kit" / "Modele3D" / "Types.luau"
 MESH_DEPUIS_DONNEES = RACINE / "kit" / "Modele3D" / "MeshDepuisDonnees.luau"
 
 try:
+    import bpy  # doit précéder bmesh : c'est bpy qui l'enregistre
     import bmesh
-    import bpy
     from mathutils import Matrix, Vector
 except ImportError as erreur:
     print(f"ERREUR : module bpy introuvable ({erreur}). Installer bpy==5.2.3 sous Python 3.13.")

@@ -52,6 +52,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Installer StyLua, Selene, luau-lsp et Rojo (versions épinglées)
+        id: outils
         run: |
           outils="$RUNNER_TEMP/outils-luau"
           archives="$RUNNER_TEMP/archives-luau"
@@ -82,17 +83,21 @@ jobs:
       # selene.toml : std = "roblox". Selene 0.32 génère cette bibliothèque tout seul s'il n'en a pas en cache ;
       # l'étape explicite rend un échec réseau lisible au lieu de le mêler aux résultats du lint.
       - name: Selene (bibliothèque Roblox)
+        if: ${{ !cancelled() && steps.outils.outcome == 'success' }}
         run: selene update-roblox-std
 
       - name: Selene (lint, avertissements compris)
+        if: ${{ !cancelled() && steps.outils.outcome == 'success' }}
         run: selene kit
 
       - name: Sourcemap Rojo des kits
+        if: ${{ !cancelled() && steps.outils.outcome == 'success' }}
         run: |
           rojo sourcemap tests/ci/kits.project.json --absolute --output sourcemap.json
           echo "Sourcemap : $(wc -c < sourcemap.json) octets"
 
       - name: Définitions Roblox de luau-lsp ${{ env.LUAU_LSP_VERSION }}
+        if: ${{ !cancelled() && steps.outils.outcome == 'success' }}
         run: |
           defs="$RUNNER_TEMP/luau-defs"
           mkdir -p "$defs"
@@ -103,6 +108,7 @@ jobs:
           ls -l "$defs"
 
       - name: luau-lsp analyze (strict, niveau script de jeu)
+        if: ${{ !cancelled() && steps.outils.outcome == 'success' }}
         run: |
           dossiers=(kit/UI kit/VFX kit/Animation kit/Modele3D kit/exemples)
           ignores=()
@@ -117,6 +123,7 @@ jobs:
             "${dossiers[@]}"
 
       - name: luau-lsp analyze (strict, niveau plugin pour execute_luau)
+        if: ${{ !cancelled() && steps.outils.outcome == 'success' }}
         run: |
           fichiers=($FICHIERS_NIVEAU_PLUGIN)
           if [ -d kit/tests ]; then fichiers+=(kit/tests); fi

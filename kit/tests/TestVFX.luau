@@ -116,11 +116,8 @@ local function proche(obtenu: number, attendu: number, tolerance: number, quoi: 
 end
 
 local function memeCouleur(obtenue: Color3, attendue: Color3, quoi: string)
-	local ecart = math.max(
-		math.abs(obtenue.R - attendue.R),
-		math.abs(obtenue.G - attendue.G),
-		math.abs(obtenue.B - attendue.B)
-	)
+	local ecart =
+		math.max(math.abs(obtenue.R - attendue.R), math.abs(obtenue.G - attendue.G), math.abs(obtenue.B - attendue.B))
 	if ecart > 0.004 then
 		error(`{quoi} : attendu {rgb(attendue)}, obtenu {rgb(obtenue)}`, 0)
 	end

@@ -116,11 +116,8 @@ local function proche(obtenu: number, attendu: number, tolerance: number, quoi: 
 end
 
 local function memeCouleur(obtenue: Color3, attendue: Color3, quoi: string)
-	local ecart = math.max(
-		math.abs(obtenue.R - attendue.R),
-		math.abs(obtenue.G - attendue.G),
-		math.abs(obtenue.B - attendue.B)
-	)
+	local ecart =
+		math.max(math.abs(obtenue.R - attendue.R), math.abs(obtenue.G - attendue.G), math.abs(obtenue.B - attendue.B))
 	if ecart > 0.004 then
 		error(`{quoi} : attendu {rgb(attendue)}, obtenu {rgb(obtenue)}`, 0)
 	end
@@ -433,7 +430,10 @@ test("Bouton : cible tactile minimale et icône seule", function()
 	exigerMiseEnPage(petit.Instance)
 	local cible = Sombre.Dimensions.CibleTactile
 	local taille = petit.Instance.AbsoluteSize
-	vrai(taille.X >= cible - 0.5 and taille.Y >= cible - 0.5, `AbsoluteSize {taille} ≥ {cible} px malgré Taille 20×20`)
+	vrai(
+		taille.X >= cible - 0.5 and taille.Y >= cible - 0.5,
+		`AbsoluteSize {taille} ≥ {cible} px malgré Taille 20×20`
+	)
 	gui:Destroy()
 end)
 
@@ -1107,7 +1107,8 @@ test("HUD composé : construction et audit (contraste, cibles, débordement)", f
 	UI.Bouton({ Parent = rangee, Texte = "Jouer", Taille = taille, Ordre = 1 })
 	UI.Bouton({ Parent = rangee, Texte = "Options", Variante = "secondaire", Taille = taille, Ordre = 2 })
 	UI.Bouton({ Parent = rangee, Texte = "Quitter", Variante = "danger", Taille = taille, Ordre = 3 })
-	local notification = UI.Notification({ Titre = "Quête terminée", Texte = "+50 pièces", Type = "succes", Duree = 0 })
+	local notification =
+		UI.Notification({ Titre = "Quête terminée", Texte = "+50 pièces", Type = "succes", Duree = 0 })
 	attendreAnim(0.8)
 	attendreMiseEnPage()
 	if not GARDER_HUD then
