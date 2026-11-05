@@ -330,7 +330,11 @@ function Procedural.Recul(cible: CibleRecul, options: OptionsRecul?): Poignee
 		local u = math.clamp(t / duree, 0, 1)
 		local f = if u < MONTEE
 			then math.sin(u / MONTEE * math.pi / 2)
-			else 1 - TweenService:GetValue((u - MONTEE) / (1 - MONTEE), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			else 1 - TweenService:GetValue(
+				(u - MONTEE) / (1 - MONTEE),
+				Enum.EasingStyle.Sine,
+				Enum.EasingDirection.InOut
+			)
 		return CFrame.new(0, 0, recul * f) * CFrame.Angles(angle * f, lacet * f, 0)
 	end
 
@@ -405,7 +409,9 @@ function Procedural.Recul(cible: CibleRecul, options: OptionsRecul?): Poignee
 		connexion = RunService.PreSimulation:Connect(function(dt: number)
 			temps += dt
 			local actuel = lire()
-			local base = if dernierEcrit ~= nil and actuel == dernierEcrit then actuel * dernierDecalage:Inverse() else actuel
+			local base = if dernierEcrit ~= nil and actuel == dernierEcrit
+				then actuel * dernierDecalage:Inverse()
+				else actuel
 			dernierDecalage = decalage(temps)
 			local nouveau = base * dernierDecalage
 			ecrire(nouveau)

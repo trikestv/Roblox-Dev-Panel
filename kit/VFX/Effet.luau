@@ -491,8 +491,7 @@ function Effet.Lancer(nom: string, recette: Recette, cible: Cible, reglages: Reg
 		end
 		for _, f in fumees do
 			f.Size = math.clamp(f.Size * taille, Limites.FUMEE_TAILLE_MIN, Limites.FUMEE_TAILLE_MAX)
-			f.RiseVelocity =
-				math.clamp(f.RiseVelocity * taille, -Limites.FUMEE_VITESSE_MAX, Limites.FUMEE_VITESSE_MAX)
+			f.RiseVelocity = math.clamp(f.RiseVelocity * taille, -Limites.FUMEE_VITESSE_MAX, Limites.FUMEE_VITESSE_MAX)
 		end
 	end
 	for _, e in emetteurs do

@@ -32,7 +32,14 @@ local function origine(): CFrame
 	return CFrame.new(0, 0, -20)
 end
 
-local function bloc(parent: Instance, nom: string, taille: Vector3, cframe: CFrame, couleur: Color3, matiere: Enum.Material)
+local function bloc(
+	parent: Instance,
+	nom: string,
+	taille: Vector3,
+	cframe: CFrame,
+	couleur: Color3,
+	matiere: Enum.Material
+)
 	local p = Instance.new("Part")
 	p.Name = nom
 	p.Size = taille
@@ -52,7 +59,14 @@ local function monterMaquette(): Folder
 	bloc(dossier, "Corps", Vector3.new(4, 4, 4), CFrame.new(0, 2, 0), bois, Enum.Material.WoodPlanks)
 	bloc(dossier, "CerclageBas", Vector3.new(4.2, 0.4, 4.2), CFrame.new(0, 0.8, 0), fer, Enum.Material.Metal)
 	bloc(dossier, "CerclageHaut", Vector3.new(4.2, 0.4, 4.2), CFrame.new(0, 3.2, 0), fer, Enum.Material.Metal)
-	bloc(dossier, "Lanterne", Vector3.new(0.8, 1.2, 0.8), CFrame.new(1.2, 4.6, 1.2), Color3.fromRGB(255, 200, 90), Enum.Material.Neon)
+	bloc(
+		dossier,
+		"Lanterne",
+		Vector3.new(0.8, 1.2, 0.8),
+		CFrame.new(1.2, 4.6, 1.2),
+		Color3.fromRGB(255, 200, 90),
+		Enum.Material.Neon
+	)
 	dossier.Parent = Workspace
 	return dossier
 end

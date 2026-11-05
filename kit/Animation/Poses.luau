@@ -59,7 +59,7 @@ function Poses.Melanger(a: { [string]: CFrame }, b: { [string]: CFrame }, alpha:
 	end
 	for partie, cf in b do
 		if a[partie] == nil then
-			resultat[partie] = CFrame.identity:Lerp(cf, alpha)
+			resultat[partie] = CFrame.new():Lerp(cf, alpha)
 		end
 	end
 	return resultat
@@ -149,19 +149,34 @@ Poses.Salut = geler({
 		},
 		{
 			Temps = 0.6,
-			Poses = { RightUpperArm = R(0, 0, 100), RightLowerArm = R(0, 0, 55), RightHand = R(0, 0, -10), Head = R(0, 0, -6) },
+			Poses = {
+				RightUpperArm = R(0, 0, 100),
+				RightLowerArm = R(0, 0, 55),
+				RightHand = R(0, 0, -10),
+				Head = R(0, 0, -6),
+			},
 			Style = "Cubique",
 			Direction = "EntreeSortie",
 		},
 		{
 			Temps = 0.85,
-			Poses = { RightUpperArm = R(0, 0, 100), RightLowerArm = R(0, 0, 105), RightHand = R(0, 0, 10), Head = R(0, 0, -6) },
+			Poses = {
+				RightUpperArm = R(0, 0, 100),
+				RightLowerArm = R(0, 0, 105),
+				RightHand = R(0, 0, 10),
+				Head = R(0, 0, -6),
+			},
 			Style = "Cubique",
 			Direction = "EntreeSortie",
 		},
 		{
 			Temps = 1.1,
-			Poses = { RightUpperArm = R(0, 0, 100), RightLowerArm = R(0, 0, 55), RightHand = R(0, 0, -10), Head = R(0, 0, -6) },
+			Poses = {
+				RightUpperArm = R(0, 0, 100),
+				RightLowerArm = R(0, 0, 55),
+				RightHand = R(0, 0, -10),
+				Head = R(0, 0, -6),
+			},
 			Style = "Cubique",
 			Direction = "EntreeSortie",
 		},

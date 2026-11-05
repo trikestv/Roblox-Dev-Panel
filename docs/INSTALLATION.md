@@ -186,7 +186,7 @@ Rokit ajoute `%USERPROFILE%\.rokit\bin` au PATH utilisateur et demande de redém
 rokit install
 ```
 
-`rokit.toml`, à la racine du panel, fige les versions : StyLua 2.6.0 (`JohnnyMorganz/StyLua`) et Selene 0.32.0 (`Kampfkarren/selene`). Rokit demande de marquer chaque outil comme « trusted » : réponds oui. Lancé par Claude (terminal non interactif), c'est `rokit install --no-trust-check` ; si le PATH n'est pas encore à jour, Claude appelle `~/.rokit/bin/rokit`. Rokit cherche `rokit.toml` à partir du dossier courant : lance `stylua` et `selene` depuis le panel (le hook le fait).
+`rokit.toml`, à la racine du panel, fige les versions : StyLua 2.6.0 (`JohnnyMorganz/StyLua`), Selene 0.32.0 (`Kampfkarren/selene`), Lune 0.11.1 (`lune-org/lune`, scripts hors Studio), Rojo 7.7.1 (`rojo-rbx/rojo`, sourcemap seulement : Script Sync reste le lien avec Studio) et luau-lsp 1.70.1 (`JohnnyMorganz/luau-lsp`, contrôle de `--!strict` hors Studio). Rokit demande de marquer chaque outil comme « trusted » : réponds oui. Lancé par Claude (terminal non interactif), c'est `rokit install --no-trust-check` ; si le PATH n'est pas encore à jour, Claude appelle `~/.rokit/bin/rokit`. Rokit cherche `rokit.toml` à partir du dossier courant : lance `stylua` et `selene` depuis le panel (le hook le fait).
 
 Puis, toujours dans le dossier du panel :
 
