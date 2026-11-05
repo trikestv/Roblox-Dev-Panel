@@ -127,12 +127,17 @@ local function reglagesDepuis(options: OptionsVFX?): Reglages
 	local p = brut.Parent
 	if p ~= nil then
 		-- Un IsA par branche : « IsA(a) or IsA(b) » ne raffine pas p au-delà d'Instance pour le vérificateur.
+		-- Chaque branche remplit sa propre variable typée (BasePart, Attachment) : deux blocs « parent = p »
+		-- identiques seraient pris par Selene pour un doublon alors que le raffinement de p y diffère.
 		if typeof(p) == "Instance" and p:IsDescendantOf(Workspace) then
+			local partie: BasePart? = nil
+			local attache: Attachment? = nil
 			if p:IsA("BasePart") then
-				parent = p
+				partie = p
 			elseif p:IsA("Attachment") then
-				parent = p
+				attache = p
 			end
+			parent = partie or attache
 		end
 		if parent == nil then
 			error("VFX.Jouer : options.Parent doit être une BasePart ou un Attachment dans Workspace", 3)
