@@ -264,7 +264,8 @@ function R15.HierarchieDe(modele: Model): Hierarchie
 		end
 		vus[nom] = true
 		local h: Hierarchie = {}
-		for _, enfant in enfantsDe[nom] or {} do
+		local enfants: { string } = enfantsDe[nom] or {} -- annoté : l'union { string } | {} n'est pas itérable
+		for _, enfant in enfants do
 			h[enfant] = construire(enfant)
 		end
 		return h

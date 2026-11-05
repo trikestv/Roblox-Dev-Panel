@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-05 — Kits : recopie des versions corrigées
+
+- UI, VFX, Animation, Modele3D recopiés depuis `kit/` (commit 7543ea6) après comparaison : 13 fichiers, tous d'anciennes versions du kit, aucune modification propre au jeu ; `Kit/Animation/Ids.luau` gardé.
+- Correctifs apportés : pose en fin de piste (Apercu), lecteur détruit à Health = 0 (Joueur), Recul sur AnimationConstraint (Procedural), CollisionFidelity relue après écriture (Preparer), message EditableMesh (MeshDepuisDonnees), annotations de type du CI.
+- Contrôles : 31 suites Lune vertes, `stylua` et `selene` sans erreur ni warning. Playtest Studio à faire à la réouverture de la place (conflit Script Sync : Keep Disk).
+
+graphify: OK 2026-11-05 recopie des kits : `graphify update`, AST seul, 722 nœuds, 1337 arêtes, 47 communautés (noms à rafraîchir par `graphify label`).
+
 ## 2026-11-01 — Étape 2 : architecture et schéma des configs
 
 - Audit du cahier des charges : 125 constats, archivés dans `docs/audit/`.

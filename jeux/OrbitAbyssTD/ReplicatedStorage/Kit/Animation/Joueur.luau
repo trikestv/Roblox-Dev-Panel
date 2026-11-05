@@ -204,7 +204,9 @@ local function creerLecteur(animateur: Animator): Lecteur
 				entrees[nom] = nil
 			end
 			-- LoadAnimation crée toujours une nouvelle piste : réutiliser celle de même ID si elle existe déjà.
-			local existante = animateur:GetTrackByAnimationId(id)
+			-- AnimationTrack? : nil si aucune piste chargée [Animator.yaml GetTrackByAnimationId] ; la définition de
+			-- luau-lsp omet le « ? ».
+			local existante: AnimationTrack? = animateur:GetTrackByAnimationId(id)
 			local piste: AnimationTrack = if existante then existante else animateur:LoadAnimation(animation)
 			entrees[nom] = {
 				Id = id,
@@ -326,6 +328,16 @@ local function creerLecteur(animateur: Animator): Lecteur
 			cycleDeVie,
 			(parent :: Humanoid).Died:Connect(function()
 				lecteur:Detruire()
+			end)
+		)
+		-- Died n'est pas émis si Health tombe à 0 dans la frame où le Humanoid apparaît (le Humanoid passe en
+		-- FallingDown, vu en Studio le 2026-11-05) : Health ≤ 0 détruit aussi le lecteur.
+		table.insert(
+			cycleDeVie,
+			(parent :: Humanoid).HealthChanged:Connect(function(sante: number)
+				if sante <= 0 and not lecteur:EstDetruit() then
+					lecteur:Detruire()
+				end
 			end)
 		)
 	end
