@@ -58,7 +58,8 @@ function Poses.Melanger(a: { [string]: CFrame }, b: { [string]: CFrame }, alpha:
 		resultat[partie] = cf:Lerp(b[partie] or CFrame.identity, alpha)
 	end
 	for partie, cf in b do
-		if a[partie] == nil then
+		local deA: CFrame? = a[partie] -- annoté : a[partie] est typé CFrame, nil compris à l'exécution
+		if deA == nil then
 			resultat[partie] = CFrame.new():Lerp(cf, alpha)
 		end
 	end

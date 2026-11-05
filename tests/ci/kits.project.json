@@ -6,19 +6,54 @@
 			"$className": "ReplicatedStorage",
 			"Kit": {
 				"$className": "Folder",
-				"UI": { "$path": "../../kit/UI" },
-				"VFX": { "$path": "../../kit/VFX" },
-				"Animation": { "$path": "../../kit/Animation" },
-				"Modele3D": { "$path": "../../kit/Modele3D" }
+				"UI": {
+					"$path": "../../kit/UI"
+				},
+				"VFX": {
+					"$path": "../../kit/VFX"
+				},
+				"Animation": {
+					"$path": "../../kit/Animation"
+				},
+				"Modele3D": {
+					"$path": "../../kit/Modele3D"
+				}
+			},
+			"Exemples": {
+				"$className": "Folder",
+				"DemoUI": {
+					"$path": "../../kit/exemples/DemoUI.client.luau"
+				},
+				"DemoVFX": {
+					"$path": "../../kit/exemples/DemoVFX.client.luau"
+				},
+				"DemoAnimation": {
+					"$path": "../../kit/exemples/DemoAnimation.client.luau"
+				}
 			}
 		},
 		"ServerScriptService": {
 			"$className": "ServerScriptService",
-			"Exemples": { "$path": "../../kit/exemples" }
+			"Exemples": {
+				"$className": "Folder",
+				"DemoVFX": {
+					"$path": "../../kit/exemples/DemoVFX.server.luau"
+				},
+				"DemoAnimation": {
+					"$path": "../../kit/exemples/DemoAnimation.server.luau"
+				},
+				"DemoModele3D": {
+					"$path": "../../kit/exemples/DemoModele3D.server.luau"
+				}
+			}
 		},
 		"ServerStorage": {
 			"$className": "ServerStorage",
-			"KitTests": { "$path": { "optional": "../../kit/tests" } }
+			"KitTests": {
+				"$path": {
+					"optional": "../../kit/tests"
+				}
+			}
 		}
 	}
 }

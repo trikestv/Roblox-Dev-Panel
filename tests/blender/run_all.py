@@ -627,10 +627,13 @@ def tests_animation():
         else:
             raise AssertionError("remplacer=False n'a pas refusé un rig existant")
         r2 = construire(description, "RigR15", remplacer=True)
-        verifier(len(bpy.data.objects["RigR15"].data.bones) == 16 and len(r2["temoins"]) == 15, "reconstruction")
+        # remplacer=True supprime l'ancien objet (bpy.data.objects.remove) : `obj` est périmé, on relit par le nom.
+        obj = bpy.data.objects.get("RigR15")
+        verifier(obj is not None and obj.type == "ARMATURE", "armature RigR15 absente après reconstruction")
+        verifier(len(obj.data.bones) == 16 and len(r2["temoins"]) == 15, "reconstruction")
         verifier(len([o for o in bpy.data.objects if o.name.startswith("Temoin_")]) == 15, "témoins en double")
         CONTEXTE["rig"] = True
-        return f"{len(obj.data.bones)} os, {len(r['temoins'])} témoins"
+        return f"{len(obj.data.bones)} os, {len(r2['temoins'])} témoins"
 
     test(groupe, "rig_depuis_studio.construire_rig (fixture R15)", rig)
 

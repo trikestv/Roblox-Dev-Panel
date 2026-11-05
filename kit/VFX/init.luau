@@ -126,9 +126,15 @@ local function reglagesDepuis(options: OptionsVFX?): Reglages
 	local parent: (BasePart | Attachment)? = nil
 	local p = brut.Parent
 	if p ~= nil then
-		if typeof(p) == "Instance" and (p:IsA("BasePart") or p:IsA("Attachment")) and p:IsDescendantOf(Workspace) then
-			parent = p
-		else
+		-- Un IsA par branche : « IsA(a) or IsA(b) » ne raffine pas p au-delà d'Instance pour le vérificateur.
+		if typeof(p) == "Instance" and p:IsDescendantOf(Workspace) then
+			if p:IsA("BasePart") then
+				parent = p
+			elseif p:IsA("Attachment") then
+				parent = p
+			end
+		end
+		if parent == nil then
 			error("VFX.Jouer : options.Parent doit être une BasePart ou un Attachment dans Workspace", 3)
 		end
 	end

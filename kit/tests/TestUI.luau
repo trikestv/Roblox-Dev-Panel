@@ -364,7 +364,9 @@ test("Bouton : variantes primaire, secondaire, danger, fantome", function()
 	egal(primaire.Instance.Text, "", "zone de clic sans texte")
 	egal(primaire.Instance.AutoButtonColor, false, "AutoButtonColor")
 	egal(primaire.Instance.Size, UDim2.new(1, 0, 0, Sombre.Dimensions.HauteurBouton), "taille par défaut")
-	vrai(primaire.Instance.SelectionImageObject ~= nil, "contour de sélection manette")
+	-- GuiObject? : propriété-référence, nil tant qu'aucun contour n'est posé (l'API la type GuiObject, sans « ? »).
+	local contour: GuiObject? = primaire.Instance.SelectionImageObject
+	vrai(contour ~= nil, "contour de sélection manette")
 	local haptique: HapticEffect = chemin(primaire.Instance, { "Haptique" }, "HapticEffect")
 	vrai(primaire.Instance.PressHapticEffect == haptique, "PressHapticEffect")
 	local sansVibration = UI.Bouton({ Parent = zone, Texte = "Calme", Haptique = false })
@@ -516,7 +518,7 @@ test("BarreProgression : types, Retard, Format", function()
 	memeCouleur(chemin(xp.Instance, { "Piste", "Remplissage" }, "Frame").BackgroundColor3, Sombre.Couleurs.Xp, "xp")
 	vrai(xp.Instance:FindFirstChild("Retard", true) == nil, "xp : pas de traînée par défaut")
 	vrai(xp.Instance:FindFirstChild("Valeur") == nil, "pas de texte sans AfficherTexte")
-	local chargement = UI.BarreProgression({
+	local barreChargement = UI.BarreProgression({
 		Parent = zone,
 		Valeur = 25,
 		AfficherTexte = true,
@@ -525,12 +527,12 @@ test("BarreProgression : types, Retard, Format", function()
 			return `{math.round(valeur / max * 100)} %`
 		end,
 	})
-	local remplissage: Frame = chemin(chargement.Instance, { "Piste", "Remplissage" }, "Frame")
+	local remplissage: Frame = chemin(barreChargement.Instance, { "Piste", "Remplissage" }, "Frame")
 	memeCouleur(remplissage.BackgroundColor3, Sombre.Couleurs.Chargement, "chargement (type par défaut)")
-	chemin(chargement.Instance, { "Piste", "Retard" }, "Frame")
-	local texte: TextLabel = chemin(chargement.Instance, { "Valeur" }, "TextLabel")
+	chemin(barreChargement.Instance, { "Piste", "Retard" }, "Frame")
+	local texte: TextLabel = chemin(barreChargement.Instance, { "Valeur" }, "TextLabel")
 	egal(texte.Text, "25 %", "Format personnalisé")
-	chargement.DefinirValeur(80)
+	barreChargement.DefinirValeur(80)
 	egal(texte.Text, "80 %", "Format après DefinirValeur")
 	local vie = UI.BarreProgression({ Parent = zone, Type = "vie", Retard = false })
 	vrai(vie.Instance:FindFirstChild("Retard", true) == nil, "vie avec Retard = false")
@@ -1142,7 +1144,10 @@ local reussis, total = 0, 0
 local echecs: { string } = {}
 local ignores: { string } = {}
 for _, c in cas do
-	local ok, erreur = pcall(c.fn)
+	-- Fonction anonyme : pcall(c.fn) n'aurait qu'une valeur pour le vérificateur (fn : () -> ()).
+	local ok, erreur = pcall(function()
+		c.fn()
+	end)
 	if ok then
 		reussis += 1
 		total += 1

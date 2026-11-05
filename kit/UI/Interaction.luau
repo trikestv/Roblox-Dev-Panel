@@ -40,7 +40,7 @@ function Interaction.Suivre(bouton: GuiButton, rappel: (etat: Types.Etat) -> ())
 		if not actif then
 			return
 		end
-		local etat = calculer()
+		local etat: Types.Etat = calculer() -- annoté : sans quoi Luau élargit le type en string
 		if etat ~= dernier then
 			dernier = etat
 			rappel(etat)

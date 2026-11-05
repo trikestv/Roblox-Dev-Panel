@@ -92,7 +92,9 @@ local ancien = racineTests:FindFirstChild(NOM_SCENE)
 if ancien then
 	ancien:Destroy() -- reste d'une passe GARDER_RIG
 end
-local dossier = Instance.new("Folder")
+-- Instance et non Folder : les options du kit (OptionsRig.Parent…) attendent Instance? exactement (propriétés de table
+-- invariantes pour le vérificateur).
+local dossier: Instance = Instance.new("Folder")
 dossier.Name = NOM_SCENE
 dossier.Archivable = false
 dossier.Parent = racineTests
@@ -146,7 +148,10 @@ end
 
 -- La fonction doit lever une erreur, dont le message contient `motif` (texte brut) s'il est donné.
 local function echoue(quoi: string, motif: string?, fonction: () -> ())
-	local ok, erreur = pcall(fonction)
+	-- Fonction anonyme : pcall(fonction) n'aurait qu'une valeur pour le vérificateur (fonction : () -> ()).
+	local ok, erreur = pcall(function()
+		fonction()
+	end)
 	if ok then
 		error(`{quoi} : une erreur était attendue`, 0)
 	end
@@ -367,7 +372,8 @@ local function instantsAttendus(def: Def): ({ number }, { [number]: { [string]: 
 		local finale: { [string]: CFrame } = {}
 		for _, image in images do
 			for partie, cf in image.Poses do
-				if not def.Boucle or finale[partie] == nil then
+				local dejaPosee: CFrame? = finale[partie] -- annoté : la lecture d'un dictionnaire peut rendre nil
+				if not def.Boucle or dejaPosee == nil then
 					finale[partie] = cf
 				end
 			end
@@ -375,10 +381,12 @@ local function instantsAttendus(def: Def): ({ number }, { [number]: { [string]: 
 		parTemps[duree] = finale
 		table.insert(temps, duree)
 	end
-	for _, marqueur in def.Marqueurs or {} do
-		if parTemps[marqueur.Temps] == nil then
-			parTemps[marqueur.Temps] = {}
-			table.insert(temps, marqueur.Temps)
+	if def.Marqueurs then -- Marqueurs est optionnel : « def.Marqueurs or {} » donnerait une union non itérable
+		for _, marqueur in def.Marqueurs do
+			if parTemps[marqueur.Temps] == nil then
+				parTemps[marqueur.Temps] = {}
+				table.insert(temps, marqueur.Temps)
+			end
 		end
 	end
 	table.sort(temps)
@@ -402,7 +410,8 @@ local function posesDe(keyframe: Keyframe, quoi: string): { [string]: Pose }
 		local enfants = pose:GetSubPoses()
 		if pose.Weight > 0 then
 			egal(pose.Weight, 1, `{quoi} : Weight de {pose.Name}`)
-			vrai(cles[pose.Name] == nil, `{quoi} : Pose {pose.Name} en double`)
+			local doublon: Pose? = cles[pose.Name] -- annoté : la lecture d'un dictionnaire peut rendre nil
+			vrai(doublon == nil, `{quoi} : Pose {pose.Name} en double`)
 			cles[pose.Name] = pose
 		else
 			vrai(#enfants > 0, `{quoi} : Pose de structure {pose.Name} sans enfant`)
@@ -437,7 +446,7 @@ local function verifierClip(def: Def, clip: KeyframeSequence)
 		local n = 0
 		for partie, cf in parTemps[t] do
 			n += 1
-			local pose = cles[partie]
+			local pose: Pose? = cles[partie] -- annoté : la lecture d'un dictionnaire peut rendre nil
 			if pose == nil then
 				error(`{quoi} : Pose clé {partie} absente`, 0)
 			end
@@ -450,21 +459,24 @@ local function verifierClip(def: Def, clip: KeyframeSequence)
 		egal(trouvees, n, `{quoi} : nombre de Poses clés`)
 		nbMarqueurs += #keyframe:GetMarkers()
 	end
-	local marqueurs = def.Marqueurs or {}
-	egal(nbMarqueurs, #marqueurs, `{def.Nom} : nombre de KeyframeMarker`)
-	for _, marqueur in marqueurs do
-		local trouve = false
-		for _, keyframe in keyframes do
-			if math.abs(keyframe.Time - marqueur.Temps) < 1e-4 then
-				for _, instance in keyframe:GetMarkers() do
-					local km = instance :: KeyframeMarker
-					if km.Name == marqueur.Nom and km.Value == (marqueur.Valeur or "") then
-						trouve = true
+	-- Marqueurs est optionnel : « def.Marqueurs or {} » donnerait une union non itérable.
+	local marqueurs = def.Marqueurs
+	egal(nbMarqueurs, if marqueurs then #marqueurs else 0, `{def.Nom} : nombre de KeyframeMarker`)
+	if marqueurs then
+		for _, marqueur in marqueurs do
+			local trouve = false
+			for _, keyframe in keyframes do
+				if math.abs(keyframe.Time - marqueur.Temps) < 1e-4 then
+					for _, instance in keyframe:GetMarkers() do
+						local km = instance :: KeyframeMarker
+						if km.Name == marqueur.Nom and km.Value == (marqueur.Valeur or "") then
+							trouve = true
+						end
 					end
 				end
 			end
+			vrai(trouve, `{def.Nom} : KeyframeMarker « {marqueur.Nom} » à {marqueur.Temps} s`)
 		end
-		vrai(trouve, `{def.Nom} : KeyframeMarker « {marqueur.Nom} » à {marqueur.Temps} s`)
 	end
 end
 
@@ -482,7 +494,7 @@ local function comparerDefs(a: Def, b: Def, styles: boolean, quoi: string)
 		local n = 0
 		for partie, cf in image.Poses do
 			n += 1
-			local cfB = autre.Poses[partie]
+			local cfB: CFrame? = autre.Poses[partie] -- annoté : la lecture d'un dictionnaire peut rendre nil
 			if cfB == nil then
 				error(`{quoi}, image {i} : pose {partie} perdue`, 0)
 			end
@@ -499,12 +511,15 @@ local function comparerDefs(a: Def, b: Def, styles: boolean, quoi: string)
 			egal(autre.Nom, image.Nom, `{quoi}, image {i} : Nom`)
 		end
 	end
-	local ma, mb = a.Marqueurs or {}, b.Marqueurs or {}
-	egal(#mb, #ma, `{quoi} : nombre de marqueurs`)
-	for i, marqueur in ma do
-		proche(mb[i].Temps, marqueur.Temps, 1e-4, `{quoi} : Temps du marqueur {i}`)
-		egal(mb[i].Nom, marqueur.Nom, `{quoi} : Nom du marqueur {i}`)
-		egal(mb[i].Valeur, marqueur.Valeur, `{quoi} : Valeur du marqueur {i}`)
+	-- Marqueurs est optionnel : « a.Marqueurs or {} » donnerait une union non itérable.
+	local ma, mb = a.Marqueurs, b.Marqueurs
+	egal(if mb then #mb else 0, if ma then #ma else 0, `{quoi} : nombre de marqueurs`)
+	if ma and mb then
+		for i, marqueur in ma do
+			proche(mb[i].Temps, marqueur.Temps, 1e-4, `{quoi} : Temps du marqueur {i}`)
+			egal(mb[i].Nom, marqueur.Nom, `{quoi} : Nom du marqueur {i}`)
+			egal(mb[i].Valeur, marqueur.Valeur, `{quoi} : Valeur du marqueur {i}`)
+		end
 	end
 end
 
@@ -779,8 +794,10 @@ ajouter("Sequence.Miroir : gauche ↔ droite, angles miroités, involution", fun
 	egal(p.RightUpperArm, nil, "RightUpperArm déplacée")
 	egal(p.LeftFoot, nil, "LeftFoot déplacée")
 	-- Miroir par le plan X = 0 : X de translation opposé, rotations autour de Y et Z opposées.
-	local bras = p.LeftUpperArm
-	vrai(bras ~= nil, "LeftUpperArm présente")
+	local bras: CFrame? = p.LeftUpperArm -- annoté : la lecture d'un dictionnaire peut rendre nil
+	if bras == nil then
+		error("LeftUpperArm absente après Miroir", 0)
+	end
 	local brasAttendu = CFrame.new(-0.1, 0.2, 0.3) * CFrame.Angles(math.rad(10), math.rad(-20), math.rad(-30))
 	procheCF(bras, brasAttendu, 1e-5, "bras miroité")
 	procheCF(p.Head, CFrame.Angles(0, math.rad(-15), math.rad(-5)), 1e-5, "tête miroitée")
@@ -823,15 +840,13 @@ ajouter("Sequence.EnTable / DepuisTable : aller-retour JSON", function()
 		egal(retour.Duree, def.Duree, `{def.Nom} : Duree brute`)
 		verifierClip(def, Sequence.Creer(retour))
 	end
-	-- Forme écrite à la main : Rotation en degrés, Position en studs.
-	local main = Sequence.DepuisTable({
-		Nom = "Main",
-		Priorite = "Action",
-		Images = {
-			{ Temps = 0, Poses = { Head = { Rotation = { 0, 0, 90 }, Position = { 0, 1, 0 } } } },
-			{ Temps = 0.5, Poses = { Head = { Rotation = { 30, 0, 0 } } }, Style = "Rebond" },
-		},
-	})
+	-- Forme écrite à la main : Rotation en degrés, Position en studs. Images de formes différentes, comme un JSON
+	-- décodé : { any }, sinon Luau impose à la seconde image le type exact de la première.
+	local imagesMain: { any } = {
+		{ Temps = 0, Poses = { Head = { Rotation = { 0, 0, 90 }, Position = { 0, 1, 0 } } } },
+		{ Temps = 0.5, Poses = { Head = { Rotation = { 30, 0, 0 } } }, Style = "Rebond" },
+	}
+	local main = Sequence.DepuisTable({ Nom = "Main", Priorite = "Action", Images = imagesMain })
 	egal(main.Boucle, false, "Boucle absente = false")
 	egal(main.Priorite, Enum.AnimationPriority.Action, "Priorite depuis le nom")
 	local teteAttendue = CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -1404,7 +1419,10 @@ local reussis, total = 0, 0
 local echecs: { string } = {}
 local ignores: { string } = {}
 for _, c in cas do
-	local ok, erreur = pcall(c.fn)
+	-- Fonction anonyme : pcall(c.fn) n'aurait qu'une valeur pour le vérificateur (fn : () -> ()).
+	local ok, erreur = pcall(function()
+		c.fn()
+	end)
 	if ok then
 		reussis += 1
 		total += 1

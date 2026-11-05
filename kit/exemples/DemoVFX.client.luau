@@ -34,9 +34,11 @@ type Poignee = {
 	Detruire: (self: Poignee) -> (),
 }
 
-local moduleVFX = ReplicatedStorage:WaitForChild("Kit"):WaitForChild("VFX") :: ModuleScript
+-- Chemin sans « :: ModuleScript » : luau-lsp ne résout pas un require dont l'argument est casté (type du module
+-- perdu, « Unknown require » en strict), et ce cast est inutile (require est typé require(target: any)).
+local moduleVFX = ReplicatedStorage:WaitForChild("Kit"):WaitForChild("VFX")
 local VFX = require(moduleVFX)
-local Reseau = require(moduleVFX:WaitForChild("Reseau") :: ModuleScript)
+local Reseau = require(moduleVFX:WaitForChild("Reseau"))
 
 local RAFALES = { "Impact", "Explosion", "Etincelles", "Ramassage", "Soin", "Eclair" }
 local ESPACEMENT_GALERIE = 12
@@ -225,7 +227,10 @@ for _, liaison in TOUCHES do
 		`DemoVFX_{nomAction}`,
 		function(_nom: string, etat: Enum.UserInputState, _entree: InputObject): Enum.ContextActionResult
 			if etat == Enum.UserInputState.Begin then
-				local ok, erreur = pcall(action)
+				-- Fonction anonyme : pcall(action) n'aurait qu'une valeur pour le vérificateur (action : () -> ()).
+				local ok, erreur = pcall(function()
+					action()
+				end)
 				if not ok then
 					warn(`[DemoVFX] {nomAction} : {erreur}`)
 				end

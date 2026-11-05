@@ -17,7 +17,9 @@ if not RunService:IsStudio() then
 	return
 end
 
-local moduleKit = ReplicatedStorage:WaitForChild("Kit"):WaitForChild("Modele3D") :: ModuleScript
+-- Chemin sans « :: ModuleScript » : luau-lsp ne résout pas un require dont l'argument est casté (type du module
+-- perdu, « Unknown require » en strict), et ce cast est inutile (require est typé require(target: any)).
+local moduleKit = ReplicatedStorage:WaitForChild("Kit"):WaitForChild("Modele3D")
 local Modele3D = require(moduleKit)
 
 local NOM_MAQUETTE = "DemoCaisse"

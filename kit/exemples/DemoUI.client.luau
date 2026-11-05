@@ -21,7 +21,9 @@ then
 	return
 end
 
-local UI = require(ReplicatedStorage:WaitForChild("Kit"):WaitForChild("UI") :: ModuleScript)
+-- Chemin sans « :: ModuleScript » : luau-lsp ne résout pas un require dont l'argument est casté (type du module
+-- perdu, « Unknown require » en strict), et ce cast est inutile (require est typé require(target: any)).
+local UI = require(ReplicatedStorage:WaitForChild("Kit"):WaitForChild("UI"))
 
 local joueur = Players.LocalPlayer
 local theme = UI.Theme.Actuel()

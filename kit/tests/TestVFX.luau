@@ -131,7 +131,10 @@ end
 
 -- Erreur attendue dont le message contient `motif` (texte brut).
 local function echoueAvec(fonction: () -> (), motif: string, quoi: string)
-	local ok, erreur = pcall(fonction)
+	-- Fonction anonyme : pcall(fonction) n'aurait qu'une valeur pour le vérificateur (fonction : () -> ()).
+	local ok, erreur = pcall(function()
+		fonction()
+	end)
 	if ok then
 		error(`{quoi} : une erreur était attendue`, 0)
 	end
@@ -439,29 +442,31 @@ if contexte == "Server" then
 	test("Reseau.Diffuser : arguments invalides → 0, rien envoyé", function()
 		local Reseau = chargerReseau()
 		local avant = remotesPresents()
-		local orpheline = Instance.new("Part") -- hors Workspace
-		local nan = math.huge * 0
+		-- BasePart et non Part : propriétés de table invariantes (OptionsVFX.Parent/Vers attendent BasePart).
+		local orpheline: BasePart = Instance.new("Part") -- hors Workspace
+		-- NaN. Nom différent de « nan » : Selene lit le texte Color3.new(nan, …) comme le nombre NaN hors de [0, 1].
+		local pasUnNombre = math.huge * 0
 		local p = pos(0, 0.5, 0)
 		local function zero(quoi: string, n: number)
 			egal(n, 0, quoi)
 		end
 		zero("recette inconnue", Reseau.Diffuser("Inconnue", p))
 		zero("nom non texte", Reseau.Diffuser(5 :: any, p))
-		zero("cible Vector3 NaN", Reseau.Diffuser("Impact", Vector3.new(nan, 0, 0)))
+		zero("cible Vector3 NaN", Reseau.Diffuser("Impact", Vector3.new(pasUnNombre, 0, 0)))
 		zero("cible CFrame infini", Reseau.Diffuser("Impact", CFrame.new(math.huge, 0, 0)))
 		zero("cible hors Workspace", Reseau.Diffuser("Impact", orpheline))
 		zero("cible texte", Reseau.Diffuser("Impact", "ici" :: any))
 		zero("options non table", Reseau.Diffuser("Impact", p, 5 :: any))
 		zero("Couleur texte", Reseau.Diffuser("Impact", p, { Couleur = "rouge" } :: any))
-		zero("Couleur NaN", Reseau.Diffuser("Impact", p, { Couleur = Color3.new(nan, 0, 0) }))
+		zero("Couleur NaN", Reseau.Diffuser("Impact", p, { Couleur = Color3.new(pasUnNombre, 0, 0) }))
 		zero("Taille négative", Reseau.Diffuser("Impact", p, { Taille = -1 }))
 		zero("Intensite infinie", Reseau.Diffuser("Impact", p, { Intensite = math.huge }))
-		zero("Duree NaN", Reseau.Diffuser("Impact", p, { Duree = nan }))
+		zero("Duree NaN", Reseau.Diffuser("Impact", p, { Duree = pasUnNombre }))
 		zero("Vers hors Workspace", Reseau.Diffuser("Impact", p, { Vers = orpheline }))
 		zero("Normale nulle", Reseau.Diffuser("Impact", p, { Normale = Vector3.zero }))
 		zero("Parent hors Workspace", Reseau.Diffuser("Impact", p, { Parent = orpheline }))
 		zero("Rayon nul", Reseau.Diffuser("Impact", p, nil, { Rayon = 0 }))
-		zero("Rayon NaN", Reseau.Diffuser("Impact", p, nil, { Rayon = nan }))
+		zero("Rayon NaN", Reseau.Diffuser("Impact", p, nil, { Rayon = pasUnNombre }))
 		zero("Sauf non Player", Reseau.Diffuser("Impact", p, nil, { Sauf = "joueur" :: any }))
 		orpheline:Destroy()
 		if not avant then
@@ -775,10 +780,11 @@ else
 
 	test("Erreurs : arguments et recettes invalides, rien de créé", function()
 		local avant = #CollectionService:GetTagged(TAG)
-		local orpheline = Instance.new("Part")
+		-- BasePart et non Part : les propriétés d'une table sont invariantes (OptionsVFX.Parent attend BasePart).
+		local orpheline: BasePart = Instance.new("Part")
 		local nan = math.huge * 0
 		local p = pos(0, 0.5, 0)
-		local sol = scene.Sol
+		local sol: BasePart = scene.Sol
 		echoueAvec(function()
 			VFX.Jouer("Inconnue", p)
 		end, "recette inconnue", "recette inconnue")
@@ -977,8 +983,9 @@ else
 			return {}
 		end)
 		local avant = #CollectionService:GetTagged(TAG)
+		local sol: BasePart = scene.Sol -- OptionsVFX.Parent attend BasePart exactement (propriétés invariantes)
 		echoueAvec(function()
-			VFX.Jouer("TestKit_Casse", pos(3, 0.5, -4), { Parent = scene.Sol })
+			VFX.Jouer("TestKit_Casse", pos(3, 0.5, -4), { Parent = sol })
 		end, "échec volontaire", "recette qui échoue")
 		egal(#CollectionService:GetTagged(TAG), avant, "recette qui échoue : aucune instance laissée")
 	end)
@@ -1053,7 +1060,10 @@ else
 		echoue(function()
 			S.Nombre({ { 0, 1 }, { 0.6, 1 }, { 0.4, 1 }, { 1, 0 } })
 		end, "temps décroissant")
-		local c = S.Couleur({ { 0, Color3.new(2, -1, 0.5) }, { 1, Color3.new(0, 0, 0) } })
+		-- Composantes hors de [0, 1] voulues (Sequences.Couleur doit les borner) : en variables, car Selene signale
+		-- tout littéral hors bornes passé à Color3.new (confusion supposée avec fromRGB).
+		local trop, negatif = 2, -1
+		local c = S.Couleur({ { 0, Color3.new(trop, negatif, 0.5) }, { 1, Color3.new(0, 0, 0) } })
 		memeCouleur(c.Keypoints[1].Value, Color3.new(1, 0, 0.5), "Couleur bornée à [0, 1]")
 		egal(#S.Fondu(0.1, 0.3).Keypoints, 4, "Fondu : entrée, palier, sortie")
 		echoue(function()
@@ -1103,7 +1113,10 @@ local reussis, total = 0, 0
 local echecs: { string } = {}
 local ignores: { string } = {}
 for _, c in cas do
-	local ok, erreur = pcall(c.fn)
+	-- Fonction anonyme : pcall(c.fn) n'aurait qu'une valeur pour le vérificateur (fn : () -> ()).
+	local ok, erreur = pcall(function()
+		c.fn()
+	end)
 	if ok then
 		reussis += 1
 		total += 1

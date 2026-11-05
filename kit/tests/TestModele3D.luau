@@ -74,7 +74,9 @@ local ancien = Workspace:FindFirstChild(NOM_DOSSIER)
 if ancien then
 	ancien:Destroy() -- reste d'une passe GARDER_CUBE
 end
-local dossier = Instance.new("Folder")
+-- Instance et non Folder : les options du kit (Parent, Dossier) attendent Instance? exactement (propriétés de table
+-- invariantes pour le vérificateur).
+local dossier: Instance = Instance.new("Folder")
 dossier.Name = NOM_DOSSIER
 dossier.Archivable = false -- jamais sauvegardé avec la place
 dossier.Parent = Workspace
@@ -171,7 +173,10 @@ end
 
 -- La fonction doit lever une erreur, dont le message contient `motif` (texte brut) s'il est donné.
 local function echoue(quoi: string, motif: string?, fonction: () -> ())
-	local ok, erreur = pcall(fonction)
+	-- Fonction anonyme : pcall(fonction) n'aurait qu'une valeur pour le vérificateur (fonction : () -> ()).
+	local ok, erreur = pcall(function()
+		fonction()
+	end)
 	if ok then
 		error(`{quoi} : une erreur était attendue`, 0)
 	end
@@ -850,7 +855,7 @@ ajouter("MeshDepuisDonnees.SuivreAncres : visuels créés, suivis, retirés, arr
 		return
 	end
 	-- Modules de données : CubeTest valide, CubeCasse invalide (repli attendu).
-	local modules = Instance.new("Folder")
+	local modules: Instance = Instance.new("Folder") -- Instance : OptionsSuivi.Dossier attend Instance? exactement
 	modules.Name = "Modeles3D"
 	modules.Parent = dossier
 	local moduleCube = Instance.new("ModuleScript")
@@ -949,7 +954,10 @@ local reussis, total = 0, 0
 local echecs: { string } = {}
 local ignores: { string } = {}
 for _, c in cas do
-	local ok, erreur = pcall(c.fn)
+	-- Fonction anonyme : pcall(c.fn) n'aurait qu'une valeur pour le vérificateur (fn : () -> ()).
+	local ok, erreur = pcall(function()
+		c.fn()
+	end)
 	if ok then
 		reussis += 1
 		total += 1

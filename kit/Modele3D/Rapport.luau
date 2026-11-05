@@ -147,7 +147,8 @@ function Rapport.Analyser(cible: Instance, options: OptionsRapport?): RapportMod
 	local meshesUniques: { [any]: boolean } = {}
 	local nbUniques = 0
 	local triangles, triMax, nonComptes = 0, 0, 0
-	local cacheTriangles: { [any]: number | false } = {}
+	local cacheTriangles: { [any]: number } = {}
+	local illisibles: { [any]: boolean } = {} -- meshes dont le compte a échoué : pas de nouvelle tentative
 
 	for _, part in parts do
 		local cleMat = part.Material.Name
@@ -196,10 +197,14 @@ function Rapport.Analyser(cible: Instance, options: OptionsRapport?): RapportMod
 					nbUniques += 1
 				end
 				if opts.CompterTriangles then
-					local connu = cacheTriangles[cle]
-					if connu == nil then
-						connu = compterTriangles(part.MeshContent) or false
-						cacheTriangles[cle] = connu
+					local connu: number? = cacheTriangles[cle]
+					if connu == nil and not illisibles[cle] then
+						connu = compterTriangles(part.MeshContent)
+						if connu then
+							cacheTriangles[cle] = connu
+						else
+							illisibles[cle] = true
+						end
 					end
 					if connu then
 						triangles += connu

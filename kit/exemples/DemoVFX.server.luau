@@ -12,8 +12,10 @@ if not RunService:IsStudio() then
 	return
 end
 
-local moduleVFX = ReplicatedStorage:WaitForChild("Kit"):WaitForChild("VFX") :: ModuleScript
-local Reseau = require(moduleVFX:WaitForChild("Reseau") :: ModuleScript)
+-- Chemin sans « :: ModuleScript » : luau-lsp ne résout pas un require dont l'argument est casté (type du module
+-- perdu, « Unknown require » en strict), et ce cast est inutile (require est typé require(target: any)).
+local moduleVFX = ReplicatedStorage:WaitForChild("Kit"):WaitForChild("VFX")
+local Reseau = require(moduleVFX:WaitForChild("Reseau"))
 
 local PERIODE = 6 -- secondes entre deux cycles
 local RAYON_DIFFUSION = 250 -- studs : seuls les joueurs proches reçoivent l'effet
