@@ -16,7 +16,7 @@ function Texte.Creer(options: Types.OptionsTexte): Types.Texte
 	local nettoyeur = Nettoyeur.new()
 	local style: Types.StyleTexte = options.Style or "corps"
 	local couleur: Types.CouleurTexte = "principal"
-	local couleurOption = options.Couleur
+	local couleurOption: Types.CouleurTexte? = options.Couleur -- annoté : sans quoi Luau l'élargit en string
 	if couleurOption then
 		couleur = couleurOption
 	elseif style == "legende" then

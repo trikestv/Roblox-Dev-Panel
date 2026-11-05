@@ -621,8 +621,10 @@ ajouter("Sequence.Creer : exemples Poses (Keyframes, temps, imbrication, marqueu
 	-- SautDeJoie : marqueur à 0,3 s hors image → Keyframe vide « Marqueur », sans Pose.
 	local saut = keyframesTriees(Sequence.Creer(Poses.SautDeJoie))
 	egal(#saut, 6, "SautDeJoie : Keyframes (5 images + 1 vide)")
-	egal(saut[2].Name, "Marqueur", "SautDeJoie : Keyframe vide")
-	egal(#saut[2]:GetPoses(), 0, "SautDeJoie : Keyframe vide sans Pose")
+	-- Triées par temps : 0 ; 0,25 ; 0,3 (marqueur) ; 0,55… → la Keyframe vide est la 3e, pas la 2e.
+	proche(saut[3].Time, 0.3, 1e-4, "SautDeJoie : Time de la Keyframe vide")
+	egal(saut[3].Name, "Marqueur", "SautDeJoie : Keyframe vide")
+	egal(#saut[3]:GetPoses(), 0, "SautDeJoie : Keyframe vide sans Pose")
 	-- Options : ImageEnd, Nom d'image, hiérarchie personnalisée.
 	local fin = keyframesTriees(Sequence.Creer(Poses.Attaque, { ImageEnd = true }))
 	egal(fin[#fin].Name, "End", "ImageEnd : dernière Keyframe")
@@ -1124,6 +1126,13 @@ ajouter("Joueur.Pour : lecteur unique, sources et erreurs", function()
 	lecteur:Detruire()
 	vrai(lecteur:EstDetruit(), "EstDetruit")
 	egal(animation.Parent, dossier, "Animation fournie conservée")
+	-- Une piste arrêtée (Stop(0)) ne quitte GetPlayingAnimationTracks qu'au pas d'animation suivant (vérifié en
+	-- Studio le 2026-11-05) : avancer d'un pas avant de compter.
+	if enEdit then
+		animateur:StepAnimations(0)
+	else
+		task.wait()
+	end
 	egal(#animateur:GetPlayingAnimationTracks(), 0, "aucune piste en cours après Detruire")
 	echoue("Jouer après Detruire", "détruit", function()
 		lecteur:Jouer("SalutDef")
