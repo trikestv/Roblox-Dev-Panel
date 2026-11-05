@@ -204,7 +204,9 @@ local function creerLecteur(animateur: Animator): Lecteur
 				entrees[nom] = nil
 			end
 			-- LoadAnimation crée toujours une nouvelle piste : réutiliser celle de même ID si elle existe déjà.
-			local existante = animateur:GetTrackByAnimationId(id)
+			-- AnimationTrack? : nil si aucune piste chargée [Animator.yaml GetTrackByAnimationId] ; la définition de
+			-- luau-lsp omet le « ? ».
+			local existante: AnimationTrack? = animateur:GetTrackByAnimationId(id)
 			local piste: AnimationTrack = if existante then existante else animateur:LoadAnimation(animation)
 			entrees[nom] = {
 				Id = id,

@@ -60,6 +60,13 @@ def _mesh_modifiable(obj, rapport):
     return obj.data
 
 
+def _actualiser():
+    """Recalcule matrix_world. Écrire matrix_basis ou location ne change que loc/rot/scale (BKE_object_apply_mat4) :
+    matrix_world garde l'ancienne valeur jusqu'à l'évaluation du depsgraph (rna_object.cc,
+    rna_Object_matrix_basis_set / rna_Object_matrix_world_get). Le relire avant donne une matrice périmée."""
+    bpy.context.view_layer.update()
+
+
 def _memoriser_enfants(obj):
     return [(enfant, enfant.matrix_world.copy()) for enfant in obj.children]
 
@@ -122,6 +129,7 @@ def appliquer_transformations(noms, position=False, rotation=True, echelle=True)
             a_appliquer = a_appliquer @ matrice_r
         if echelle:
             a_appliquer = a_appliquer @ matrice_s
+        _actualiser()  # matrix_world des enfants à jour avant de les mémoriser
         enfants = _memoriser_enfants(obj)
         me.transform(a_appliquer, shape_keys=True)
         inverse = a_appliquer.determinant() < 0
@@ -133,6 +141,7 @@ def appliquer_transformations(noms, position=False, rotation=True, echelle=True)
             nouvelle_rot.identity()
         nouvelle_sca = Vector((1.0, 1.0, 1.0)) if echelle else sca
         obj.matrix_basis = Matrix.LocRotScale(nouvelle_loc, nouvelle_rot, nouvelle_sca)
+        _actualiser()  # matrix_world du parent à jour : la restauration des enfants et les étapes suivantes le lisent
         _restaurer_enfants(enfants)
         rapport["objets"].append({"nom": obj.name, "normales_retournees": inverse})
     return rapport
@@ -151,6 +160,7 @@ def definir_origine(noms, mode="BASE", placer_a_zero=False):
         if len(me.vertices) == 0:
             rapport["objets"].append({"nom": obj.name, "ignore": "mesh vide"})
             continue
+        _actualiser()  # matrix_world à jour (mode MONDE, enfants), même juste après appliquer_transformations
         if mode == "MONDE":
             point = obj.matrix_world.inverted() @ Vector((0.0, 0.0, 0.0))
         else:
@@ -161,9 +171,11 @@ def definir_origine(noms, mode="BASE", placer_a_zero=False):
             point = Vector((centre.x, centre.y, min(zs))) if mode == "BASE" else centre
         enfants = _memoriser_enfants(obj)
         me.transform(Matrix.Translation(-point), shape_keys=True)
-        obj.matrix_world = obj.matrix_world @ Matrix.Translation(point)
+        # Repère local (matrix_world = parent @ parentinv @ matrix_basis) : décalage exact, sans relire matrix_world.
+        obj.matrix_basis = obj.matrix_basis @ Matrix.Translation(point)
         if placer_a_zero and obj.parent is None:
             obj.location = (0.0, 0.0, 0.0)
+        _actualiser()
         _restaurer_enfants(enfants)
         notes = []
         _, rot, sca = obj.matrix_basis.decompose()

@@ -171,7 +171,8 @@ local function normaliser(
 		convertirDirection(image.Direction, ou)
 		if image.StylesParties ~= nil then
 			for partie, stylePartie in image.StylesParties do
-				if image.Poses[partie] == nil then
+				local poseImage: CFrame? = image.Poses[partie] -- annoté : la lecture d'un dictionnaire peut rendre nil
+				if poseImage == nil then
 					error(`{ou} : StylesParties.{partie} sans pose de « {partie} » dans cette image`, 0)
 				end
 				convertirStyle(stylePartie.Style, `{ou}, {partie}`)
@@ -220,7 +221,8 @@ local function normaliser(
 		for _, image in images do
 			for partie, cf in image.Poses do
 				if def.Boucle then
-					if finale[partie] == nil then
+					local dejaPosee: CFrame? = finale[partie] -- annoté : la lecture d'un dictionnaire peut rendre nil
+					if dejaPosee == nil then
 						finale[partie] = cf
 					end
 				else
@@ -303,7 +305,7 @@ function Sequence.Creer(def: DefinitionAnimation, options: OptionsSequence?): Ke
 			end
 			local pose = Instance.new("Pose")
 			pose.Name = nom
-			local cf = image.Poses[nom]
+			local cf: CFrame? = image.Poses[nom] -- annoté : partie requise comme ancêtre, sans pose propre = nil
 			if cf ~= nil then
 				local stylePartie = if image.StylesParties then image.StylesParties[nom] else nil
 				local ou = `{def.Nom}, {nom} à {image.Temps}s`
@@ -339,8 +341,11 @@ function Sequence.Creer(def: DefinitionAnimation, options: OptionsSequence?): Ke
 	-- Un KeyframeMarker se déclenche au Time de sa Keyframe : Keyframe vide créée au besoin (sans Pose, donc
 	-- sans effet sur l'interpolation).
 	for _, marqueur in marqueurs do
-		local keyframe = keyframesParTemps[marqueur.Temps]
-		if keyframe == nil then
+		local keyframe: Keyframe
+		local existante: Keyframe? = keyframesParTemps[marqueur.Temps] -- annoté : nil si aucune image à ce temps
+		if existante then
+			keyframe = existante
+		else
 			local vide = Instance.new("Keyframe")
 			vide.Name = "Marqueur"
 			vide.Time = marqueur.Temps
@@ -501,7 +506,8 @@ function Sequence.EnTable(def: DefinitionAnimation): { [string]: any }
 		})
 	end
 	local marqueurs = {}
-	for _, marqueur in def.Marqueurs or {} do
+	local source: { Marqueur } = def.Marqueurs or {} -- annoté : l'union { Marqueur } | {} n'est pas itérable
+	for _, marqueur in source do
 		table.insert(marqueurs, { Temps = marqueur.Temps, Nom = marqueur.Nom, Valeur = marqueur.Valeur })
 	end
 	return {

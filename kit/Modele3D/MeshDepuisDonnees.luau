@@ -99,7 +99,9 @@ local function resoudre(source: any, niveau: number): DonneesMaillage
 		if not source:IsA("ModuleScript") then
 			error(`Modele3D : ModuleScript ou table DonneesMaillage attendu, reçu {source.ClassName}`, niveau + 1)
 		end
-		valeur = require(source)
+		-- « :: any » voulu : ModuleScript de données choisi à l'exécution, introuvable statiquement (Luau ignore la
+		-- résolution d'un require(...) :: any) ; son contenu est vérifié juste après par Valider.
+		valeur = require(source) :: any
 	end
 	local d, raison = MeshDepuisDonnees.Valider(valeur)
 	if not d then
@@ -231,7 +233,9 @@ local function remplir(em: EditableMesh, d: DonneesMaillage)
 			end
 			rang[k + 1] = idx
 		end
-		local ids = em:BatchAdd(Enum.MeshAttribute.Color, uniques, alphas) :: { number }
+		-- Cast voulu : la définition de luau-lsp (dump d'API) ne déclare que (attr, data), alors qu'EditableMesh.yaml
+		-- (BatchAdd, paramètre data) exige pour Color le tableau des Color3 suivi de celui des alphas (même longueur).
+		local ids = (em :: any):BatchAdd(Enum.MeshAttribute.Color, uniques, alphas) :: { number }
 		local attributs: { { number } } = table.create(nT)
 		for t = 0, nT - 1 do
 			if parCoin then
@@ -274,7 +278,10 @@ function MeshDepuisDonnees.CreerEditableMesh(source: DonneesMaillage | ModuleScr
 		return nil, "budget mémoire EditableMesh épuisé" -- [AssetService.yaml CreateEditableMesh] nil si épuisé
 	end
 	local mesh = resultat :: EditableMesh
-	local okRemplir, erreurRemplir = pcall(remplir, mesh, d)
+	-- Fonction anonyme : pcall(remplir, …) n'aurait qu'une valeur pour le vérificateur (remplir ne renvoie rien).
+	local okRemplir, erreurRemplir = pcall(function()
+		remplir(mesh, d)
+	end)
 	if not okRemplir then
 		mesh:Destroy()
 		return nil, `{d.nom} : {tostring(erreurRemplir)}`
@@ -493,7 +500,8 @@ function MeshDepuisDonnees.SuivreAncres(options: OptionsSuivi?): () -> ()
 		task.spawn(function()
 			local visuel: BasePart? = nil
 			local okRequire, donnees = pcall(function(): any
-				return require(module)
+				-- « :: any » voulu : module nommé par un attribut, introuvable statiquement ; Construire le valide.
+				return require(module) :: any
 			end)
 			if okRequire then
 				-- pcall : des données invalides lèvent une erreur (resoudre) ; sans lui, l'ancre resterait « en cours ».

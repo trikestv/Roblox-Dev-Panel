@@ -28,7 +28,9 @@ then
 	return
 end
 
-local Animation = require(ReplicatedStorage:WaitForChild("Kit"):WaitForChild("Animation") :: ModuleScript)
+-- Chemin sans « :: ModuleScript » : luau-lsp ne résout pas un require dont l'argument est casté (type du module
+-- perdu, « Unknown require » en strict), et ce cast est inutile (require est typé require(target: any)).
+local Animation = require(ReplicatedStorage:WaitForChild("Kit"):WaitForChild("Animation"))
 
 local joueur = Players.LocalPlayer
 local DEFINITIONS: { [string]: any } = {

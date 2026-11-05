@@ -48,7 +48,10 @@ function Nettoyeur.new(): Nettoyeur
 	local function nettoyer()
 		while #taches > 0 do
 			local objet = table.remove(taches)
-			local ok, erreur = pcall(liberer, objet)
+			-- Fonction anonyme : pcall(liberer, objet) n'aurait qu'une valeur pour le vérificateur (aucun retour).
+			local ok, erreur = pcall(function()
+				liberer(objet)
+			end)
 			if not ok then
 				warn(`[UI] nettoyage : {erreur}`)
 			end
