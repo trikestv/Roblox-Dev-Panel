@@ -542,23 +542,465 @@ class TestHooks(BaseRoadmap):
         )
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
 
-    @unittest.skipUnless(shutil.which("bash"), "bash absent")
-    def test_script_bash_du_hook(self):
-        bash = shutil.which("bash")
-        git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
-        if os.name == "nt" and git_bash.exists():
-            bash = str(git_bash)  # pas le bash de WSL
-        self.cli("demarrer", "JeuTest", "e01", maintenant="2026-11-06T09:00:00Z")
-        env = dict(self.env, CLAUDE_PROJECT_DIR=str(RACINE_PANEL))
-        for mode, heure in (("debut", "2026-11-06T10:00:00Z"), ("fin", "2026-11-06T10:01:40Z")):
-            env["ROADMAP_MAINTENANT"] = heure
-            r = subprocess.run(
-                [bash, str(HOOK), mode], input=b'{"session_id": "sessB"}', capture_output=True, env=env, timeout=60
-            )
-            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""), mode)
-        self.assertEqual(self.etape("e01")["reel_s"], 100)
-        r = subprocess.run([bash, str(HOOK), "autre"], input=b"", capture_output=True, env=env, timeout=60)
-        self.assertEqual((r.returncode, r.stdout), (0, b""))
+def h(hhmmss):
+    """Heure du 2026-11-06 en UTC : h("10:02") ou h("10:02:30")."""
+    return f"2026-11-06T{hhmmss if hhmmss.count(':') == 2 else hhmmss + ':00'}Z"
+
+
+def bash_du_hook():
+    bash = shutil.which("bash")
+    git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
+    if os.name == "nt" and git_bash.exists():
+        bash = str(git_bash)  # pas le bash de WSL
+    return bash
+
+
+class TestAttentes(BaseRoadmap):
+    """Le temps où Claude attend l'utilisateur (permission, question, plan, dialogue MCP) n'est pas crédité."""
+
+    def setUp(self):
+        super().setUp()
+        self.ecrire(roadmap_type())
+
+    def evt(self, mode, session, maintenant, evenement, **champs):
+        entree = dict({"session_id": session, "hook_event_name": evenement}, **champs)
+        sortie = self.cli(f"hook-{mode}", entree=json.dumps(entree), maintenant=maintenant)
+        self.assertEqual(sortie, "", "un hook doit rester silencieux")
+
+    def permission(self, session, heure):
+        self.evt("attente", session, heure, "PermissionRequest", tool_name="Bash")
+
+    def apres_outil(self, session, heure, evenement="PostToolUse"):
+        self.evt("reprise", session, heure, evenement, tool_name="Bash")
+
+    def chemin(self, session="sessA"):
+        return self.dossier / ".claude" / "roadmap-tours" / f"{session}.json"
+
+    def lire_marqueur(self, session="sessA"):
+        return json.loads(self.chemin(session).read_text(encoding="utf-8"))
+
+    def ecrire_marqueur(self, contenu, session="sessA"):
+        self.chemin(session).parent.mkdir(parents=True, exist_ok=True)
+        self.chemin(session).write_text(json.dumps(contenu), encoding="utf-8")
+
+    def tour_actif(self, debut="10:00"):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.hook("debut", "sessA", h(debut))
+
+    def test_attente_de_permission_exclue(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:02"))
+        self.assertEqual(self.lire_marqueur(), {"debut": h("10:00"), "attente_depuis": h("10:02")})
+        self.apres_outil("sessA", h("10:05"))
+        self.assertEqual(self.lire_marqueur(), {"debut": h("10:00"), "attentes": [{"debut": h("10:02"), "fin": h("10:05")}]})
+        self.hook("fin", "sessA", h("10:10"))
+        e = self.etape("e01")
+        self.assertEqual(e["reel_s"], 420)
+        self.assertEqual(
+            e["sessions"],
+            [{"debut": h("10:00"), "fin": h("10:10"), "duree_s": 420, "source": "tour", "attente_s": 180}],
+        )
+        self.assertFalse(self.chemin().exists())
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest")[0], [])
+
+    def test_attente_la_plus_ancienne_gardee(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:02"))
+        self.evt("attente", "sessA", h("10:03"), "Notification", notification_type="permission_prompt")
+        self.assertEqual(self.lire_marqueur()["attente_depuis"], h("10:02"))
+
+    def test_notifications_qui_ouvrent_une_attente(self):
+        self.tour_actif()
+        for type_ in ("permission_prompt", "elicitation_dialog", "elicitation_url_dialog", None):
+            with self.subTest(type_=type_):
+                self.hook("debut", "sessA", h("10:00"))
+                champs = {} if type_ is None else {"notification_type": type_}
+                self.evt("attente", "sessA", h("10:01"), "Notification", message="Claude a besoin de toi", **champs)
+                self.assertEqual(self.lire_marqueur().get("attente_depuis"), h("10:01"))
+
+    def test_autres_evenements_ignores(self):
+        self.tour_actif()
+        avant = self.chemin().read_bytes()
+        cas = [
+            ("Notification", {"notification_type": "idle_prompt"}),
+            ("Notification", {"notification_type": "auth_success"}),
+            ("Notification", {"notification_type": 5}),
+            ("PreToolUse", {"tool_name": "Bash"}),
+            ("PreToolUse", {"tool_name": "Edit"}),
+            ("PreToolUse", {}),
+            ("PostToolUse", {"tool_name": "AskUserQuestion"}),
+            ("Stop", {}),
+            ("x", {}),
+        ]
+        for evenement, champs in cas:
+            with self.subTest(evenement=evenement, champs=champs):
+                self.evt("attente", "sessA", h("10:01"), evenement, **champs)
+                self.assertEqual(self.chemin().read_bytes(), avant)
+
+    def test_question_et_plan_ouvrent_une_attente(self):
+        self.tour_actif()
+        for outil in ("AskUserQuestion", "ExitPlanMode"):
+            with self.subTest(outil=outil):
+                self.hook("debut", "sessA", h("10:00"))
+                self.evt("attente", "sessA", h("10:01"), "PreToolUse", tool_name=outil, tool_input={})
+                self.assertEqual(self.lire_marqueur().get("attente_depuis"), h("10:01"))
+                self.evt("reprise", "sessA", h("10:04"), "PostToolUse", tool_name=outil)
+                self.assertEqual(self.lire_marqueur()["attentes"], [{"debut": h("10:01"), "fin": h("10:04")}])
+
+    def test_echec_d_outil_ferme_l_attente(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:01"))
+        self.apres_outil("sessA", h("10:03"), "PostToolUseFailure")
+        self.assertNotIn("attente_depuis", self.lire_marqueur())
+        self.hook("fin", "sessA", h("10:05"))
+        self.assertEqual(self.etape("e01")["reel_s"], 180)
+
+    def test_attente_en_cours_fermee_au_stop(self):
+        # Permission refusée : aucun hook ne suit, l'attente se ferme à la fin du tour.
+        self.tour_actif()
+        self.permission("sessA", h("10:04"))
+        self.hook("fin", "sessA", h("10:10"))
+        s = self.etape("e01")["sessions"]
+        self.assertEqual((s[0]["duree_s"], s[0]["attente_s"]), (240, 360))
+
+    def test_attente_avant_le_demarrage_non_retiree(self):
+        self.hook("debut", "sessA", h("10:00"))
+        self.permission("sessA", h("10:01"))
+        self.apres_outil("sessA", h("10:03"))
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("10:05"))
+        self.hook("fin", "sessA", h("10:10"))
+        self.assertEqual(
+            self.etape("e01")["sessions"], [{"debut": h("10:05"), "fin": h("10:10"), "duree_s": 300, "source": "tour"}]
+        )
+
+    def test_chevauchement_partiel_retire(self):
+        self.hook("debut", "sessA", h("10:00"))
+        self.permission("sessA", h("10:01"))
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("10:02"))
+        self.apres_outil("sessA", h("10:04"))
+        self.hook("fin", "sessA", h("10:10"))
+        s = self.etape("e01")["sessions"]
+        self.assertEqual((s[0]["debut"], s[0]["duree_s"], s[0]["attente_s"]), (h("10:02"), 360, 120))
+
+    def test_attentes_chevauchantes_comptees_une_fois(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        attentes = [
+            {"debut": h("10:01"), "fin": h("10:05")},
+            {"debut": h("10:03"), "fin": h("10:06")},
+            {"debut": h("10:03"), "fin": h("10:04")},
+        ]
+        self.ecrire_marqueur({"debut": h("10:00"), "attentes": attentes, "attente_depuis": h("10:05:30")})
+        self.hook("fin", "sessA", h("10:10"))
+        s = self.etape("e01")["sessions"][0]
+        # Union : 10:01 -> 10:10 (attente en cours jusqu'au Stop) = 540 s ; travail : 60 s.
+        self.assertEqual((s["duree_s"], s["attente_s"]), (60, 540))
+        self.assertEqual(roadmap.chevauchement_s(roadmap.lire_iso(h("10:00")), roadmap.lire_iso(h("10:10")), []), 0)
+
+    def test_attente_couvrant_tout_le_segment(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:00"))
+        self.hook("fin", "sessA", h("10:10"))
+        self.assertEqual((self.etape("e01")["reel_s"], self.etape("e01")["sessions"]), (0, []))
+
+    def test_terminer_en_milieu_de_tour_retire_les_attentes(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:05"))
+        self.apres_outil("sessA", h("10:08"))
+        self.permission("sessA", h("10:15"))  # la commande terminer attend elle-même une permission
+        avant = self.chemin().read_bytes()
+        sortie = self.cli("terminer", "JeuTest", "e01", maintenant=h("10:20"))
+        self.assertIn("Réel : 12 min", sortie)
+        self.assertEqual(self.chemin().read_bytes(), avant, "le crédit en milieu de tour ne touche pas au marqueur")
+        s = self.etape("e01")["sessions"][0]
+        self.assertEqual((s["duree_s"], s["attente_s"]), (720, 480))
+
+    def test_changer_d_etape_en_milieu_de_tour_retire_les_attentes(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:02"))
+        self.apres_outil("sessA", h("10:04"))
+        avant = self.chemin().read_bytes()
+        self.cli("demarrer", "JeuTest", "e02", maintenant=h("10:06"))
+        self.assertEqual(self.chemin().read_bytes(), avant)
+        self.permission("sessA", h("10:08"))
+        self.apres_outil("sessA", h("10:09"))
+        self.cli("pause", maintenant=h("10:12"))
+        self.hook("fin", "sessA", h("10:20"))
+        self.assertEqual(self.etape("e01")["sessions"][0]["duree_s"], 240)  # 10:00 -> 10:06 moins 2 min
+        s = self.etape("e02")["sessions"]
+        self.assertEqual((len(s), s[0]["duree_s"], s[0]["attente_s"]), (1, 300, 60))  # 10:06 -> 10:12 moins 1 min
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest")[0], [])
+
+    def test_reprise_sans_attente_ne_reecrit_pas(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:01"))
+        self.apres_outil("sessA", h("10:02"))
+        avant = self.chemin().read_bytes()
+        mtime = self.chemin().stat().st_mtime_ns
+        self.apres_outil("sessA", h("10:03"))
+        self.apres_outil("sessA", h("10:04"), "PostToolUseFailure")
+        self.assertEqual((self.chemin().read_bytes(), self.chemin().stat().st_mtime_ns), (avant, mtime))
+        self.assertFalse((self.dossier / ".claude" / ".roadmap.lock").exists())
+
+    def test_attente_sans_marqueur_sans_effet(self):
+        self.permission("sessA", h("10:01"))
+        self.apres_outil("sessA", h("10:02"))
+        self.assertFalse((self.dossier / ".claude" / "roadmap-tours").exists())
+        # Marqueur d'un tour périmé (plus de 6 h) : pas d'attente ouverte.
+        self.ecrire_marqueur({"debut": h("03:00")})
+        self.permission("sessA", h("10:01"))
+        self.assertEqual(self.lire_marqueur(), {"debut": h("03:00")})
+
+    def test_longue_attente_ne_perime_pas_le_tour(self):
+        # Dialogue laissé ouvert 7 h : le tour dure 7 h 35, mais Claude n'a travaillé que 35 min.
+        self.tour_actif()
+        self.permission("sessA", h("10:30"))
+        # Une autre session démarre pendant l'attente : le ménage garde le tour de sessA (30 min de travail).
+        self.hook("debut", "sessB", h("17:00"))
+        self.assertTrue(self.chemin().exists())
+        self.apres_outil("sessA", h("17:30"))
+        self.hook("fin", "sessA", h("17:35"))
+        e = self.etape("e01")
+        self.assertEqual((e["reel_s"], e["sessions"][0]["attente_s"]), (2100, 7 * 3600))
+        # Crédit en milieu de tour (terminer) après la même attente.
+        self.ecrire(roadmap_type())
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.ecrire_marqueur({"debut": h("10:00"), "attentes": [{"debut": h("10:30"), "fin": h("17:30")}]})
+        sortie = self.cli("terminer", "JeuTest", "e01", maintenant=h("17:31"))
+        self.assertIn("Réel : 31 min", sortie)
+        self.assertEqual(self.etape("e01")["reel_s"], 1860)
+
+    def test_tour_perime_malgre_les_attentes(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        # 6 h 01 de travail (attente de 30 min dans un tour de 6 h 31) : périmé.
+        self.ecrire_marqueur({"debut": h("03:00"), "attentes": [{"debut": h("04:00"), "fin": h("04:30")}]})
+        self.hook("fin", "sessA", h("09:31"))
+        self.assertEqual(self.etape("e01")["reel_s"], 0)
+        # Plus de 48 h écoulées, même presque entièrement en attente : périmé aussi (garde-fou).
+        self.ecrire_marqueur({"debut": "2026-11-04T09:00:00Z", "attente_depuis": "2026-11-04T09:01:00Z"})
+        self.hook("debut", "sessB", h("09:30"))
+        self.assertFalse(self.chemin().exists())
+
+    def test_attente_anterieure_au_tour_ignoree_partout(self):
+        # attente_depuis avant le début du tour (marqueur abîmé) : ignorée par fin comme par reprise.
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.ecrire_marqueur({"debut": h("10:00"), "attente_depuis": h("09:50")})
+        etat = json.loads(self.cli("etat", "JeuTest", "--json", maintenant=h("10:05")))
+        self.assertIsNone(etat["attente_utilisateur_depuis"])
+        self.hook("fin", "sessA", h("10:10"))
+        self.assertEqual(self.etape("e01")["reel_s"], 600)
+
+    def test_etat_suit_le_tour_le_plus_recent(self):
+        # sessA (plus ancienne) attend, sessB (plus récente) travaille : le temps de l'étape court, pas d'attente.
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.ecrire_marqueur({"debut": h("10:00"), "attente_depuis": h("10:01")})
+        self.ecrire_marqueur({"debut": h("10:03")}, session="sessB")
+        etat = json.loads(self.cli("etat", "JeuTest", "--json", maintenant=h("10:05")))
+        self.assertIsNone(etat["attente_utilisateur_depuis"])
+        self.ecrire_marqueur({"debut": h("10:03"), "attente_depuis": h("10:04")}, session="sessB")
+        etat = json.loads(self.cli("etat", "JeuTest", "--json", maintenant=h("10:05")))
+        self.assertEqual(etat["attente_utilisateur_depuis"], h("10:04"))
+
+    def test_reprise_attente_incoherente_abandonnee(self):
+        for depuis in (h("10:30"), h("09:59"), "pas une date", 42):
+            with self.subTest(depuis=depuis):
+                self.ecrire_marqueur({"debut": h("10:00"), "attente_depuis": depuis})
+                self.apres_outil("sessA", h("10:05"))
+                self.assertEqual(self.lire_marqueur(), {"debut": h("10:00"), "attentes": []})
+
+    def test_fin_session_supprime_seulement_ce_marqueur(self):
+        self.tour_actif()
+        self.hook("debut", "sessB", h("10:01"))
+        self.permission("sessA", h("10:02"))
+        self.evt("fin-session", "sessA", h("10:03"), "SessionEnd", reason="prompt_input_exit")
+        self.assertFalse(self.chemin("sessA").exists())
+        self.assertTrue(self.chemin("sessB").exists())
+        self.assertEqual(self.etape("e01")["reel_s"], 0)  # rien de crédité
+        self.evt("fin-session", "inconnue", h("10:03"), "SessionEnd", reason="other")
+        self.assertTrue(self.chemin("sessB").exists())
+
+    def test_marqueur_abime_sans_plantage(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        abimes = [
+            {"debut": h("10:00"), "attentes": "abc", "attente_depuis": h("10:01")},
+            {"debut": h("10:00"), "attentes": [1, None, "x", {"debut": "x"}, {"debut": h("10:05"), "fin": h("10:04")},
+                                                {"debut": h("10:01"), "fin": h("10:02")}]},
+            {"debut": h("10:00"), "attentes": {"debut": h("10:01")}, "attente_depuis": ["x"]},
+            {"debut": "pas une date", "attente_depuis": h("10:01")},
+            {"debut": 5, "attentes": None},
+            [1, 2],
+            "texte",
+        ]
+        for contenu in abimes:
+            with self.subTest(contenu=contenu):
+                for mode, evenement in (("attente", "PermissionRequest"), ("reprise", "PostToolUse"), ("fin", "Stop")):
+                    self.ecrire_marqueur(contenu)
+                    self.evt(mode, "sessA", h("10:06"), evenement)
+                self.evt("debut", "sessA", h("10:00"), "UserPromptSubmit")
+                self.cli("etat", "JeuTest")
+                self.cli("etat", "JeuTest", "--json")
+        # Tours de 6 min : attente en cours valide 10:01 -> Stop (cas 1), seule attente close valide 10:01 -> 10:02
+        # (cas 2), attente_depuis illisible ignorée (cas 3) ; debut illisible : rien de crédité.
+        self.assertEqual([s["duree_s"] for s in self.etape("e01")["sessions"]], [60, 300, 360])
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest")[0], [])
+        # JSON non lisible : silencieux aussi.
+        self.chemin().write_text("{ cassé", encoding="utf-8")
+        self.permission("sessA", h("10:07"))
+        self.apres_outil("sessA", h("10:08"))
+
+    def test_au_plus_500_attentes(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        attentes = [{"debut": h("10:01"), "fin": h("10:01")}] * 499 + [{"debut": h("10:02"), "fin": h("10:03")}]
+        attentes += [{"debut": h("10:03"), "fin": h("10:09")}] * 100  # au-delà de 500 : ignorées
+        self.ecrire_marqueur({"debut": h("10:00"), "attentes": attentes, "attente_depuis": h("10:04")})
+        self.apres_outil("sessA", h("10:05"))
+        m = self.lire_marqueur()
+        self.assertEqual(len(m["attentes"]), 500)  # pleine : l'attente 10:04 -> 10:05 n'est pas ajoutée
+        self.assertNotIn("attente_depuis", m)
+        self.hook("fin", "sessA", h("10:10"))
+        self.assertEqual(self.etape("e01")["reel_s"], 540)
+
+    def test_reprises_en_parallele_ferment_une_seule_fois(self):
+        self.tour_actif()
+        self.permission("sessA", h("10:01"))
+        env = dict(self.env, ROADMAP_MAINTENANT=h("10:02"))
+        entree = json.dumps({"session_id": "sessA", "hook_event_name": "PostToolUse"}).encode("utf-8")
+        procs = [
+            subprocess.Popen([sys.executable, str(SCRIPT), "hook-reprise"], stdin=subprocess.PIPE, env=env)
+            for _ in range(6)
+        ]
+        for p in procs:
+            p.communicate(entree, timeout=60)
+        self.assertEqual(self.lire_marqueur()["attentes"], [{"debut": h("10:01"), "fin": h("10:02")}])
+
+    def test_validation_attente_s(self):
+        d = roadmap_type()
+        d["etapes"][0]["sessions"] = [{"debut": T0, "fin": T0, "duree_s": 5, "source": "tour", "attente_s": 30}]
+        d["etapes"][0]["reel_s"] = 5
+        self.assertEqual(roadmap.valider_donnees(d, "JeuTest")[0], [])
+        for mauvais in (-1, "30", None, True):
+            d["etapes"][0]["sessions"][0]["attente_s"] = mauvais
+            with self.subTest(attente_s=mauvais):
+                self.assertTrue(any("attente_s" in m for m in roadmap.valider_donnees(d, "JeuTest")[0]))
+
+    def test_etat_signale_l_attente(self):
+        self.tour_actif()
+        etat = json.loads(self.cli("etat", "JeuTest", "--json", maintenant=h("10:02")))
+        self.assertIsNone(etat["attente_utilisateur_depuis"])
+        self.assertNotIn("attend l'utilisateur", self.cli("etat", "JeuTest", maintenant=h("10:02")))
+        self.permission("sessA", h("10:03"))
+        etat = json.loads(self.cli("etat", "JeuTest", "--json", maintenant=h("10:04")))
+        self.assertEqual(etat["attente_utilisateur_depuis"], h("10:03"))
+        self.assertIn("Claude attend l'utilisateur depuis", self.cli("etat", "JeuTest", maintenant=h("10:04")))
+
+
+@unittest.skipUnless(bash_du_hook(), "bash absent")
+class TestScriptBash(BaseRoadmap):
+    """.claude/hooks/roadmap-chrono.sh, lancé sur une copie de scripts/roadmap.py dans la racine temporaire."""
+
+    def setUp(self):
+        super().setUp()
+        self.ecrire(roadmap_type())
+        (self.dossier / "scripts").mkdir()
+        shutil.copy2(SCRIPT, self.dossier / "scripts" / "roadmap.py")
+        self.bash = bash_du_hook()
+        self.env_bash = dict(self.env, CLAUDE_PROJECT_DIR=str(self.dossier))
+        self.marqueur_b = self.dossier / ".claude" / "roadmap-tours" / "sessB.json"
+
+    def lancer(self, mode, heure, entree, env=None):
+        env = dict(env or self.env_bash, ROADMAP_MAINTENANT=heure)
+        if isinstance(entree, dict):
+            entree = json.dumps(entree)
+        r = subprocess.run([self.bash, str(HOOK), mode], input=entree.encode("utf-8"), capture_output=True, env=env, timeout=60)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""), mode)
+
+    def test_tous_les_modes(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        sid = {"session_id": "sessB"}
+        self.lancer("debut", h("10:00"), dict(sid, hook_event_name="UserPromptSubmit", prompt="salut"))
+        self.lancer("attente", h("10:00:10"), dict(sid, hook_event_name="PermissionRequest", tool_name="Bash"))
+        self.assertIn("attente_depuis", self.marqueur_b.read_text(encoding="utf-8"))
+        self.lancer("reprise", h("10:00:40"), dict(sid, hook_event_name="PostToolUse", tool_name="Bash"))
+        self.assertNotIn("attente_depuis", self.marqueur_b.read_text(encoding="utf-8"))
+        self.lancer("fin", h("10:01:40"), dict(sid, hook_event_name="Stop"))
+        self.assertEqual(self.etape("e01")["reel_s"], 70)  # 100 s moins 30 s d'attente
+        self.lancer("debut", h("10:02"), dict(sid, hook_event_name="UserPromptSubmit"))
+        self.lancer("fin-session", h("10:03"), dict(sid, hook_event_name="SessionEnd", reason="clear"))
+        self.assertFalse(self.marqueur_b.exists())
+        for mode in ("autre", ""):
+            self.lancer(mode, h("10:04"), "")
+
+    def test_voie_rapide_de_reprise(self):
+        # Sans marqueur, marqueur sans attente, entrée vide ou invalide : code 0, rien d'écrit.
+        for entree in ("", "pas du json", '{"session_id": "../x"}', '{"session_id": "sessB"}'):
+            with self.subTest(entree=entree):
+                self.lancer("reprise", h("10:01"), entree)
+        self.assertFalse(self.marqueur_b.parent.exists())
+        self.marqueur_b.parent.mkdir(parents=True)
+        self.marqueur_b.write_text('{\n  "debut": "2026-11-06T10:00:00Z"\n}\n', encoding="utf-8")
+        avant = self.marqueur_b.read_bytes()
+        self.lancer("reprise", h("10:01"), {"session_id": "sessB", "hook_event_name": "PostToolUse", "tool_response": "x" * 200000})
+        self.assertEqual(self.marqueur_b.read_bytes(), avant)
+        # Avec une attente en cours : Python est appelé et la ferme.
+        self.marqueur_b.write_text('{"debut": "2026-11-06T10:00:00Z", "attente_depuis": "2026-11-06T10:00:30Z"}', encoding="utf-8")
+        self.lancer("reprise", h("10:01"), {"session_id": "sessB", "hook_event_name": "PostToolUseFailure"})
+        self.assertEqual(
+            json.loads(self.marqueur_b.read_text(encoding="utf-8"))["attentes"], [{"debut": h("10:00:30"), "fin": h("10:01")}]
+        )
+
+    def test_reprise_sans_attente_ne_lit_pas_stdin(self):
+        # Aucun marqueur n'a d'attente : le hook sort sans lire stdin (le tube reste ouvert, il ne doit pas attendre).
+        self.marqueur_b.parent.mkdir(parents=True)
+        self.marqueur_b.write_text('{"debut": "2026-11-06T10:00:00Z"}', encoding="utf-8")
+        p = subprocess.Popen([self.bash, str(HOOK), "reprise"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=self.env_bash)
+        try:
+            self.assertEqual(p.wait(timeout=30), 0)
+        finally:
+            p.kill()
+            p.stdin.close()
+            p.stdout.close()
+
+    def test_session_id_apres_la_tete(self):
+        # session_id après 4096 caractères : la tête ne suffit pas, Python lit l'entrée complète et ferme l'attente.
+        self.marqueur_b.parent.mkdir(parents=True)
+        self.marqueur_b.write_text('{"debut": "2026-11-06T10:00:00Z", "attente_depuis": "2026-11-06T10:00:30Z"}', encoding="utf-8")
+        entree = '{"tool_response": "' + "é" * 5000 + '", "session_id": "sessB", "hook_event_name": "PostToolUse"}'
+        self.lancer("reprise", h("10:01"), entree)
+        self.assertEqual(
+            json.loads(self.marqueur_b.read_text(encoding="utf-8"))["attentes"], [{"debut": h("10:00:30"), "fin": h("10:01")}]
+        )
+        # Grosse entrée de debut : lue en entier (tête + reste), le marqueur est créé.
+        self.lancer("debut", h("10:02"), {"session_id": "sessC", "prompt": "x" * 300000})
+        self.assertTrue((self.marqueur_b.parent / "sessC.json").exists())
+
+    def test_cdpath_sans_effet(self):
+        # Sans CLAUDE_PROJECT_DIR, chemin relatif et CDPATH défini : ni sortie, ni mauvais dossier.
+        panel = self.dossier / "panel"
+        (panel / ".claude" / "hooks").mkdir(parents=True)
+        (panel / "scripts").mkdir()
+        shutil.copy2(HOOK, panel / ".claude" / "hooks" / "roadmap-chrono.sh")
+        shutil.copy2(SCRIPT, panel / "scripts" / "roadmap.py")
+        leurre = self.dossier / "leurre"
+        (leurre / ".claude" / "hooks").mkdir(parents=True)
+        env = {k: v for k, v in self.env_bash.items() if k not in ("CLAUDE_PROJECT_DIR", "ROADMAP_RACINE")}
+        env.update(CDPATH=str(leurre), ROADMAP_MAINTENANT=h("10:00"))
+        r = subprocess.run(
+            [self.bash, ".claude/hooks/roadmap-chrono.sh", "debut"],
+            input=b'{"session_id": "sessC"}', capture_output=True, env=env, cwd=panel, timeout=60,
+        )
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        self.assertTrue((panel / ".claude" / "roadmap-tours" / "sessC.json").exists())
+
+    @unittest.skipIf(os.name == "nt", "PATH vide : sous Windows, Git Bash a besoin de son PATH")
+    def test_sans_python(self):
+        vide = self.dossier / "bin-vide"
+        vide.mkdir()
+        env = dict(self.env_bash, PATH=str(vide))
+        for mode in ("debut", "attente", "reprise", "fin", "fin-session"):
+            with self.subTest(mode=mode):
+                self.lancer(mode, h("10:01"), '{"session_id": "sessB", "hook_event_name": "PermissionRequest"}', env)
+        self.marqueur_b.parent.mkdir(parents=True)
+        self.marqueur_b.write_text('{"debut": "2026-11-06T10:00:00Z", "attente_depuis": "2026-11-06T10:00:30Z"}', encoding="utf-8")
+        self.lancer("reprise", h("10:01"), '{"session_id": "sessB"}', env)
 
 
 class TestEcritureAtomique(BaseRoadmap):

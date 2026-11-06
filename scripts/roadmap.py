@@ -10,12 +10,18 @@
 #   bloquer <Jeu> <id> "<raison>"  /  reprendre <Jeu> <id>
 #   ajouter-temps <Jeu> <id> <secondes> --source workflow
 #   hook-debut / hook-fin              hooks UserPromptSubmit / Stop (JSON du hook sur stdin) : silencieux, code 0
+#   hook-attente / hook-reprise        début / fin d'une attente de l'utilisateur dans le tour (permission, question,
+#                                      plan à approuver, dialogue MCP) : ce temps n'est pas crédité
+#   hook-fin-session                   hook SessionEnd : retire le marqueur du tour de la session (rien n'est crédité)
 #   calibration [--json]               ratio réel / estimé sur toutes les étapes terminées et mesurées
 #
 # Racine du panel : --racine, sinon la variable ROADMAP_RACINE, sinon le dossier parent de scripts/.
 # État d'exécution (non versionné) : .claude/roadmap-actif.json et .claude/roadmap-tours/<session_id>.json.
+# Marqueur de tour : {"debut": ISO, "attentes": [{"debut": ISO, "fin": ISO}], "attente_depuis": ISO}
+#   attentes = attentes de l'utilisateur déjà closes dans ce tour (facultatif) ; attente_depuis = attente en cours
+#   (absente s'il n'y en a pas). Un ancien marqueur avec seulement « debut » reste valide.
 # Écritures atomiques (fichier temporaire puis remplacement), maj_le mis à jour, champs inconnus conservés.
-# Commandes qui écrivent et hook de fin : sous le verrou .claude/.roadmap.lock (deux sessions de Claude en même temps).
+# Commandes qui écrivent et hooks qui écrivent : sous le verrou .claude/.roadmap.lock (deux sessions de Claude en même temps).
 
 from __future__ import annotations
 
@@ -39,11 +45,22 @@ RE_ETAPE = re.compile(r"^e\d{2,3}$")
 RE_PHASE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 RE_SESSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
 RE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-DUREE_MAX_TOUR_S = 6 * 3600  # au-delà : marqueur périmé (tour interrompu sans hook Stop), ignoré
+# Péremption d'un marqueur de tour (tour interrompu sans hook Stop), mesurée sur le TRAVAIL de Claude (temps écoulé
+# moins les attentes de l'utilisateur) : un dialogue laissé ouvert toute la nuit ne périme pas le tour. Garde-fou
+# absolu : 48 h écoulées depuis le début du tour, attentes comprises (session tuée pendant une attente).
+DUREE_MAX_TOUR_S = 6 * 3600
+DUREE_MAX_MARQUEUR_S = 48 * 3600
 AJOUT_MAX_S = 48 * 3600
 VERROU_ATTENTE_S = 5.0  # attente maximale du verrou (le hook a 15 s en tout)
 VERROU_PERIME_S = 60.0  # verrou plus vieux : processus tué en pleine écriture, on le retire
-COMMANDES_ECRITURE = ("demarrer", "pause", "terminer", "bloquer", "reprendre", "ajouter-temps", "hook-fin")
+VERROU_ATTENTE_FIN_SESSION_S = 0.5  # hook SessionEnd : il doit finir vite, il supprime le marqueur même sans verrou
+COMMANDES_ECRITURE = ("demarrer", "pause", "terminer", "bloquer", "reprendre", "ajouter-temps")
+# Au plus 500 attentes par tour : au-delà (tour pathologique), les suivantes sont ignorées et leur temps est crédité
+# comme du travail. Seules les 500 premières entrées de « attentes » sont lues (même règle dans l'application).
+ATTENTES_MAX = 500
+# Événements de hook qui ouvrent une attente de l'utilisateur.
+NOTIFICATIONS_ATTENTE = ("permission_prompt", "elicitation_dialog", "elicitation_url_dialog")
+OUTILS_ATTENTE = ("AskUserQuestion", "ExitPlanMode")
 
 
 class ErreurRoadmap(Exception):
@@ -195,16 +212,17 @@ class Verrou:
     temps (mise à jour perdue). Sans dossier panel, rien à protéger : pas de verrou.
     """
 
-    def __init__(self, panel: Panel):
+    def __init__(self, panel: Panel, attente_s: float = VERROU_ATTENTE_S):
         self.chemin = panel.verrou
         self.pris = False
         self.actif = panel.racine.is_dir()
+        self.attente_s = attente_s
 
     def __enter__(self) -> "Verrou":
         if not self.actif:
             return self
         self.chemin.parent.mkdir(exist_ok=True)
-        limite = time.monotonic() + VERROU_ATTENTE_S
+        limite = time.monotonic() + self.attente_s
         while True:
             try:
                 fd = os.open(str(self.chemin), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -412,6 +430,8 @@ def valider_donnees(donnees: object, jeu: str) -> tuple[list[str], list[str]]:
                     total += s["duree_s"]
                 if s.get("source") not in SOURCES:
                     err.append(f"{ous} : « source » doit valoir tour ou workflow")
+                if "attente_s" in s and (not est_nombre(s["attente_s"]) or s["attente_s"] < 0):
+                    err.append(f"{ous} : « attente_s » (attente de l'utilisateur exclue) doit être un nombre ≥ 0")
             if sessions_ok:
                 if reel is None and sessions:
                     err.append(f"{ou} : « reel_s » est null alors que des sessions sont enregistrées")
@@ -594,6 +614,7 @@ def calculer_etat(panel: Panel, jeu: str, donnees: dict) -> dict:
             "dans_ce_jeu": actif["jeu"] == jeu,
         }
 
+    attente = attente_en_cours(panel, maintenant())
     err, avert = valider_donnees(donnees, jeu)
     return {
         "jeu": jeu,
@@ -603,6 +624,7 @@ def calculer_etat(panel: Panel, jeu: str, donnees: dict) -> dict:
         "statuts": comptes,
         "total_etapes": len(etapes),
         "etape_active": etape_active,
+        "attente_utilisateur_depuis": iso(attente) if attente else None,
         "estime_total_min": round(total, 2),
         "estime_termine_min": round(termine, 2),
         "reste_min": round(reste, 2),
@@ -620,7 +642,90 @@ def calculer_etat(panel: Panel, jeu: str, donnees: dict) -> dict:
 # Chrono : tours de Claude et étape active
 
 
-def marqueur_du_tour(panel: Panel, maintenant_: datetime) -> tuple[Path, datetime] | None:
+def lire_marqueur(chemin: Path) -> dict | None:
+    """Marqueur de tour lu avec tolérance : une date ou une attente invalide est ignorée, jamais d'exception.
+
+    Renvoie {"brut": dict lu, "debut": datetime | None, "attentes": [(début, fin)], "attentes_brutes": [dict],
+    "attente_depuis": datetime | None}, ou None si le fichier est absent, illisible ou n'est pas un objet JSON.
+    """
+    try:
+        brut = lire_json(chemin)
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(brut, dict):
+        return None
+    attentes: list[tuple[datetime, datetime]] = []
+    attentes_brutes: list[dict] = []
+    liste = brut.get("attentes")
+    # Seules les ATTENTES_MAX premières entrées sont lues (liste énorme : le reste est ignoré).
+    for a in liste[:ATTENTES_MAX] if isinstance(liste, list) else []:
+        if not isinstance(a, dict):
+            continue
+        d, f = lire_iso(a.get("debut")), lire_iso(a.get("fin"))
+        if d is not None and f is not None and f >= d:
+            attentes.append((d, f))
+            attentes_brutes.append({"debut": a["debut"], "fin": a["fin"]})
+    return {
+        "brut": brut,
+        "debut": lire_iso(brut.get("debut")),
+        "attentes": attentes,
+        "attentes_brutes": attentes_brutes,
+        "attente_depuis": lire_iso(brut.get("attente_depuis")),
+    }
+
+
+def attente_coherente(m: dict | None, t: datetime) -> datetime | None:
+    """Début de l'attente en cours du marqueur si elle est cohérente (début du tour <= attente_depuis <= t), sinon
+    None. Règle unique de hook_attente, hook_reprise, attentes_jusqu_a et attente_en_cours (et de l'application)."""
+    if not m or m["debut"] is None:
+        return None
+    depuis = m["attente_depuis"]
+    if depuis is None or depuis < m["debut"] or depuis > t:
+        return None
+    return depuis
+
+
+def attentes_jusqu_a(m: dict | None, fin: datetime) -> list[tuple[datetime, datetime]]:
+    """Attentes du tour vues à l'instant « fin » : les closes, plus l'attente en cours comptée jusqu'à « fin »."""
+    if not m:
+        return []
+    attentes = list(m["attentes"])
+    depuis = attente_coherente(m, fin)
+    if depuis is not None and depuis < fin:
+        attentes.append((depuis, fin))
+    return attentes
+
+
+def tour_trop_long(debut: datetime, fin: datetime, attentes: list[tuple[datetime, datetime]]) -> bool:
+    """Vrai si le tour [debut, fin] est périmé : plus de 6 h de travail (attentes retirées) ou plus de 48 h écoulées."""
+    ecoule = (fin - debut).total_seconds()
+    return ecoule > DUREE_MAX_MARQUEUR_S or ecoule - chevauchement_s(debut, fin, attentes) > DUREE_MAX_TOUR_S
+
+
+def marqueur_frais(m: dict | None, maintenant_: datetime) -> bool:
+    if not m or m["debut"] is None or maintenant_ < m["debut"]:
+        return False
+    return not tour_trop_long(m["debut"], maintenant_, attentes_jusqu_a(m, maintenant_))
+
+
+def chevauchement_s(debut: datetime, fin: datetime, attentes: list[tuple[datetime, datetime]]) -> float:
+    """Secondes de [debut, fin] couvertes par les attentes, intervalles fusionnés (jamais comptés deux fois)."""
+    morceaux = sorted((max(d, debut), min(f, fin)) for d, f in attentes if min(f, fin) > max(d, debut))
+    total = 0.0
+    courant: list[datetime] | None = None
+    for d, f in morceaux:
+        if courant is not None and d <= courant[1]:
+            courant[1] = max(courant[1], f)
+        else:
+            if courant is not None:
+                total += (courant[1] - courant[0]).total_seconds()
+            courant = [d, f]
+    if courant is not None:
+        total += (courant[1] - courant[0]).total_seconds()
+    return total
+
+
+def marqueur_du_tour(panel: Panel, maintenant_: datetime) -> tuple[Path, dict] | None:
     """Marqueur du tour en cours (pour créditer le temps écoulé quand la CLI change d'étape au milieu d'un tour).
 
     Session connue par l'environnement si Claude Code la fournit ; sinon le marqueur récent le plus jeune.
@@ -631,33 +736,35 @@ def marqueur_du_tour(panel: Panel, maintenant_: datetime) -> tuple[Path, datetim
         sid = os.environ.get(var, "")
         if RE_SESSION.match(sid):
             chemin = panel.tours / f"{sid}.json"
-            debut = lire_debut_marqueur(chemin)
-            if debut is not None and 0 <= (maintenant_ - debut).total_seconds() <= DUREE_MAX_TOUR_S:
-                return chemin, debut
+            m = lire_marqueur(chemin)
+            if marqueur_frais(m, maintenant_):
+                return chemin, m
     meilleur = None
     for chemin in panel.tours.glob("*.json"):
-        debut = lire_debut_marqueur(chemin)
-        if debut is None or not 0 <= (maintenant_ - debut).total_seconds() <= DUREE_MAX_TOUR_S:
+        m = lire_marqueur(chemin)
+        if not marqueur_frais(m, maintenant_):
             continue
-        if meilleur is None or debut > meilleur[1]:
-            meilleur = (chemin, debut)
+        if meilleur is None or m["debut"] > meilleur[1]["debut"]:
+            meilleur = (chemin, m)
     return meilleur
 
 
-def lire_debut_marqueur(chemin: Path) -> datetime | None:
-    try:
-        m = lire_json(chemin)
-    except (OSError, ValueError):
-        return None
-    return lire_iso(m.get("debut")) if isinstance(m, dict) else None
+def attente_en_cours(panel: Panel, maintenant_: datetime) -> datetime | None:
+    """Début de l'attente de l'utilisateur en cours dans le tour suivi (celui de marqueur_du_tour, dont le temps est
+    crédité ; l'application suit le même), sinon None. Une autre session qui attend ne compte pas : son attente ne
+    change pas le temps de l'étape, qui continue de courir avec le tour suivi."""
+    tour = marqueur_du_tour(panel, maintenant_)
+    return attente_coherente(tour[1], maintenant_) if tour else None
 
-
-def ajouter_session(etape: dict, debut: datetime, fin: datetime, duree_s: int, source: str) -> None:
+def ajouter_session(etape: dict, debut: datetime, fin: datetime, duree_s: int, source: str, attente_s: int = 0) -> None:
     sessions = etape.get("sessions")
     if not isinstance(sessions, list):
         sessions = []
         etape["sessions"] = sessions
-    sessions.append({"debut": iso(debut), "fin": iso(fin), "duree_s": duree_s, "source": source})
+    session = {"debut": iso(debut), "fin": iso(fin), "duree_s": duree_s, "source": source}
+    if attente_s > 0:
+        session["attente_s"] = attente_s  # attente de l'utilisateur pendant [debut, fin], exclue de duree_s
+    sessions.append(session)
     reel = etape.get("reel_s")
     if est_nombre(reel):
         etape["reel_s"] = int(round(reel)) + duree_s
@@ -666,20 +773,30 @@ def ajouter_session(etape: dict, debut: datetime, fin: datetime, duree_s: int, s
         etape["reel_s"] = int(round(sum(s.get("duree_s", 0) for s in sessions if isinstance(s, dict) and est_nombre(s.get("duree_s")))))
 
 
-def crediter_segment(panel: Panel, fin: datetime, debut_tour: datetime | None) -> int:
+def crediter_segment(
+    panel: Panel, fin: datetime, debut_tour: datetime | None, attentes: list[tuple[datetime, datetime]] | None = None
+) -> int:
     """Crédite à l'étape active le temps du tour en cours depuis max(début du tour, début du pointeur).
 
-    Renvoie la durée créditée (0 si rien). N'échoue jamais sur une donnée incohérente : elle est ignorée.
+    Le chevauchement du segment avec les attentes de l'utilisateur (« attentes », l'attente en cours déjà fermée à
+    « fin » par l'appelant) est retiré. Renvoie la durée créditée (0 si rien). N'échoue jamais sur une donnée
+    incohérente : elle est ignorée.
     """
     actif = lire_actif(panel)
     if actif is None or debut_tour is None:
         return 0
-    if (fin - debut_tour).total_seconds() > DUREE_MAX_TOUR_S or fin < debut_tour:
+    attentes = attentes or []
+    # Tour périmé : plus de 6 h de TRAVAIL (attentes retirées) ou plus de 48 h écoulées.
+    if fin < debut_tour or tour_trop_long(debut_tour, fin, attentes):
         return 0
     depuis = lire_iso(actif.get("depuis"))
     debut = max(debut_tour, depuis) if depuis else debut_tour
-    duree = int(round((fin - debut).total_seconds()))
-    if duree <= 0 or duree > DUREE_MAX_TOUR_S:
+    longueur = (fin - debut).total_seconds()
+    if longueur <= 0:
+        return 0
+    attente = chevauchement_s(debut, fin, attentes)
+    duree = int(round(longueur - attente))
+    if duree <= 0:
         return 0
     try:
         donnees = charger_roadmap(panel, actif["jeu"])
@@ -690,53 +807,143 @@ def crediter_segment(panel: Panel, fin: datetime, debut_tour: datetime | None) -
         return 0
     if etape.get("reel_s") is not None and not est_nombre(etape.get("reel_s")):
         return 0
-    ajouter_session(etape, debut, fin, duree, "tour")
+    ajouter_session(etape, debut, fin, duree, "tour", int(round(attente)))
     sauver_roadmap(panel, actif["jeu"], donnees)
     return duree
 
 
 def crediter_tour_en_cours(panel: Panel) -> int:
+    # Crédit en milieu de tour (demarrer, pause, terminer, bloquer) : le marqueur n'est pas modifié, les segments
+    # suivants du tour ont leurs propres bornes.
     t = maintenant()
     m = marqueur_du_tour(panel, t)
-    return crediter_segment(panel, t, m[1] if m else None)
+    if m is None:
+        return 0
+    return crediter_segment(panel, t, m[1]["debut"], attentes_jusqu_a(m[1], t))
 
 
 def lire_stdin_hook() -> dict:
     try:
         brut = sys.stdin.buffer.read()
         donnees = json.loads(brut.decode("utf-8", errors="replace") or "{}")
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         return {}
     return donnees if isinstance(donnees, dict) else {}
 
 
-def hook_debut(panel: Panel) -> None:
-    sid = lire_stdin_hook().get("session_id")
+def chemin_marqueur(panel: Panel, entree: dict) -> Path | None:
+    sid = entree.get("session_id")
     if not isinstance(sid, str) or not RE_SESSION.match(sid):
+        return None
+    return panel.tours / f"{sid}.json"
+
+
+def hook_debut(panel: Panel, entree: dict) -> None:
+    chemin = chemin_marqueur(panel, entree)
+    if chemin is None:
         return
     t = maintenant()
     panel.tours.mkdir(parents=True, exist_ok=True)
-    # Un marqueur déjà là vient d'un tour interrompu (pas de hook Stop) : on repart de maintenant.
-    ecrire_json_atomique(panel.tours / f"{sid}.json", {"debut": iso(t)})
-    # Ménage : marqueurs périmés des autres sessions.
-    for chemin in panel.tours.glob("*.json"):
-        debut = lire_debut_marqueur(chemin)
-        if debut is None or (t - debut).total_seconds() > DUREE_MAX_TOUR_S:
+    # Un marqueur déjà là vient d'un tour interrompu (pas de hook Stop) : on repart de maintenant, sans ses attentes.
+    ecrire_json_atomique(chemin, {"debut": iso(t)})
+    # Ménage : marqueurs périmés des autres sessions (plus de 6 h de travail, attentes retirées, ou 48 h écoulées ;
+    # une session qui attend l'utilisateur depuis la veille garde son tour). Début dans le futur (horloge) : gardé.
+    for autre in panel.tours.glob("*.json"):
+        m = lire_marqueur(autre)
+        if m is None or m["debut"] is None:
+            supprimer(autre)
+        elif m["debut"] <= t and not marqueur_frais(m, t):
+            supprimer(autre)
+
+
+def evenement_d_attente(entree: dict) -> bool:
+    """Vrai si l'événement de hook ouvre une attente de l'utilisateur."""
+    evenement = entree.get("hook_event_name")
+    if evenement == "PermissionRequest":
+        return True
+    if evenement == "Notification":
+        type_ = entree.get("notification_type")
+        return type_ is None or type_ in NOTIFICATIONS_ATTENTE
+    if evenement == "PreToolUse":
+        return entree.get("tool_name") in OUTILS_ATTENTE
+    return False
+
+
+def hook_attente(panel: Panel, entree: dict) -> None:
+    # PermissionRequest, Notification (permission, dialogue MCP), PreToolUse AskUserQuestion / ExitPlanMode.
+    if not evenement_d_attente(entree):
+        return
+    chemin = chemin_marqueur(panel, entree)
+    if chemin is None or not chemin.is_file():
+        return
+    with Verrou(panel):
+        m = lire_marqueur(chemin)  # relu sous le verrou
+        t = maintenant()
+        if not marqueur_frais(m, t):
+            return
+        if attente_coherente(m, t) is not None:
+            return  # attente déjà ouverte : on garde la plus ancienne
+        m["brut"]["attente_depuis"] = iso(t)
+        ecrire_json_atomique(chemin, m["brut"])
+
+
+def hook_reprise(panel: Panel, entree: dict) -> None:
+    # PostToolUse / PostToolUseFailure : ferme l'attente en cours ; sans attente, le fichier n'est pas réécrit.
+    chemin = chemin_marqueur(panel, entree)
+    if chemin is None or not chemin.is_file():
+        return
+    m = lire_marqueur(chemin)
+    if m is None or "attente_depuis" not in m["brut"]:
+        return
+    with Verrou(panel):
+        m = lire_marqueur(chemin)  # relu sous le verrou : deux hooks en parallèle ne ferment pas deux fois l'attente
+        if m is None or "attente_depuis" not in m["brut"]:
+            return
+        t = maintenant()
+        brut = m["brut"]
+        del brut["attente_depuis"]
+        attentes = m["attentes_brutes"]
+        depuis = attente_coherente(m, t)
+        # Attente incohérente (date illisible, dans le futur, antérieure au tour) : simplement abandonnée.
+        if depuis is not None and len(attentes) < ATTENTES_MAX:
+            attentes.append({"debut": iso(depuis), "fin": iso(t)})
+        brut["attentes"] = attentes
+        ecrire_json_atomique(chemin, brut)
+
+
+def hook_fin(panel: Panel, entree: dict) -> None:
+    chemin = chemin_marqueur(panel, entree)
+    if chemin is None or not chemin.is_file():
+        return
+    with Verrou(panel):
+        try:
+            m = lire_marqueur(chemin)
+            t = maintenant()
+            crediter_segment(panel, t, m["debut"] if m else None, attentes_jusqu_a(m, t))
+        finally:
             supprimer(chemin)
 
 
-def hook_fin(panel: Panel) -> None:
-    sid = lire_stdin_hook().get("session_id")
-    if not isinstance(sid, str) or not RE_SESSION.match(sid):
+def hook_fin_session(panel: Panel, entree: dict) -> None:
+    # SessionEnd : un tour interrompu n'a pas de fin connue, rien n'est crédité. Hook limité dans le temps :
+    # verrou attendu au plus 0,5 s, puis suppression quand même.
+    chemin = chemin_marqueur(panel, entree)
+    if chemin is None or not chemin.is_file():
         return
-    chemin = panel.tours / f"{sid}.json"
-    if not chemin.is_file():
-        return
-    debut = lire_debut_marqueur(chemin)
     try:
-        crediter_segment(panel, maintenant(), debut)
-    finally:
+        with Verrou(panel, VERROU_ATTENTE_FIN_SESSION_S):
+            supprimer(chemin)
+    except ErreurRoadmap:
         supprimer(chemin)
+
+
+HOOKS = {
+    "hook-debut": hook_debut,
+    "hook-fin": hook_fin,
+    "hook-attente": hook_attente,
+    "hook-reprise": hook_reprise,
+    "hook-fin-session": hook_fin_session,
+}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -819,6 +1026,11 @@ def cmd_etat(panel: Panel, args: argparse.Namespace) -> int:
         afficher(f"Étape active : {a['etape']} {a['titre'] or '(introuvable)'} (depuis {a['depuis']})")
     else:
         afficher(f"Étape active : dans un autre jeu ({a['jeu']}/{a['etape']})")
+    if etat["attente_utilisateur_depuis"]:
+        afficher(
+            f"Claude attend l'utilisateur depuis {etat['attente_utilisateur_depuis']} "
+            "(permission, question ou plan à approuver) : ce temps n'est pas compté."
+        )
     afficher(
         f"Estimé : {minutes_texte(etat['estime_total_min'])} au total, {minutes_texte(etat['estime_termine_min'])} terminé"
     )
@@ -1093,10 +1305,15 @@ def construire_parseur() -> argparse.ArgumentParser:
     s.add_argument("--source", choices=SOURCES, default="workflow")
     s.set_defaults(fonction=cmd_ajouter_temps)
 
-    s = sous.add_parser("hook-debut", help="hook UserPromptSubmit (JSON sur stdin)")
-    s.set_defaults(fonction=None, hook="debut")
-    s = sous.add_parser("hook-fin", help="hook Stop (JSON sur stdin)")
-    s.set_defaults(fonction=None, hook="fin")
+    for nom, aide in (
+        ("hook-debut", "hook UserPromptSubmit (JSON sur stdin)"),
+        ("hook-fin", "hook Stop (JSON sur stdin)"),
+        ("hook-attente", "hooks PermissionRequest, Notification, PreToolUse : l'utilisateur est attendu"),
+        ("hook-reprise", "hooks PostToolUse, PostToolUseFailure : fin de l'attente en cours"),
+        ("hook-fin-session", "hook SessionEnd : retire le marqueur du tour"),
+    ):
+        s = sous.add_parser(nom, help=aide)
+        s.set_defaults(fonction=None, hook=nom)
 
     s = sous.add_parser("calibration", help="ratio réel / estimé, tous jeux confondus")
     s.add_argument("--json", action="store_true", help="sortie JSON")
@@ -1128,15 +1345,11 @@ def configurer_sorties() -> None:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     # Hooks : aucune sortie, jamais d'échec, quel que soit l'état du disque ou des arguments.
-    if argv and argv[-1] in ("hook-debut", "hook-fin"):
+    if argv and argv[-1] in HOOKS:
         try:
             args = construire_parseur().parse_args(argv)
             panel = Panel(racine_par_defaut(args.racine))
-            if args.hook == "debut":
-                hook_debut(panel)
-            elif panel.tours.is_dir():
-                with Verrou(panel):
-                    hook_fin(panel)
+            HOOKS[args.hook](panel, lire_stdin_hook())
         except BaseException:  # noqa: BLE001 - un hook ne doit jamais faire échouer le tour de Claude
             pass
         return 0

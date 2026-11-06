@@ -1166,7 +1166,10 @@ const FICHIER_ROADMAP = 'ROADMAP.json';
 const STATUTS_ROADMAP = ['a_faire', 'en_cours', 'terminee', 'bloquee'];
 const ID_ETAPE = /^e\d{2,3}$/;
 const TAILLE_MAX_ROADMAP = 2 * 1024 * 1024;
-const TOUR_MAX_MS = 6 * 3600 * 1000; // au-delà, le marqueur de tour est périmé (session coupée)
+// Marqueur de tour périmé (session coupée), comme scripts/roadmap.py : plus de 6 h de TRAVAIL (attentes de
+// l'utilisateur retirées) ou plus de 48 h écoulées depuis son début.
+const TOUR_MAX_MS = 6 * 3600 * 1000;
+const MARQUEUR_MAX_MS = 48 * 3600 * 1000;
 const DELAI_ROADMAP = 500;
 
 let jeuRoadmap = '';
@@ -1377,10 +1380,55 @@ function lireActif(panel) {
   return { jeu: d.jeu.slice(0, 60), etape: d.etape, depuis: dateRm(d.depuis) };
 }
 
-// « Claude travaille » : un marqueur de tour de moins de 6 h (sinon périmé).
+// Temps de travail net (ms) de Claude sur [debut, fin] : la durée moins le chevauchement avec les attentes de
+// l'utilisateur (paires [début, fin] en ms ; attente en cours = [attenteDepuis, fin], 0 si aucune). Les attentes
+// qui se chevauchent sont fusionnées avant la mesure (jamais comptées deux fois). Même règle que le crédit de
+// scripts/roadmap.py ; jumelle de travailNetMs dans renderer/renderer.js (les deux sont vérifiées par l'autotest).
+function travailNetMs(debut, fin, attentes, attenteDepuis) {
+  if (!Number.isFinite(debut) || !Number.isFinite(fin) || fin <= debut) return 0;
+  const morceaux = [];
+  for (const a of Array.isArray(attentes) ? attentes : []) {
+    if (!Array.isArray(a) || !Number.isFinite(a[0]) || !Number.isFinite(a[1])) continue;
+    const d = Math.max(a[0], debut);
+    const f = Math.min(a[1], fin);
+    if (f > d) morceaux.push([d, f]);
+  }
+  if (Number.isFinite(attenteDepuis) && attenteDepuis > 0 && attenteDepuis < fin) morceaux.push([Math.max(attenteDepuis, debut), fin]);
+  morceaux.sort((x, y) => x[0] - y[0]);
+  let attente = 0;
+  let courant = null;
+  for (const m of morceaux) {
+    if (courant && m[0] <= courant[1]) courant[1] = Math.max(courant[1], m[1]);
+    else {
+      if (courant) attente += courant[1] - courant[0];
+      courant = [m[0], m[1]];
+    }
+  }
+  if (courant) attente += courant[1] - courant[0];
+  return Math.max(0, fin - debut - attente);
+}
+
+const ATTENTES_MAX = 500; // comme scripts/roadmap.py : au-delà, les attentes suivantes sont ignorées
+
+// Attentes fermées d'un marqueur de tour → paires [début, fin] en ms valides (fin ≥ début), au plus 500.
+function attentesMarqueur(d) {
+  const r = [];
+  for (const a of Array.isArray(d.attentes) ? d.attentes.slice(0, ATTENTES_MAX) : []) {
+    if (!a || typeof a !== 'object') continue;
+    const debut = dateRm(a.debut);
+    const fin = dateRm(a.fin);
+    if (debut !== null && fin !== null && fin >= debut) r.push([debut, fin]);
+  }
+  return r;
+}
+
+// « Claude travaille » : un marqueur de tour non périmé (moins de 6 h de travail, moins de 48 h écoulées). tour = le
+// tour au début le plus récent (le choix de la CLI sans session connue), qui sert aux compteurs en direct.
+// enAttente / attenteDepuis : CE tour attend l'utilisateur (permission, question, plan, dialogue MCP) ; l'attente
+// d'une autre session n'est pas affichée, puisque les compteurs continuent avec le tour suivi.
 function travailClaude(panel) {
   const dossier = path.join(panel, '.claude', 'roadmap-tours');
-  const r = { actif: false, depuis: 0, sessions: 0 };
+  const r = { actif: false, depuis: 0, sessions: 0, enAttente: false, attenteDepuis: 0, tour: null };
   let noms = [];
   try {
     noms = fs.readdirSync(dossier).filter((n) => n.toLowerCase().endsWith('.json')).slice(0, 50);
@@ -1390,15 +1438,25 @@ function travailClaude(panel) {
   const maintenant = Date.now();
   for (const n of noms) {
     const p = path.join(dossier, n);
-    const lu = lireJson(p, 64 * 1024);
-    let debut = lu.ok && lu.donnees && typeof lu.donnees === 'object' ? dateRm(lu.donnees.debut) : null;
+    const lu = lireJson(p, 256 * 1024);
+    const d = lu.ok && lu.donnees && typeof lu.donnees === 'object' && !Array.isArray(lu.donnees) ? lu.donnees : {};
+    let debut = dateRm(d.debut);
     if (debut === null) debut = dateFichier(p) || null;
     if (debut === null) continue;
     const age = maintenant - debut;
-    if (age < -60000 || age > TOUR_MAX_MS) continue; // horloge décalée ou marqueur périmé
+    if (age < -60000 || age > MARQUEUR_MAX_MS) continue; // horloge décalée ou marqueur périmé
+    let attenteDepuis = dateRm(d.attente_depuis);
+    if (attenteDepuis !== null && (attenteDepuis < debut || attenteDepuis > maintenant + 60000)) attenteDepuis = null;
+    const attentes = attentesMarqueur(d);
+    if (travailNetMs(debut, maintenant, attentes, attenteDepuis || 0) > TOUR_MAX_MS) continue; // plus de 6 h de travail
     r.actif = true;
     r.sessions += 1;
     r.depuis = r.depuis ? Math.min(r.depuis, debut) : debut;
+    if (!r.tour || debut > r.tour.debut) r.tour = { debut, attentes, attenteDepuis: attenteDepuis || 0 };
+  }
+  if (r.tour && r.tour.attenteDepuis) {
+    r.enAttente = true;
+    r.attenteDepuis = r.tour.attenteDepuis;
   }
   return r;
 }
@@ -1416,7 +1474,7 @@ function etatRoadmap() {
     resume: null,
     calibration: { ratio: null, jeux: 0 },
     actif: null,
-    travail: { actif: false, depuis: 0, sessions: 0 },
+    travail: { actif: false, depuis: 0, sessions: 0, enAttente: false, attenteDepuis: 0, tour: null },
   };
   if (!panel) return r;
   r.travail = travailClaude(panel);
@@ -1660,7 +1718,7 @@ function enregistrerIpc() {
 // ---------- Autotest (CI) ----------
 // Lance l'app empaquetée, vérifie node-pty dans Electron et le rendu xterm, écrit un rapport, quitte.
 
-const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null, roadmap: null };
+const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null, roadmap: null, attentes: null };
 
 // Schéma carte:// : vis-network local servi, chemins hors des dossiers refusés.
 async function essaiCarte() {
@@ -1748,6 +1806,76 @@ function essaiRoadmap() {
     proche(resVide.resteAjusteMin, 0) &&
     cyclique.avertissements.some((t) => t.includes('boucle'));
   return { ok, pourcentage: res.pourcentage, ratioA, ratio, resteAjusteMin: res.resteAjusteMin, pret, avertissementsCycle: cyclique.avertissements };
+}
+
+// Cas de référence du temps net (attentes de l'utilisateur exclues), en secondes depuis T : segment [0, 600].
+// Mêmes cas et mêmes résultats (calculés à la main) que CAS_ATTENTES dans renderer/renderer.js.
+const CAS_ATTENTES = [
+  { nom: 'sans attente', attentes: [], enCours: 0, attendu: 600 },
+  { nom: 'une attente dedans', attentes: [[100, 160]], enCours: 0, attendu: 540 }, // 600 − 60
+  { nom: 'attente avant le segment', attentes: [[-200, -50]], enCours: 0, attendu: 600 },
+  { nom: 'chevauche le début', attentes: [[-100, 50]], enCours: 0, attendu: 550 }, // seul [0, 50] compte
+  { nom: 'chevauche la fin', attentes: [[550, 700]], enCours: 0, attendu: 550 }, // seul [550, 600] compte
+  { nom: 'deux attentes qui se chevauchent', attentes: [[100, 200], [150, 300]], enCours: 0, attendu: 400 }, // [100, 300]
+  { nom: 'attente en cours', attentes: [], enCours: 500, attendu: 500 }, // [500, 600]
+  { nom: 'en cours + fermée qui la chevauche', attentes: [[450, 520]], enCours: 500, attendu: 450 }, // [450, 600]
+  { nom: 'tout le segment en attente', attentes: [[-10, 610]], enCours: 0, attendu: 0 },
+  { nom: 'paires invalides ignorées', attentes: [[null, 5], 'x', [300, Number.NaN]], enCours: 0, attendu: 600 },
+];
+
+// Roadmap : temps net du travail de Claude (cas de référence) et lecture des marqueurs de tour par travailClaude
+// (dossier temporaire : tour récent avec attentes, tour plus ancien, marqueur périmé, fichier illisible ancien).
+function essaiAttentes() {
+  const T = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const s = (x) => (Number.isFinite(x) ? T + x * 1000 : x);
+  const cas = CAS_ATTENTES.map((c) => {
+    const obtenu = travailNetMs(T, T + 600000, c.attentes.map((a) => (Array.isArray(a) ? a.map(s) : a)), c.enCours ? s(c.enCours) : 0) / 1000;
+    return { nom: c.nom, attendu: c.attendu, obtenu, ok: obtenu === c.attendu };
+  });
+  const bornes = travailNetMs(T, T, [], 0) === 0 && travailNetMs(T, T - 1000, [], 0) === 0;
+
+  const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'rdp-tours-'));
+  let lecture = { ok: false };
+  try {
+    const tours = path.join(racine, '.claude', 'roadmap-tours');
+    fs.mkdirSync(tours, { recursive: true });
+    const ref = Math.floor(Date.now() / 1000) * 1000;
+    const il = (sec) => new Date(ref - sec * 1000).toISOString();
+    const ecrire = (nom, contenu) => fs.writeFileSync(path.join(tours, nom), typeof contenu === 'string' ? contenu : JSON.stringify(contenu), 'utf8');
+    ecrire('recent.json', {
+      debut: il(600),
+      attentes: [{ debut: il(500), fin: il(440) }, { debut: 'x' }, 'n\'importe quoi', { debut: il(300), fin: il(310) }],
+      attente_depuis: il(100),
+    });
+    ecrire('ancien.json', { debut: il(1200), attente_depuis: il(1150) }); // attend aussi, mais n'est pas le tour suivi
+    ecrire('perime.json', { debut: il(7 * 3600) }); // 7 h de travail
+    ecrire('nuit.json', { debut: il(7 * 3600), attentes: [{ debut: il(7 * 3600 - 60), fin: il(1800) }] }); // 6 h 29 d'attente : frais
+    ecrire('trop-vieux.json', { debut: il(49 * 3600), attente_depuis: il(49 * 3600 - 60) }); // plus de 48 h
+    ecrire('illisible.json', '{oups');
+    const vieux = (ref - 8 * 3600 * 1000) / 1000;
+    fs.utimesSync(path.join(tours, 'illisible.json'), vieux, vieux);
+    const t = travailClaude(racine);
+    const tour = t.tour || { debut: 0, attentes: [], attenteDepuis: 0 };
+    const net = travailNetMs(tour.debut, ref, tour.attentes, tour.attenteDepuis) / 1000;
+    lecture = {
+      ok:
+        t.actif === true &&
+        t.sessions === 3 &&
+        t.depuis === ref - 7 * 3600 * 1000 &&
+        t.enAttente === true &&
+        t.attenteDepuis === ref - 100000 &&
+        tour.debut === ref - 600000 &&
+        tour.attentes.length === 1 && // la paire à l'envers (fin avant début) et les déchets sont ignorés
+        net === 440, // 600 − 60 (attente fermée) − 100 (attente en cours)
+      sessions: t.sessions,
+      enAttente: t.enAttente,
+      attentes: tour.attentes.length,
+      net,
+    };
+  } finally {
+    fs.rmSync(racine, { recursive: true, force: true });
+  }
+  return { ok: cas.every((c) => c.ok) && bornes && lecture.ok, cas: cas.filter((c) => !c.ok), bornes, lecture };
 }
 
 // Lance une commande dans un pty ; resout à la sortie ou après le délai.
@@ -1844,11 +1972,16 @@ async function etapesAutotest() {
   } catch (e) {
     rapportAutotest.import = { ok: false, erreur: e.message };
   }
-  // 6. Roadmap : calcul du résumé.
+  // 6. Roadmap : calcul du résumé, temps net de Claude (attentes de l'utilisateur exclues).
   try {
     rapportAutotest.roadmap = essaiRoadmap();
   } catch (e) {
     rapportAutotest.roadmap = { ok: false, erreur: e.message };
+  }
+  try {
+    rapportAutotest.attentes = essaiAttentes();
+  } catch (e) {
+    rapportAutotest.attentes = { ok: false, erreur: e.message };
   }
   // 7. Rendu de l'interface.
   rapportAutotest.rendu = await rendu;
@@ -1861,8 +1994,10 @@ async function etapesAutotest() {
     rapportAutotest.carte.ok &&
     rapportAutotest.import.ok &&
     rapportAutotest.roadmap.ok &&
+    rapportAutotest.attentes.ok &&
     r.import &&
     r.roadmap &&
+    r.attentes &&
     r.xterm && r.fit && r.liens && r.css && r.ecriture && r.styles &&
     Array.isArray(r.erreurs) && r.erreurs.length === 0,
   );

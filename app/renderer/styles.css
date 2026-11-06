@@ -922,6 +922,11 @@ input:focus-visible {
 .rm-travail .rm-commencer {
   margin-left: auto;
 }
+/* Claude attend une réponse de l'utilisateur (permission, question, plan) : temps non compté. */
+.rm-attend {
+  color: var(--orange);
+  font-weight: 600;
+}
 
 /* Incohérences */
 .rm-avertissements {

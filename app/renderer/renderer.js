@@ -640,28 +640,82 @@ function etapeAMettreEnAvant(e) {
   return null;
 }
 
+// Temps de travail net (ms) de Claude sur [debut, fin] : la durée moins le chevauchement avec les attentes de
+// l'utilisateur (paires [début, fin] en ms ; attente en cours = [attenteDepuis, fin], 0 si aucune), attentes
+// fusionnées avant la mesure. Fonction pure (pas de DOM) : même règle que le crédit de scripts/roadmap.py,
+// jumelle de travailNetMs dans main.js ; vérifiée par l'autotest (CAS_ATTENTES).
+function travailNetMs(debut, fin, attentes, attenteDepuis) {
+  if (!Number.isFinite(debut) || !Number.isFinite(fin) || fin <= debut) return 0;
+  const morceaux = [];
+  for (const a of Array.isArray(attentes) ? attentes : []) {
+    if (!Array.isArray(a) || !Number.isFinite(a[0]) || !Number.isFinite(a[1])) continue;
+    const d = Math.max(a[0], debut);
+    const f = Math.min(a[1], fin);
+    if (f > d) morceaux.push([d, f]);
+  }
+  if (Number.isFinite(attenteDepuis) && attenteDepuis > 0 && attenteDepuis < fin) morceaux.push([Math.max(attenteDepuis, debut), fin]);
+  morceaux.sort((x, y) => x[0] - y[0]);
+  let attente = 0;
+  let courant = null;
+  for (const m of morceaux) {
+    if (courant && m[0] <= courant[1]) courant[1] = Math.max(courant[1], m[1]);
+    else {
+      if (courant) attente += courant[1] - courant[0];
+      courant = [m[0], m[1]];
+    }
+  }
+  if (courant) attente += courant[1] - courant[0];
+  return Math.max(0, fin - debut - attente);
+}
+
 // Réel « en direct » d'une étape : mesuré + tour de Claude en cours si elle est active, compté comme le hook
-// de fin de tour (scripts/roadmap.py) : depuis max(début du tour, activation de l'étape).
+// de fin de tour (scripts/roadmap.py) : depuis max(début du tour, activation de l'étape), moins les attentes de
+// l'utilisateur (permission, question, plan) ; pendant une attente, les compteurs s'arrêtent.
 function estActive(e, etape) {
   return Boolean(e.actif && e.actif.jeu === e.jeu && e.actif.etape === etape.id);
 }
-function debutCompte(e) {
-  return Math.max(e.travail.depuis || 0, (e.actif && e.actif.depuis) || 0);
+function tourEnCours(e) {
+  const t = e.travail && e.travail.actif ? e.travail.tour : null;
+  return t && Number.isFinite(t.debut) && t.debut > 0 ? t : null;
+}
+// Temps net du tour en cours depuis `debut` (ms) jusqu'à maintenant.
+function netDuTour(e, debut) {
+  const t = tourEnCours(e);
+  return t ? travailNetMs(debut, Date.now(), t.attentes, t.attenteDepuis) : 0;
 }
 function reelEnDirect(e, etape) {
   const base = etape.reelS || 0;
-  if (estActive(e, etape) && e.travail && e.travail.actif) return base + Math.max(0, Date.now() - debutCompte(e)) / 1000;
-  return base;
+  const t = tourEnCours(e);
+  if (!t || !estActive(e, etape)) return base;
+  return base + netDuTour(e, Math.max(t.debut, (e.actif && e.actif.depuis) || 0)) / 1000;
 }
+const travailDuTour = (e) => {
+  const t = tourEnCours(e);
+  return t ? netDuTour(e, t.debut) : 0;
+};
 
-// Zones mises à jour chaque seconde (chronomètres) sans tout reconstruire.
+// Zones mises à jour chaque seconde (chronomètres) sans tout reconstruire : data-direct = reel (étape active),
+// travail (chrono du tour, attentes exclues) ou attente (durée de l'attente en cours).
 function marquerDirect(n, e, etape) {
-  if (estActive(e, etape) && e.travail && e.travail.actif) {
+  if (estActive(e, etape) && tourEnCours(e)) {
     n.dataset.direct = 'reel';
-    n.dataset.base = String(etape.reelS || 0);
-    n.dataset.depuis = String(debutCompte(e));
+    n.dataset.etape = etape.id;
   }
   return n;
+}
+function chronoDirect(e) {
+  const attente = e.travail.enAttente && e.travail.attenteDepuis > 0;
+  const c = el('span', 'rm-chrono', chrono(attente ? Date.now() - e.travail.attenteDepuis : travailDuTour(e)));
+  c.dataset.direct = attente ? 'attente' : 'travail';
+  return c;
+}
+// « Claude travaille » (point vert) ou « Claude attend ta réponse » (point orange, durée de l'attente).
+function etatClaude(e) {
+  const attente = e.travail.enAttente && e.travail.attenteDepuis > 0;
+  const point = el('span', `point ${attente ? 'orange' : 'vert'} attente`);
+  const texte = el('span', attente ? 'rm-attend' : '', attente ? 'Claude attend ta réponse' : 'Claude travaille');
+  if (attente) texte.title = 'Permission, question ou plan à valider : ce temps n\'est pas compté.';
+  return [point, texte, chronoDirect(e)];
 }
 
 function majChronos() {
@@ -673,10 +727,14 @@ function majChronos() {
     roadmapUi.minuterie = null;
   }
   if (!vivant) return;
+  const etapes = (e.roadmap && e.roadmap.etapes) || [];
   for (const n of document.querySelectorAll('#vue-roadmap [data-direct]')) {
-    const depuis = Number(n.dataset.depuis) || 0;
-    if (n.dataset.direct === 'chrono') n.textContent = chrono(Date.now() - depuis);
-    else n.textContent = duree((Number(n.dataset.base) || 0) + Math.max(0, Date.now() - depuis) / 1000);
+    if (n.dataset.direct === 'attente') n.textContent = chrono(Date.now() - (e.travail.attenteDepuis || Date.now()));
+    else if (n.dataset.direct === 'travail') n.textContent = chrono(travailDuTour(e));
+    else {
+      const etape = etapes.find((x) => x.id === n.dataset.etape);
+      if (etape) n.textContent = duree(reelEnDirect(e, etape));
+    }
   }
 }
 
@@ -816,12 +874,8 @@ function enteteRoadmap(e) {
   if (e.actif && !actifIci) {
     bloc.append(el('p', 'rm-note', `Étape active dans ${e.actif.jeu} (${e.actif.etape}) : le temps de Claude est compté là-bas.`));
   } else if (!e.actif && e.travail.actif) {
-    const n = el('p', 'rm-note', null, el('span', 'point vert attente'));
-    n.append(document.createTextNode(' Claude travaille depuis '));
-    const c = el('span', 'rm-chrono', chrono(Date.now() - e.travail.depuis));
-    c.dataset.direct = 'chrono';
-    c.dataset.depuis = String(e.travail.depuis);
-    n.append(c, document.createTextNode(' : aucune étape active, ce temps n\'est compté dans aucune roadmap.'));
+    const n = el('p', 'rm-note', null, ...etatClaude(e));
+    n.append(document.createTextNode(' : aucune étape active, ce temps n\'est compté dans aucune roadmap.'));
     bloc.append(n);
   }
   return bloc;
@@ -852,11 +906,7 @@ function carteEnAvant(e) {
 
   const etatTravail = el('div', 'rm-travail');
   if (mode === 'active' && e.travail.actif) {
-    etatTravail.append(el('span', 'point vert attente'), el('span', '', 'Claude travaille'));
-    const c = el('span', 'rm-chrono', chrono(Date.now() - e.travail.depuis));
-    c.dataset.direct = 'chrono';
-    c.dataset.depuis = String(e.travail.depuis);
-    etatTravail.append(c);
+    etatTravail.append(...etatClaude(e));
     if (e.travail.sessions > 1) etatTravail.append(el('span', 'rm-discret', `${e.travail.sessions} sessions`));
   } else if (mode === 'active') {
     etatTravail.append(el('span', 'point gris'), el('span', '', 'En attente de Claude : le temps se compte pendant ses tours.'));
@@ -1458,6 +1508,32 @@ document.addEventListener(
 
 // ---------- Autotest (CI) ----------
 
+// Cas de référence du temps net (attentes de l'utilisateur exclues), en secondes depuis T : segment [0, 600].
+// Copie de CAS_ATTENTES de main.js (mêmes résultats calculés à la main) : les deux jumelles sont vérifiées.
+const CAS_ATTENTES = [
+  { nom: 'sans attente', attentes: [], enCours: 0, attendu: 600 },
+  { nom: 'une attente dedans', attentes: [[100, 160]], enCours: 0, attendu: 540 },
+  { nom: 'attente avant le segment', attentes: [[-200, -50]], enCours: 0, attendu: 600 },
+  { nom: 'chevauche le début', attentes: [[-100, 50]], enCours: 0, attendu: 550 },
+  { nom: 'chevauche la fin', attentes: [[550, 700]], enCours: 0, attendu: 550 },
+  { nom: 'deux attentes qui se chevauchent', attentes: [[100, 200], [150, 300]], enCours: 0, attendu: 400 },
+  { nom: 'attente en cours', attentes: [], enCours: 500, attendu: 500 },
+  { nom: 'en cours + fermée qui la chevauche', attentes: [[450, 520]], enCours: 500, attendu: 450 },
+  { nom: 'tout le segment en attente', attentes: [[-10, 610]], enCours: 0, attendu: 0 },
+  { nom: 'paires invalides ignorées', attentes: [[null, 5], 'x', [300, Number.NaN]], enCours: 0, attendu: 600 },
+];
+
+function essaiAttentes() {
+  const T = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const s = (x) => (Number.isFinite(x) ? T + x * 1000 : x);
+  const rates = CAS_ATTENTES.filter((c) => {
+    const obtenu = travailNetMs(T, T + 600000, c.attentes.map((a) => (Array.isArray(a) ? a.map(s) : a)), c.enCours ? s(c.enCours) : 0) / 1000;
+    return obtenu !== c.attendu;
+  });
+  for (const c of rates) erreursPage.push(`attentes : cas « ${c.nom} » faux`);
+  return rates.length === 0 && travailNetMs(T, T, [], 0) === 0 && travailNetMs(T, T - 1000, [], 0) === 0;
+}
+
 async function autotest() {
   const r = {
     xterm: typeof window.Terminal === 'function',
@@ -1471,6 +1547,7 @@ async function autotest() {
     carte: false,
     import: false,
     roadmap: false,
+    attentes: false,
     erreurs: erreursPage,
   };
   try {
@@ -1488,6 +1565,8 @@ async function autotest() {
       duree(4500) === '1 h 15' &&
       duree(7200) === '2 h' &&
       chrono(3723000) === '1:02:03';
+    // Temps net de Claude : attentes de l'utilisateur exclues (mêmes cas que main.js).
+    r.attentes = essaiAttentes();
     if (term) {
       ajuster();
       await new Promise((ok) => term.write('autotest-xterm é\r\n', ok));
