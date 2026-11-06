@@ -1,0 +1,373 @@
+{
+  "format": 1,
+  "jeu": "StealDino",
+  "objectif": "Reprendre dans le panel le jeu publié StealDino et publier une version 1 stable, sécurisée côté serveur, avec sauvegarde fiable et jouable sur PC et mobile ; son contenu sera fixé avec l'utilisateur après l'import (étape e07).",
+  "creee_le": "2026-11-06",
+  "maj_le": "2026-11-06T16:01:12Z",
+  "phases": [
+    {
+      "id": "p1",
+      "titre": "Import dans le panel",
+      "description": "Terminer /importer-jeu : audit, Script Sync en Keep Studio, place sauvegardée, NOTES.md."
+    },
+    {
+      "id": "p2",
+      "titre": "Plan de la v1",
+      "description": "Carte du code et roadmap complétée avec les intentions de l'utilisateur."
+    },
+    {
+      "id": "p3",
+      "titre": "Fiabilité",
+      "description": "Sécurité serveur, sauvegarde, qualité du code, performance."
+    },
+    {
+      "id": "p4",
+      "titre": "Finition",
+      "description": "Interface propre et jouable sur mobile."
+    },
+    {
+      "id": "p5",
+      "titre": "Publication",
+      "description": "Test multijoueur et publication de la v1."
+    }
+  ],
+  "etapes": [
+    {
+      "id": "e01",
+      "phase": "p1",
+      "titre": "Ouvrir le jeu publié et auditer la place",
+      "description": "Ouvrir placeId 109294546400431 dans Studio, auditer par le MCP avant toute liaison : scripts, attributs et tags, noms invalides, scripts hors des services synchronisables, liaisons Script Sync ou Rojo existantes.",
+      "criteres": [
+        "rapport d'audit (search_game_tree, execute_luau) : nombre de scripts par service, noms invalides, risques de la liaison",
+        "aucune modification de la place pendant l'audit"
+      ],
+      "skills": [
+        "importer-jeu"
+      ],
+      "dependances": [],
+      "statut": "a_faire",
+      "estimation_min": 30,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Reprend /importer-jeu, resté à « Import : en cours » depuis le 2026-10-30."
+    },
+    {
+      "id": "e02",
+      "phase": "p1",
+      "titre": "Lier Script Sync en Keep Studio",
+      "description": "Liaison des services qui contiennent des scripts vers jeux/StealDino/, toujours Keep Studio.",
+      "criteres": [
+        "GetStatus : services liés en SyncedAsRoot",
+        "autant de scripts sur le disque que dans Studio, sources identiques"
+      ],
+      "skills": [
+        "importer-jeu"
+      ],
+      "dependances": [
+        "e01"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 30,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e03",
+      "phase": "p1",
+      "titre": "Sauvegarder la place dans StealDino.rbxlx",
+      "description": "Étape manuelle : File > Save to File vers jeux/StealDino/StealDino.rbxlx, seule copie de ce qui n'est pas du script.",
+      "criteres": [
+        "jeux/StealDino/StealDino.rbxlx présent et ouvrable"
+      ],
+      "dependances": [
+        "e02"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 10,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Manuel (utilisateur) ; Claude vérifie le fichier."
+    },
+    {
+      "id": "e04",
+      "phase": "p1",
+      "titre": "Playtest de référence après import",
+      "description": "État du jeu tel qu'importé, sans rien corriger.",
+      "criteres": [
+        "playtest de 2 min, console relue : erreurs et warnings existants listés dans NOTES.md",
+        "captures de la vue de départ"
+      ],
+      "dependances": [
+        "e02"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 20,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e05",
+      "phase": "p1",
+      "titre": "Écrire NOTES.md",
+      "description": "Concept, boucle de jeu, systèmes et leur état, intentions de l'utilisateur, décisions, TODO ; retire « Import : en cours ».",
+      "criteres": [
+        "NOTES.md sans « Import : en cours », table des systèmes complète",
+        "intentions de la v1 relues et validées par l'utilisateur"
+      ],
+      "skills": [
+        "importer-jeu"
+      ],
+      "dependances": [
+        "e03",
+        "e04"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 30,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e06",
+      "phase": "p2",
+      "titre": "Carte du code",
+      "description": "Graphify du code importé : modules centraux, remotes, DataStores.",
+      "criteres": [
+        "graphify-out/GRAPH_REPORT.md généré",
+        "liste des remotes et des DataStores notée dans NOTES.md"
+      ],
+      "skills": [
+        "graphify"
+      ],
+      "dependances": [
+        "e02"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 30,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e07",
+      "phase": "p2",
+      "titre": "Réviser la roadmap avec l'utilisateur",
+      "description": "Ajouter les étapes de contenu de la v1 d'après les intentions de NOTES.md, réviser les étapes standard et leurs estimations.",
+      "criteres": [
+        "python scripts/roadmap.py valider StealDino : roadmap valide",
+        "accord de l'utilisateur sur la liste des étapes"
+      ],
+      "skills": [
+        "roadmap"
+      ],
+      "dependances": [
+        "e05",
+        "e06"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 30,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e08",
+      "phase": "p3",
+      "titre": "Sécuriser les remotes",
+      "description": "Audit de chaque RemoteEvent et RemoteFunction : validation des types, des distances, des cooldowns et de l'argent côté serveur.",
+      "criteres": [
+        "chaque remote validé côté serveur, tableau dans NOTES.md",
+        "messages hostiles (NaN, mauvais type, rafale) refusés en playtest via execute_luau"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e07"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e09",
+      "phase": "p3",
+      "titre": "Sauvegarde fiable des données",
+      "description": "DataStore avec verrou de session, autosave, BindToClose, schéma versionné et migration des données des joueurs actuels.",
+      "criteres": [
+        "profil sauvé et relu après relance en playtest",
+        "aucune perte des données existantes (migration testée sur une copie)"
+      ],
+      "skills": [
+        "roblox-dev:roblox-datastores"
+      ],
+      "dependances": [
+        "e07"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e10",
+      "phase": "p3",
+      "titre": "Code au standard du panel",
+      "description": "--!strict sur les scripts du jeu, Selene et StyLua sans erreur.",
+      "criteres": [
+        "selene et stylua --check sans erreur ni warning sur jeux/StealDino",
+        "playtest sans régression, console propre"
+      ],
+      "skills": [
+        "roblox-dev:luau-strict-typing"
+      ],
+      "dependances": [
+        "e07"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e11",
+      "phase": "p3",
+      "titre": "Performance et mémoire",
+      "description": "Boucles, connexions et instances : pas de fuite.",
+      "criteres": [
+        "mémoire Lua et compte de connexions stables sur 10 min de playtest",
+        "aucune boucle par image inutile"
+      ],
+      "skills": [
+        "roblox-dev:roblox-performance"
+      ],
+      "dependances": [
+        "e08",
+        "e09"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e12",
+      "phase": "p4",
+      "titre": "Interface propre",
+      "description": "Audit et mise au propre des écrans existants avec le kit UI.",
+      "criteres": [
+        "screen_capture de chaque écran sur PC : rien de coupé, contraste correct"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e07"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e13",
+      "phase": "p4",
+      "titre": "Mobile",
+      "description": "Écrans et contrôles sur téléphone et tablette.",
+      "criteres": [
+        "screen_capture en simulation téléphone : rien de coupé, boutons ≥ 44 px",
+        "contrôles tactiles non masqués"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e12"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e14",
+      "phase": "p5",
+      "titre": "Test multijoueur",
+      "description": "Serveur local à 2 clients ou plus : interactions entre joueurs, départs, sauvegarde.",
+      "criteres": [
+        "playtest multi-clients sans erreur, console de chaque client relue",
+        "données de chaque joueur sauvées à son départ"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e10",
+        "e11",
+        "e13"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07."
+    },
+    {
+      "id": "e15",
+      "phase": "p5",
+      "titre": "Publication de la v1",
+      "description": "Checklist : page du jeu, icône, questionnaire de maturité, réglages d'accès, puis publication sur accord.",
+      "criteres": [
+        "checklist de publication cochée dans NOTES.md",
+        "version publiée jouée sur le client publié par l'utilisateur"
+      ],
+      "dependances": [
+        "e14"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 45,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Étape standard d'un jeu Roblox publiable : NOTES.md ne dit encore rien des intentions, à revoir en e07. Publication seulement après l'accord de l'utilisateur."
+    }
+  ]
+}

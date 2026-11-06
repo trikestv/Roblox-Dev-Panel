@@ -1,0 +1,1675 @@
+{
+  "format": 1,
+  "jeu": "OrbitAbyssTD",
+  "objectif": "Version 1 publique d'OrbitAbyssTD : tower defense coop 1 à 4 joueurs en 3 mondes (Espace, Terre, Eau) de 4 sous-maps et 19 tours chacun, équilibrage validé par le simulateur, progression sauvegardée par monde, boutique en pièces et en Robux, jouable sur PC et mobile ; cosmétiques et quêtes hors v1 (étape 14).",
+  "creee_le": "2026-11-06",
+  "maj_le": "2026-11-06T16:00:44Z",
+  "phases": [
+    {
+      "id": "p1",
+      "titre": "Fondations",
+      "description": "Setup, architecture validée, publication privée et étape 3 : noyau, serveur et client d'une partie sans tour sur Station Orbitale."
+    },
+    {
+      "id": "p2",
+      "titre": "Combat et économie",
+      "description": "Étapes 4 et 5 : placement, ciblage, amélioration, revente, caméras, porte 1, économie, HUD et écran de fin."
+    },
+    {
+      "id": "p3",
+      "titre": "Espace complet",
+      "description": "Étapes 6a, 6b et 7 : effets, boss, mécaniques, 57 tours et 12 sous-maps en données, simulateur, DA d'Espace et porte 2."
+    },
+    {
+      "id": "p4",
+      "titre": "Méta et monétisation",
+      "description": "Étapes 8a à 8c : profil par monde, hub, sélecteur, Deck, boutique, achats Robux et passes."
+    },
+    {
+      "id": "p5",
+      "titre": "Coop, Terre et Eau",
+      "description": "Étapes 9a, 9b et 10 : coop 1 à 4 joueurs, matchmaking et téléport, art de Terre et d'Eau, passe 3 d'équilibrage."
+    },
+    {
+      "id": "p6",
+      "titre": "Finition et sortie",
+      "description": "Étapes 11 à 13 : tutoriel, mobile, performance, revues, sortie publique."
+    }
+  ],
+  "etapes": [
+    {
+      "id": "e01",
+      "phase": "p1",
+      "titre": "Setup du jeu (étape 1)",
+      "description": "MCP Studio et Blender connectés, structure Script Sync, kits copiés, CLAUDE.md du jeu avec les règles permanentes, toolchain Lune/Rojo/luau-lsp.",
+      "criteres": [
+        "playtest : « serveur prêt » et « client prêt », console sans erreur ni warning",
+        "Script Sync lié sur ServerScriptService, ReplicatedStorage et StarterPlayerScripts"
+      ],
+      "skills": [
+        "nouveau-jeu",
+        "verifier-setup"
+      ],
+      "dependances": [],
+      "statut": "terminee",
+      "estimation_min": 60,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-01T20:11:41Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit 674cc68."
+    },
+    {
+      "id": "e02",
+      "phase": "p1",
+      "titre": "Audit du cahier des charges (étape 2)",
+      "description": "125 constats sur l'économie, les lacunes, la monétisation et la conception, archivés dans docs/audit/.",
+      "criteres": [
+        "docs/audit/audit_index.md, audit.json et CORRECTIONS.md présents",
+        "28 écarts acceptés par l'utilisateur (Q1)"
+      ],
+      "dependances": [
+        "e01"
+      ],
+      "statut": "terminee",
+      "estimation_min": 120,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-01T20:11:41Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit 674cc68."
+    },
+    {
+      "id": "e03",
+      "phase": "p1",
+      "titre": "Architecture, schéma des configs et banc (étape 2)",
+      "description": "docs/ARCHITECTURE.md, SCHEMA_CONFIGS.md, DECISIONS.md, banc de validation et prototype du moteur dans tools/banc/ ; OK de l'utilisateur sur Q1 à Q4.",
+      "criteres": [
+        "tools/banc/lancer.luau : 0 erreur, 0 alerte, 108 mutations refusées",
+        "OK écrit de l'utilisateur noté dans NOTES.md"
+      ],
+      "dependances": [
+        "e02"
+      ],
+      "statut": "terminee",
+      "estimation_min": 120,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-01T20:11:41Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit 674cc68."
+    },
+    {
+      "id": "e04",
+      "phase": "p1",
+      "titre": "Publication privée sous le groupe (étape 1b)",
+      "description": "Jeu publié en privé sous Trikes_dev, API Services activé, PlaceId et UniverseId notés, Script Sync relié après publication.",
+      "criteres": [
+        "lecture DataStore vérifiée par execute_luau",
+        "3 services en SyncedAsRoot après la publication"
+      ],
+      "dependances": [
+        "e01"
+      ],
+      "statut": "terminee",
+      "estimation_min": 30,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38. Le spike de téléport à 2 comptes reste à faire (e17)."
+    },
+    {
+      "id": "e05",
+      "phase": "p1",
+      "titre": "Données et outillage (étape 3)",
+      "description": "Noyau/Types, Config prototype (Station Orbitale), Validation A à J, Invariants, valider_config et suites Lune.",
+      "criteres": [
+        "lune run jeux/OrbitAbyssTD/tools/tests/lancer.luau : toutes les suites vertes",
+        "valider_config : 0 erreur"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing",
+        "roblox-dev:luau-strict-typing"
+      ],
+      "dependances": [
+        "e03"
+      ],
+      "statut": "terminee",
+      "estimation_min": 120,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38."
+    },
+    {
+      "id": "e06",
+      "phase": "p1",
+      "titre": "Noyau de simulation (étape 3)",
+      "description": "Partie, Vagues, Ennemis, Dégâts, Mouvement, Chemin, Rng, Journal : pas fixe, horloge simulée, armure et bouclier, Partie à N joueurs.",
+      "criteres": [
+        "tools/tests/noyau/etape3.luau joue Station Orbitale sans tour : 6 + v corps, fuites, défaite attendue",
+        "purete.luau vert"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e05"
+      ],
+      "statut": "terminee",
+      "estimation_min": 120,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38."
+    },
+    {
+      "id": "e07",
+      "phase": "p1",
+      "titre": "Couche serveur (étape 3)",
+      "description": "Protocole en buffer, Mode, Environnement, Diffusion 10/4/1 Hz, pipeline d'Intentions avec seaux, hôte de Partie, DebugStudio, Main.server.",
+      "criteres": [
+        "tests protocole/ et serveur/ verts sous Lune",
+        "15 messages hostiles ignorés pour leur raison en playtest"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e06"
+      ],
+      "statut": "terminee",
+      "estimation_min": 120,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38."
+    },
+    {
+      "id": "e08",
+      "phase": "p1",
+      "titre": "Couche client (étape 3)",
+      "description": "ModePartie, Intentions client, Miroir, Horloge, BoucleEnnemis, pool et silhouettes, écran de chargement.",
+      "criteres": [
+        "tests client/ verts (miroir ×1 ×2 ×3, latence, pertes, gel)",
+        "capture de l'écran de chargement et des ennemis en Play"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e07"
+      ],
+      "statut": "terminee",
+      "estimation_min": 120,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38."
+    },
+    {
+      "id": "e09",
+      "phase": "p1",
+      "titre": "Réglages de place §8.1 dans la session Studio",
+      "description": "StreamingEnabled faux, LightingStyle Realistic, PrioritizeLightingQuality, ScreenOrientation LandscapeSensor, écrits par execute_luau en Edit.",
+      "criteres": [
+        "valeurs relues par execute_luau",
+        "StreamingEnabled faux en Play"
+      ],
+      "dependances": [
+        "e04"
+      ],
+      "statut": "terminee",
+      "estimation_min": 15,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38. Le fichier .rbxlx ne les contient qu'après File > Save to File (e16)."
+    },
+    {
+      "id": "e10",
+      "phase": "p1",
+      "titre": "Empreinte Lune = Studio et playtest d'intégration (étape 3)",
+      "description": "Rejeu identique sous Lune et en Studio (graines 1, 7, 42 et partie réellement hébergée), cinq playtests console relue.",
+      "criteres": [
+        "DebugPartie:Invoke(\"rejouer\", graine) = rejeu.luau sur 3 graines",
+        "5 playtests à 0 erreur et 0 warning du jeu, captures du rendu"
+      ],
+      "dependances": [
+        "e08",
+        "e09"
+      ],
+      "statut": "terminee",
+      "estimation_min": 90,
+      "reel_s": null,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": "2026-11-03T20:41:05Z",
+      "notes": "Terminée avant le suivi du temps : non mesuré. Commit fa03c38."
+    },
+    {
+      "id": "e11",
+      "phase": "p1",
+      "titre": "Corriger noyau et config : RNG-1, K-1, S0-1, NOTES-1",
+      "description": "Constats de docs/CONSTATS_ETAPE3.md : flux RNG séparés dès le premier tirage, k figé par vague, liste BOUCHONS de Validation, lignes Noyau et Stats de NOTES.md.",
+      "criteres": [
+        "rng.luau contrôle le premier tirage entre deux vagues et passe",
+        "test au minuteur ajouté dans tools/tests/noyau/vagues.luau et vert",
+        "nouvelles empreintes : rejeu.luau = DebugPartie:Invoke(\"rejouer\") en playtest, reportées dans NOTES.md"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e10"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 45,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e12",
+      "phase": "p1",
+      "titre": "Corriger la fin de partie : RES-01, RBX-1, RES-02",
+      "description": "Vitesse figée après FIN, gel vrai en phase finie dans HORLOGE et instantané, FIN renvoyée à un arrivant tardif.",
+      "criteres": [
+        "cas à deux joueurs dans tools/tests/client/miroir.luau (départ du plus lent après FIN, arrivée après FIN) vert",
+        "playtest : fin de partie sans reprise des ennemis, console propre"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e11"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e13",
+      "phase": "p1",
+      "titre": "Corriger le client : RBX-2, RES-03",
+      "description": "Intentions branchées avant l'attente des assets (RetourHub part), attente de l'attribut Mode bornée à 30 s avec message d'échec.",
+      "criteres": [
+        "client/coquille.luau : envoyes[1] == \"RetourHub\" et cas configQuiLeve verts",
+        "playtest normal sans régression, console propre"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e10"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 40,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e14",
+      "phase": "p1",
+      "titre": "Corriger le réseau : RES-04, RES-05",
+      "description": "Snapshot complet (cible des tours, unités bloquées, corps du Miroir) et remotes S→C gardés par un handler qui compte sensInterdit.",
+      "criteres": [
+        "tests protocole/ et client/ verts avec les nouveaux champs",
+        "playtest : FireServer en rafale sur Partie, PartieRapide et Meta comptés sensInterdit, aucun effet sur la partie"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security",
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e10"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e15",
+      "phase": "p1",
+      "titre": "Clôturer l'étape 3",
+      "description": "Relecture finale après les corrections, mise à jour de NOTES.md et du CHANGELOG.",
+      "criteres": [
+        "31 suites Lune ou plus vertes, luau-lsp strict sans erreur sur le code du jeu",
+        "playtest + capture : vague 1 en combat, console sans erreur",
+        "Fin d'étape du jeu : stylua + selene sans erreur ni warning, /graphify --update, ligne dans CHANGELOG.md"
+      ],
+      "dependances": [
+        "e11",
+        "e12",
+        "e13",
+        "e14"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 45,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e16",
+      "phase": "p1",
+      "titre": "Écrire les réglages de place dans OrbitAbyssTD.rbxlx",
+      "description": "Étape manuelle : File > Save to File dans Studio, puis contrôle du fichier par Claude.",
+      "criteres": [
+        "OrbitAbyssTD.rbxlx contient StreamingEnabled = false et les réglages de §8.1"
+      ],
+      "dependances": [
+        "e09"
+      ],
+      "statut": "bloquee",
+      "bloquee_raison": "Étape manuelle de l'utilisateur : File > Save to File dans Studio (le .rbxlx versionné contient encore StreamingEnabled = true).",
+      "estimation_min": 10,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e17",
+      "phase": "p1",
+      "titre": "Spike téléport aller-retour (étape 1b)",
+      "description": "Script jetable : téléport vers un serveur réservé de la même place, puis retour ; sinon décision « 2 places » (LAC-24).",
+      "criteres": [
+        "aller-retour réussi sur le client publié à 2 comptes (joué par l'utilisateur), ou décision 2 places notée dans NOTES.md"
+      ],
+      "dependances": [
+        "e15"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Demande 2 comptes et le client publié : l'utilisateur joue, Claude relit."
+    },
+    {
+      "id": "e18",
+      "phase": "p2",
+      "titre": "Grille de placement et zones interdites",
+      "description": "Noyau/Grille (cellulesPosables, surChemin), intention Placer (iDeck, cx, cz) validée par le serveur : argent, cellule, plafond de 20 tours.",
+      "criteres": [
+        "tests noyau de placement verts (cellule interdite, hors deck, argent insuffisant refusés)",
+        "playtest : pose d'une tour, REFUS au bon idRequete sur une cellule du chemin"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security",
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e15"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e19",
+      "phase": "p2",
+      "titre": "Tours et gabarits dans le noyau",
+      "description": "Noyau/Tours et Noyau/Effets : tir, cooldowns, dégâts par gabarit (mono, zone, chaîne, DoT, contrôle) sur les 5 tours prototype.",
+      "criteres": [
+        "un test par gabarit prototype sous Lune",
+        "empreinte identique Lune = Studio avec tours posées"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e18"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e20",
+      "phase": "p2",
+      "titre": "Ciblage : premier, dernier, plus fort, plus proche",
+      "description": "Intention Cibler et 4 modes de ciblage dans le noyau.",
+      "criteres": [
+        "tests des 4 modes sous Lune",
+        "playtest : changement de mode visible sur la cible, capture"
+      ],
+      "dependances": [
+        "e19"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e21",
+      "phase": "p2",
+      "titre": "Amélioration niv 0 → 5 et revente",
+      "description": "Intentions Ameliorer et Vendre, coûts × 0,8 / 1,5 / 2,5 / 4,0 / 7,0, revente à 40 % du total investi.",
+      "criteres": [
+        "tests sous Lune : coûts cumulés et revente exacts, amélioration refusée sans argent",
+        "playtest : amélioration puis revente, cash relu par DebugStudio"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e19"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e22",
+      "phase": "p2",
+      "titre": "Rendu client des tours et des tirs",
+      "description": "Masques TOUR, CIBLE, UNITE du Miroir, modèles provisoires des tours, tirs et impacts simples côté client.",
+      "criteres": [
+        "playtest : tours posées, tirs visibles vers la bonne cible, captures",
+        "tests client/ verts"
+      ],
+      "skills": [
+        "modele-3d-blender",
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e19"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e23",
+      "phase": "p2",
+      "titre": "Deux caméras et bouton de bascule",
+      "description": "Caméra orbitale par défaut et caméra avatar, bascule par un bouton (Q3).",
+      "criteres": [
+        "playtest : bascule dans les deux sens sans erreur, captures des deux vues",
+        "bouton ≥ 44 px"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e15"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e24",
+      "phase": "p2",
+      "titre": "Porte 1 : stress réseau et mémoire",
+      "description": "Script Stress : 200 blocs, 80 tours, ×3, 10 minutes, 4 clients avec avatars.",
+      "criteres": [
+        "débit, FPS, instances, mémoire Lua et connexions stables sur 10 min, chiffres dans NOTES.md",
+        "Network Simulator : pertes absorbées par RESYNC"
+      ],
+      "skills": [
+        "roblox-dev:roblox-performance"
+      ],
+      "dependances": [
+        "e20",
+        "e21",
+        "e22",
+        "e23"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e25",
+      "phase": "p2",
+      "titre": "Économie de partie et récompenses",
+      "description": "Cash de départ, primes de kill, bonus de vague, Noyau/Recompenses (gains de fin, ×difficulté, +50 % victoire).",
+      "criteres": [
+        "gains 225 / 432 / 788 / 1 620 sous Lune",
+        "vitesse ×2 sans écart d'empreinte"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e21"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e26",
+      "phase": "p2",
+      "titre": "Textes en config",
+      "description": "Config/Textes : plus aucun texte en dur côté client (écran de chargement compris).",
+      "criteres": [
+        "recherche : aucun texte joueur en dur dans Client/",
+        "playtest : écran de chargement inchangé, capture"
+      ],
+      "dependances": [
+        "e15"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 45,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e27",
+      "phase": "p2",
+      "titre": "HUD de partie",
+      "description": "Cash, vies, vague, deck de 5, bouton de vitesse ×2, avec le kit UI.",
+      "criteres": [
+        "playtest : valeurs du HUD = état lu par DebugStudio",
+        "screen_capture PC et téléphone : rien de coupé, boutons ≥ 44 px"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e25",
+        "e26"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e28",
+      "phase": "p2",
+      "titre": "Panneau d'amélioration et fiche de tour",
+      "description": "Sélection d'une tour, niveau, coût suivant, revente, mode de ciblage.",
+      "criteres": [
+        "playtest : amélioration et revente depuis le panneau",
+        "captures PC et téléphone"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e27",
+        "e20"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e29",
+      "phase": "p2",
+      "titre": "Écran de fin de partie",
+      "description": "Résultat, vagues, gains de pièces du monde, bouton de retour.",
+      "criteres": [
+        "playtest : victoire (sauterVague) et défaite, gains affichés = Recompenses",
+        "capture de l'écran de fin",
+        "Fin d'étape du jeu : stylua + selene sans erreur ni warning, /graphify --update, ligne dans CHANGELOG.md"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e27"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e30",
+      "phase": "p3",
+      "titre": "Langage d'effets complet : perks N3 et formes N5",
+      "description": "Les 12 déclencheurs et tous les effets du catalogue, perks de niveau 3 et formes ultimes.",
+      "criteres": [
+        "un test par triplet du catalogue sous Lune",
+        "empreinte stable Lune = Studio"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e29"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e31",
+      "phase": "p3",
+      "titre": "Boss et mini-boss",
+      "description": "Deux capacités par boss, mini-boss toutes les 10 vagues, barre de boss côté serveur.",
+      "criteres": [
+        "tests sous Lune : chaque capacité déclenchée",
+        "playtest : boss de Station avec ses capacités, console propre"
+      ],
+      "dependances": [
+        "e30"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e32",
+      "phase": "p3",
+      "titre": "Mécaniques de map",
+      "description": "Trou Noir (chemin courbé, accélération), lave, obscurité, courants, immersion et fouisseurs dans le noyau.",
+      "criteres": [
+        "un test par mécanique sous Lune",
+        "Validation : 0 erreur sur les sous-maps qui les utilisent"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e30"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e33",
+      "phase": "p3",
+      "titre": "57 tours en données",
+      "description": "Les 19 tours de chaque monde, gabarits, raretés, perks et ultimes en config ; VFX et Sons en bouchons.",
+      "criteres": [
+        "Validation A à J : 0 erreur",
+        "C5 et C6 : aucune tour sous 35 $/DPS"
+      ],
+      "dependances": [
+        "e30"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e34",
+      "phase": "p3",
+      "titre": "12 sous-maps en données",
+      "description": "Chemins et grilles abstraits, vagues, 24 mobs, 12 boss ; spirale d'Horizon recalée (F2).",
+      "criteres": [
+        "contenu = \"lancement\", Validation 0 erreur (D7 reporté à e46)",
+        "ControleMap : chaque chemin conforme à sa config"
+      ],
+      "dependances": [
+        "e31",
+        "e32",
+        "e33"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e35",
+      "phase": "p3",
+      "titre": "Simulateur d'équilibrage",
+      "description": "tools/balance_sim : bots, 6 decks, 12 cartes × 2 achats × 20 graines, découpé par processus Lune.",
+      "criteres": [
+        "balance/report.md généré sur Station Orbitale",
+        "refus du noyau = test en échec"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e34"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e36",
+      "phase": "p3",
+      "titre": "Passe 1 d'équilibrage sur Espace",
+      "description": "Q6 (durée d'une partie) et Q7 (boss) tranchées avec l'utilisateur, ajustements journalisés.",
+      "criteres": [
+        "balance/report.md : critères de §11 tenus sur les 4 sous-maps d'Espace",
+        "Q6 et Q7 notées dans DECISIONS.md"
+      ],
+      "dependances": [
+        "e35"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e37",
+      "phase": "p3",
+      "titre": "Ambiance des 4 sous-maps d'Espace",
+      "description": "Lighting, Atmosphere, Bloom, ColorCorrection et variante par sous-map, appliqués au chargement (ChargeurMonde).",
+      "criteres": [
+        "capture de chaque sous-map : reconnaissable en une seconde",
+        "E13 rejugé sur les vraies lumières"
+      ],
+      "dependances": [
+        "e29"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e38",
+      "phase": "p3",
+      "titre": "Décors d'Espace",
+      "description": "Astéroïdes facettés, planète géante, rail cyan, skybox nébuleuse, modélisés dans Blender.",
+      "criteres": [
+        "captures des 4 sous-maps",
+        "budget de parts tenu (rapport kit/Modele3D)"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e37"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e39",
+      "phase": "p3",
+      "titre": "Modèles des tours d'Espace (1/2)",
+      "description": "Niveau 0 des 19 tours en low-poly néon.",
+      "criteres": [
+        "capture de chaque tour posée en jeu",
+        "rapport Modele3D : collisions et ancrage corrects"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e33"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e40",
+      "phase": "p3",
+      "titre": "Modèles des tours d'Espace (2/2)",
+      "description": "Formes ultimes (niveau 5) des 19 tours.",
+      "criteres": [
+        "capture niveau 0 contre niveau 5 de chaque tour"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e39"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e41",
+      "phase": "p3",
+      "titre": "Modèles des mobs et boss d'Espace",
+      "description": "8 mobs et 4 boss, code couleur des traits (rapide jaune, caché violet, volant contour cyan, boss rouge).",
+      "criteres": [
+        "capture de chaque mob et boss en jeu",
+        "pool constant en playtest"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e34"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e42",
+      "phase": "p3",
+      "titre": "VFX de tir d'Espace (1/2)",
+      "description": "Tirs et impacts en couches des 10 premières tours.",
+      "criteres": [
+        "capture de chaque effet à plusieurs instants",
+        "TestVFX vert"
+      ],
+      "skills": [
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e39"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e43",
+      "phase": "p3",
+      "titre": "VFX de tir d'Espace (2/2)",
+      "description": "Tirs et impacts des 9 autres tours et des formes ultimes.",
+      "criteres": [
+        "capture de chaque effet à plusieurs instants"
+      ],
+      "skills": [
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e42",
+        "e40"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e44",
+      "phase": "p3",
+      "titre": "Feedback de combat",
+      "description": "Dégâts flottants, hit flash, screen shake léger sur boss, barre de boss avec son nom.",
+      "criteres": [
+        "captures en combat",
+        "avis de l'utilisateur sur le ressenti"
+      ],
+      "skills": [
+        "vfx-roblox",
+        "ui-studio"
+      ],
+      "dependances": [
+        "e43"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e45",
+      "phase": "p3",
+      "titre": "Boss d'Espace animés et cinématique d'entrée",
+      "description": "Animations des 4 boss et cinématique de 3 s, gel du noyau respecté.",
+      "criteres": [
+        "captures à plusieurs instants de chaque cinématique",
+        "PasserCinematique ramène le gel à 0,2 s",
+        "avis de l'utilisateur sur la fluidité"
+      ],
+      "skills": [
+        "animation-roblox",
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e41",
+        "e31"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e46",
+      "phase": "p3",
+      "titre": "Sons d'Espace",
+      "description": "Sons distincts par tour, ennemis et ambiance, depuis le Creator Store (search_asset), réglés en config.",
+      "criteres": [
+        "D7 actif, Validation 0 erreur",
+        "playtest : chaque tour a son son"
+      ],
+      "dependances": [
+        "e43"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Sources de sons à confirmer avec l'utilisateur (Creator Store autorisé par le panel)."
+    },
+    {
+      "id": "e47",
+      "phase": "p3",
+      "titre": "Passe 2 et porte 2",
+      "description": "Équilibrage avec les vrais modèles et porte 2 sur le téléphone de référence (Q9).",
+      "criteres": [
+        "balance/report.md à jour",
+        "porte 2 tenue : mémoire, coût de 560 et 800 parts par image",
+        "Fin d'étape du jeu : stylua + selene sans erreur ni warning, /graphify --update, ligne dans CHANGELOG.md"
+      ],
+      "skills": [
+        "roblox-dev:roblox-performance"
+      ],
+      "dependances": [
+        "e36",
+        "e38",
+        "e44",
+        "e45",
+        "e46"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e48",
+      "phase": "p4",
+      "titre": "Profil par monde sous Lune",
+      "description": "Schéma worlds = { space, earth, water } versionné, migrations, Session : verrou, autosave 60 s, BindToClose.",
+      "criteres": [
+        "scénarios Session de §11 verts : 0 perte, 0 doublon",
+        "Migrations vertes"
+      ],
+      "skills": [
+        "roblox-dev:roblox-datastores",
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e15"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e49",
+      "phase": "p4",
+      "titre": "Profil sur le vrai DataStore",
+      "description": "Adaptateur DataStore sous préfixe studio, StoreMemoire en test.",
+      "criteres": [
+        "playtest : profil créé, sauvé, relu après relance",
+        "clés relues par execute_luau"
+      ],
+      "skills": [
+        "roblox-dev:roblox-datastores"
+      ],
+      "dependances": [
+        "e48"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e50",
+      "phase": "p4",
+      "titre": "Hub et 3 portails",
+      "description": "Lobby avec vortex violet, arche de canyon, bulle d'eau ; Mode hub.",
+      "criteres": [
+        "captures du hub et des portails",
+        "playtest : arrivée au hub, console propre"
+      ],
+      "skills": [
+        "modele-3d-blender",
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e49"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e51",
+      "phase": "p4",
+      "titre": "Sélecteur de sous-map",
+      "description": "Carte verrouillée avec sa condition, progression par sous-map.",
+      "criteres": [
+        "playtest : sous-map 2 verrouillée puis ouverte après victoire en S1",
+        "captures PC et téléphone"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e50"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e52",
+      "phase": "p4",
+      "titre": "Écran Deck",
+      "description": "Collection, filtres rôle et rareté, fiche (DPS, $/DPS réel, portée, contres), 3 decks par monde, 1 légendaire max.",
+      "criteres": [
+        "refus serveur d'un deck invalide (2 légendaires, tour d'un autre monde)",
+        "captures PC et téléphone, boutons ≥ 44 px"
+      ],
+      "skills": [
+        "ui-studio",
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e49"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e53",
+      "phase": "p4",
+      "titre": "Boutique en pièces",
+      "description": "Achat direct par rareté, Rapide offerte après S1 (Récupérer, notification, flèche).",
+      "criteres": [
+        "achat refusé côté serveur sans assez de pièces (execute_luau)",
+        "playtest : Récupérer après S1, captures"
+      ],
+      "skills": [
+        "ui-studio",
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e52"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e54",
+      "phase": "p4",
+      "titre": "Achats Robux des tours",
+      "description": "Developer Products, ProcessReceipt idempotent, reçu enregistré avant d'accorder la tour.",
+      "criteres": [
+        "tests Recus sous Lune verts (config qui lève, reçu rejoué)",
+        "checklist 5 de §11 jouée par l'utilisateur à 2 comptes, produits à 1 R$"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security",
+        "roblox-dev:roblox-datastores"
+      ],
+      "dependances": [
+        "e53"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "Demande des achats réels : l'utilisateur joue, Claude relit les clés."
+    },
+    {
+      "id": "e55",
+      "phase": "p4",
+      "titre": "Game pass Revenus ×2 et confort",
+      "description": "Pass ×2 sans rejoin, « ×2 » sur l'écran de fin, pass proposé sur cet écran ; vitesse ×3 et Decks+.",
+      "criteres": [
+        "pass acheté sur l'écran de fin appliqué sans rejoin",
+        "gains ×2 affichés à côté des gains, capture",
+        "Fin d'étape du jeu : stylua + selene sans erreur ni warning, /graphify --update, ligne dans CHANGELOG.md"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security",
+        "ui-studio"
+      ],
+      "dependances": [
+        "e54",
+        "e29"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e56",
+      "phase": "p5",
+      "titre": "Coop en manche",
+      "description": "4 clients (StudioTestService), prime partagée, vies communes, départ d'un joueur, vitesse au minimum.",
+      "criteres": [
+        "playtest multi-clients : vies communes et départ sans erreur",
+        "console de chaque client relue"
+      ],
+      "skills": [
+        "roblox-dev:roblox-testing"
+      ],
+      "dependances": [
+        "e47"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e57",
+      "phase": "p5",
+      "titre": "Bot coop et k(N)",
+      "description": "Simulateur à N = 2, 3, 4 et 1 actif + 3 AFK, recalage de k(N).",
+      "criteres": [
+        "balance/report.md : section coop",
+        "k(N) noté dans DECISIONS.md"
+      ],
+      "dependances": [
+        "e56"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e58",
+      "phase": "p5",
+      "titre": "Matchmaking et téléport",
+      "description": "File par sous-map, serveur réservé, intrus renvoyé au hub ; bouchon puis client publié.",
+      "criteres": [
+        "tests Lune du bouchon verts",
+        "téléport par file à 2 comptes réussi (client publié, joué par l'utilisateur)"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e17",
+        "e56",
+        "e51"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e59",
+      "phase": "p5",
+      "titre": "Terre : ambiance et décors",
+      "description": "Canyon golden hour, ruines, route fissurée, lave du Volcan ; 4 variantes d'ambiance.",
+      "criteres": [
+        "capture de chaque sous-map de Terre"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e47"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e60",
+      "phase": "p5",
+      "titre": "Terre : modèles des tours",
+      "description": "19 tours niveau 0 et formes ultimes.",
+      "criteres": [
+        "capture niveau 0 et niveau 5 de chaque tour"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e59"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e61",
+      "phase": "p5",
+      "titre": "Terre : mobs, boss et animations",
+      "description": "8 mobs, 4 boss, cinématiques.",
+      "criteres": [
+        "captures de chaque mob et boss, cinématiques à plusieurs instants"
+      ],
+      "skills": [
+        "modele-3d-blender",
+        "animation-roblox"
+      ],
+      "dependances": [
+        "e59"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e62",
+      "phase": "p5",
+      "titre": "Terre : VFX et sons",
+      "description": "Tirs des 19 tours, art des mécaniques (lave, fouisseur, perce-blindage), sons.",
+      "criteres": [
+        "captures de chaque effet",
+        "Validation 0 erreur"
+      ],
+      "skills": [
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e60"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e63",
+      "phase": "p5",
+      "titre": "Eau : ambiance et décors",
+      "description": "Coraux bioluminescents, épaves, god rays, tranchée de sable, obscurité de la Fosse.",
+      "criteres": [
+        "capture de chaque sous-map d'Eau"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e47"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e64",
+      "phase": "p5",
+      "titre": "Eau : modèles des tours",
+      "description": "19 tours niveau 0 et formes ultimes.",
+      "criteres": [
+        "capture niveau 0 et niveau 5 de chaque tour"
+      ],
+      "skills": [
+        "modele-3d-blender"
+      ],
+      "dependances": [
+        "e63"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e65",
+      "phase": "p5",
+      "titre": "Eau : mobs, boss et animations",
+      "description": "8 mobs, 4 boss, cinématiques.",
+      "criteres": [
+        "captures de chaque mob et boss, cinématiques à plusieurs instants"
+      ],
+      "skills": [
+        "modele-3d-blender",
+        "animation-roblox"
+      ],
+      "dependances": [
+        "e63"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e66",
+      "phase": "p5",
+      "titre": "Eau : VFX et sons",
+      "description": "Tirs des 19 tours, art des mécaniques (courants, immersion, sonar), sons.",
+      "criteres": [
+        "captures de chaque effet",
+        "Validation 0 erreur"
+      ],
+      "skills": [
+        "vfx-roblox"
+      ],
+      "dependances": [
+        "e64"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e67",
+      "phase": "p5",
+      "titre": "Passe 3 sur les 12 sous-maps",
+      "description": "Équilibrage complet, decks de progression, grind sous 15 parties par sous-map.",
+      "criteres": [
+        "tous les critères de §11 tenus sur les 12 sous-maps dans balance/report.md",
+        "Fin d'étape du jeu : stylua + selene sans erreur ni warning, /graphify --update, ligne dans CHANGELOG.md"
+      ],
+      "dependances": [
+        "e57",
+        "e62",
+        "e66"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e68",
+      "phase": "p6",
+      "titre": "Tutoriel sur Station Orbitale",
+      "description": "Vagues 1 à 3 guidées, sans stat modifiée.",
+      "criteres": [
+        "tutoriel joué en playtest jusqu'au bout, phase tenue à chaque étape",
+        "captures de chaque étape"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e55"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e69",
+      "phase": "p6",
+      "titre": "Mobile",
+      "description": "HUD, Deck, boutique, hub et écran de fin sur téléphone et tablette.",
+      "criteres": [
+        "screen_capture en simulation téléphone de chaque écran : rien de coupé, boutons ≥ 44 px",
+        "contrôles tactiles non masqués"
+      ],
+      "skills": [
+        "ui-studio"
+      ],
+      "dependances": [
+        "e68"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e70",
+      "phase": "p6",
+      "titre": "Performance finale",
+      "description": "200 ennemis tenus sur téléphone, mémoire Lua et connexions stables sur 10 minutes.",
+      "criteres": [
+        "mesures sur 10 min notées dans NOTES.md",
+        "aucune connexion qui fuit (compte stable)"
+      ],
+      "skills": [
+        "roblox-dev:roblox-performance"
+      ],
+      "dependances": [
+        "e67",
+        "e69"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 90,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e71",
+      "phase": "p6",
+      "titre": "Revue de code et de sécurité",
+      "description": "code-review et security-review complets, constats bloquants corrigés, Graphify final.",
+      "criteres": [
+        "aucun constat bloquant ouvert",
+        "31 suites Lune et plus vertes, luau-lsp strict sans erreur",
+        "Fin d'étape du jeu : stylua + selene sans erreur ni warning, /graphify --update, ligne dans CHANGELOG.md"
+      ],
+      "skills": [
+        "roblox-dev:roblox-security"
+      ],
+      "dependances": [
+        "e70",
+        "e58"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 120,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    },
+    {
+      "id": "e72",
+      "phase": "p6",
+      "titre": "Sortie publique",
+      "description": "Univers de test, API Services coupé en production, prix finaux, Dynamic Price Check, modération des assets, icône, questionnaire de maturité, évaluation.",
+      "criteres": [
+        "jeu public, aucun asset en attente de modération",
+        "checklist de l'étape 13 cochée dans NOTES.md"
+      ],
+      "dependances": [
+        "e71"
+      ],
+      "statut": "a_faire",
+      "estimation_min": 60,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": "En grande partie manuel (Creator Dashboard) : Claude prépare la checklist et vérifie."
+    }
+  ]
+}

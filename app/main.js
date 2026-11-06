@@ -1187,10 +1187,10 @@ function lireJson(p, tailleMax) {
   if (!s.isFile()) return { ok: false, absent: false, erreur: 'ce n\'est pas un fichier' };
   if (s.size > tailleMax) return { ok: false, absent: false, erreur: `fichier trop gros (${Math.round(s.size / 1024)} Ko)` };
   try {
-    const texte = fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
+    const texte = fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '');
     return { ok: true, absent: false, donnees: JSON.parse(texte), mtime: s.mtimeMs };
   } catch (e) {
-    return { ok: false, absent: false, erreur: e.message };
+    return { ok: false, absent: false, erreur: e instanceof SyntaxError ? `JSON invalide (${e.message})` : e.message };
   }
 }
 
@@ -1322,6 +1322,8 @@ function ratioCalibration(listes) {
 }
 
 // Pourcentage (pondéré par les estimations), comptes, totaux et reste ajusté par le ratio.
+// Réel mesuré = tout le temps de Claude enregistré dans la roadmap, étapes en cours comprises (comme
+// `python scripts/roadmap.py etat`) ; nonMesurees = étapes terminées sans temps mesuré (reel_s null ou 0).
 function resumeRoadmap(etapes, ratio) {
   const compte = { a_faire: 0, en_cours: 0, terminee: 0, bloquee: 0 };
   let estimeTotal = 0;
@@ -1331,10 +1333,10 @@ function resumeRoadmap(etapes, ratio) {
   for (const e of etapes) {
     compte[e.statut] += 1;
     estimeTotal += e.estimationMin;
+    if (e.reelS !== null) reelMesureS += e.reelS;
     if (e.statut !== 'terminee') continue;
     estimeTermine += e.estimationMin;
-    if (etapeMesuree(e)) reelMesureS += e.reelS;
-    else nonMesurees += 1;
+    if (!etapeMesuree(e)) nonMesurees += 1;
   }
   const resteMin = estimeTotal - estimeTermine;
   return {
@@ -1735,7 +1737,7 @@ function essaiRoadmap() {
     res.compte.terminee === 2 &&
     res.compte.en_cours === 1 &&
     res.compte.a_faire === 2 &&
-    res.reelMesureS === 2700 &&
+    res.reelMesureS === 3300 && // 2700 (e01) + 600 (e03 en cours)
     res.nonMesurees === 1 &&
     proche(res.resteMin, 110.5) &&
     proche(res.resteAjusteMin, (110.5 * 75) / 90) &&

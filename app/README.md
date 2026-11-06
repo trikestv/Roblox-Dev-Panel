@@ -2,7 +2,7 @@
 
 Application de bureau (`.exe`) qui réunit tout le panel dans une seule fenêtre :
 
-- **au centre**, deux onglets : le terminal **Claude Code**, lancé automatiquement dans ton dossier `Roblox-Dev-Panel`, et la **Carte du code** (graphe Graphify du jeu choisi) ;
+- **au centre**, trois onglets : le terminal **Claude Code**, lancé automatiquement dans ton dossier `Roblox-Dev-Panel`, la **Carte du code** (graphe Graphify du jeu choisi) et la **Roadmap** du jeu choisi ;
 - **à gauche**, tes jeux (`jeux/`), la création d'un nouveau jeu (`/nouveau-jeu`), l'**import d'un jeu existant** (`/importer-jeu`) et l'ouverture des dossiers ;
 - **à droite**, l'état de **Roblox Studio** et de **Blender** (MCP connecté ? fenêtre ouverte ?), les boutons **Ouvrir Studio**, **Playtest**, **Capture**, **Console**, **Ouvrir Blender**, les raccourcis **Créer** (UI, VFX, Animation, Modèle 3D, Système), **Vérifier le setup** et les versions de Rokit, StyLua et Selene.
 
@@ -39,6 +39,18 @@ Hors ligne, auto-hébergé : `graph.html` (écrit par `graphify.export.to_html`)
 
 Prérequis : **Python 3** (`winget install Python.Python.3.13` dans PowerShell, puis **Redémarrer** le terminal). Si `python3` ouvre le Microsoft Store, désactive l'alias dans **Paramètres › Applications › Paramètres avancés des applications › Alias d'exécution d'application**. Au premier lancement, Graphify installe `graphifyy` avec pip.
 
+## Roadmap
+
+L'onglet **Roadmap** affiche la roadmap du jeu choisi, `jeux/<Jeu>/ROADMAP.json` (versionnée avec le jeu, écrite par Claude avec le skill `/roadmap` et la CLI `python scripts/roadmap.py`) :
+
+- **en haut**, le pourcentage de finition du jeu (somme des estimations des étapes terminées sur la somme de toutes les estimations), une barre de progression, puis « X/Y étapes · estimé total · réel mesuré · reste ajusté (ratio ×…) » ;
+- la carte **Étape en cours** : l'étape active (titre, estimé, réel jusqu'ici en direct et indicateur **Claude travaille** avec un chronomètre), sinon une étape en cours mise en pause (**Reprendre**), sinon la prochaine étape prête (**Commencer**) ;
+- **une section par phase**, avec sa propre progression, et une ligne par étape : statut (À faire, En cours, Terminée, Bloquée), estimé, réel (écart en vert si plus rapide, en orange si plus lent ; « non mesuré » pour une étape finie avant le suivi du temps), dépendances en pastilles. Un clic (ou Entrée) déplie la description, les critères d'acceptation, les skills, les dates, les notes et la raison d'un blocage. **Commencer** apparaît sur les étapes à faire dont toutes les dépendances sont terminées.
+
+Le **temps réel** est le temps de travail de Claude, pas le tien : deux hooks de Claude Code mesurent chaque tour (de l'envoi de la demande à la fin de la réponse) et l'ajoutent à l'étape active (`.claude/roadmap-actif.json`, une seule pour tout le panel) ; Claude ajoute lui-même la durée de ses workflows en arrière-plan. Le **ratio** réel / estimé se calcule sur les étapes terminées et mesurées de tous les jeux, et corrige le temps restant (« reste ajusté »).
+
+Boutons : **Générer la roadmap** (quand il n'y en a pas), **Mettre à jour** (statuts, nouvelles étapes, estimations) et **Commencer** envoient une demande `/roadmap <Jeu> : …` à Claude et passent au terminal ; **Ouvrir ROADMAP.json** ouvre le fichier. La page se met à jour seule : le panel surveille `ROADMAP.json`, l'étape active et les marqueurs de tour (`.claude/roadmap-tours/`, ignorés par Git), avec une revérification toutes les 15 s. Un fichier illisible affiche l'erreur de lecture ; les incohérences (dépendance inconnue, boucle, statut invalide…) sont listées au-dessus des phases.
+
 ## Télécharger
 
 L'exécutable est construit par GitHub Actions (workflow `.github/workflows/build-panel.yml`) à chaque modification de `app/`.
@@ -52,7 +64,7 @@ L'exécutable est construit par GitHub Actions (workflow `.github/workflows/buil
 
 Pas d'exécution récente ? Onglet **Actions** › **Application Windows** › **Run workflow**.
 
-La CI ne se contente pas de compiler : elle lance l'application empaquetée en mode autotest (terminal ConPTY, accents, arrêt du terminal, chargement de xterm.js, détection des processus, schéma `carte://` de la carte du code, validation des noms et IDs de l'import, présence de la fenêtre d'import) et affiche le rapport dans l'étape **Autotest de l'application empaquetée**. L'artefact est publié juste avant : si seule cette étape est rouge, l'exe se télécharge quand même, mais il a probablement un défaut (copie le rapport à Claude).
+La CI ne se contente pas de compiler : elle lance l'application empaquetée en mode autotest (terminal ConPTY, accents, arrêt du terminal, chargement de xterm.js, détection des processus, schéma `carte://` de la carte du code, validation des noms et IDs de l'import, présence de la fenêtre d'import, calcul du résumé de la roadmap sur un exemple : pourcentage, ratio de calibration, reste ajusté, dépendances prêtes, boucles) et affiche le rapport dans l'étape **Autotest de l'application empaquetée**. L'artefact est publié juste avant : si seule cette étape est rouge, l'exe se télécharge quand même, mais il a probablement un défaut (copie le rapport à Claude).
 
 ## Premier lancement
 
@@ -121,8 +133,8 @@ npm run dist       # produit dist\Roblox-Dev-Panel-Setup-<version>.exe et dist\R
 
 | Fichier | Rôle |
 |---|---|
-| `main.js` | Processus principal : fenêtre, terminal (node-pty), état des outils, actions, schéma `carte://` et surveillance de la carte du code |
+| `main.js` | Processus principal : fenêtre, terminal (node-pty), état des outils, actions, schéma `carte://` et surveillance de la carte du code, lecture, calcul et surveillance de la roadmap |
 | `preload.js` | Pont sécurisé `window.panel` entre l'interface et le processus principal |
-| `renderer/` | Interface : `index.html`, `styles.css`, `renderer.js` (xterm.js, onglets Terminal / Carte du code) |
+| `renderer/` | Interface : `index.html`, `styles.css`, `renderer.js` (xterm.js, onglets Terminal / Carte du code / Roadmap) |
 | `build/icon.png` | Icône de l'application |
 | `package.json` | Versions exactes et configuration electron-builder (NSIS + portable, x64, sans signature) |

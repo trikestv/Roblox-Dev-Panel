@@ -1,6 +1,7 @@
 name: Qualité du code
 
 # Contrôle réel des kits : Luau (formatage, lint, types stricts) et scripts Blender exécutés dans bpy 5.2.
+# Plus la roadmap des jeux : CLI scripts/roadmap.py, hooks du chrono et jeux/*/ROADMAP.json.
 # Versions épinglées = rokit.toml (StyLua, Selene) + luau-lsp, Rojo et bpy ci-dessous. Lecture : kit/README.md.
 
 on:
@@ -8,6 +9,9 @@ on:
     paths:
       - "kit/**"
       - "tests/**"
+      - "scripts/**"
+      - "jeux/**/ROADMAP.json"
+      - ".claude/hooks/roadmap-chrono.sh"
       - "selene.toml"
       - "stylua.toml"
       - "rokit.toml"
@@ -16,6 +20,9 @@ on:
     paths:
       - "kit/**"
       - "tests/**"
+      - "scripts/**"
+      - "jeux/**/ROADMAP.json"
+      - ".claude/hooks/roadmap-chrono.sh"
       - "selene.toml"
       - "stylua.toml"
       - "rokit.toml"
@@ -173,3 +180,27 @@ jobs:
 
       - name: Tests Blender du kit
         run: python tests/blender/run_all.py
+
+  roadmap:
+    name: Roadmap (CLI, hooks, ROADMAP.json) – ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows : le PC de l'utilisateur (Git Bash pour le hook) ; Python 3.10 = version minimale annoncée.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer Python 3.10
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+
+      - name: Tests de scripts/roadmap.py
+        run: python tests/roadmap/test_roadmap.py
+
+      - name: Roadmaps des jeux (jeux/*/ROADMAP.json)
+        run: python scripts/roadmap.py valider --tous

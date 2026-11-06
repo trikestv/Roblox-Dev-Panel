@@ -1,0 +1,2 @@
+# Scripts des hooks lancés par Git Bash : toujours en LF (avec core.autocrlf=true, un CRLF casse bash).
+*.sh text eol=lf

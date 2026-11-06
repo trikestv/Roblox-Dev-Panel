@@ -1,0 +1,107 @@
+---
+name: roadmap
+description: Crée, met à jour et suit la roadmap d'un jeu (jeux/<Jeu>/ROADMAP.json) - objectif « version 1 publiable », 4 à 6 phases, petites étapes vérifiables de 15 à 120 min de travail de Claude avec critères d'acceptation (playtest, screen_capture, tests), dépendances, skills et estimation - puis la tient à jour avec la CLI python scripts/roadmap.py (demarrer, terminer, bloquer, reprendre, pause, ajouter-temps après un workflow, etat, calibration). Le temps réel du travail de Claude est mesuré par les hooks du chrono, jamais le temps de l'utilisateur. À utiliser quand l'utilisateur veut une roadmap, un planning ou les étapes d'un jeu, demande où en est le jeu, son pourcentage de finition ou la prochaine étape, veut commencer, finir ou bloquer une étape, après le bouton « Mettre à jour » de l'onglet Roadmap de l'application, et avant tout travail sur une étape de la roadmap.
+argument-hint: "<Jeu> [créer | mettre à jour | prochaine étape]"
+---
+
+# Roadmap d'un jeu
+
+Chaque jeu a une roadmap : `jeux/<Jeu>/ROADMAP.json`, versionnée avec le jeu. L'onglet **Roadmap** de l'application l'affiche (pourcentage de finition en haut, phases, étapes, temps estimé et temps réel) et se recharge seul quand le fichier change. Jeu visé : `$ARGUMENTS`, sinon le jeu dont parle l'utilisateur ; s'il y a un doute, demande.
+
+Tout passe par la CLI, depuis la racine du panel (Python 3.10+, `py -3` sous Windows si `python` manque) :
+
+| Commande | Effet |
+|---|---|
+| `python scripts/roadmap.py valider <Jeu>` / `--tous` | Schéma, ids, phases, dépendances, cycles, statuts ; code 1 et messages en cas d'erreur |
+| `python scripts/roadmap.py etat <Jeu> [--json]` | %, statuts, étape active, estimé, réel mesuré, calibration, reste ajusté |
+| `python scripts/roadmap.py demarrer <Jeu> <id>` | Étape `en_cours` et étape active du panel (une seule à la fois) ; `--rouvrir` pour une étape terminée |
+| `python scripts/roadmap.py pause` | Arrête le chrono (l'étape reste `en_cours`) |
+| `python scripts/roadmap.py terminer <Jeu> <id>` | Étape `terminee`, affiche réel / estimé ; `--non-mesure` pour une étape finie avant le chrono |
+| `python scripts/roadmap.py bloquer <Jeu> <id> "<raison>"` / `reprendre <Jeu> <id>` | Blocage et levée du blocage |
+| `python scripts/roadmap.py ajouter-temps <Jeu> <id> <secondes> --source workflow` | Temps d'un workflow en arrière-plan |
+| `python scripts/roadmap.py calibration` | Ratio réel / estimé sur toutes les étapes terminées et mesurées, tous jeux |
+
+## 1. Lire le jeu avant d'écrire la roadmap
+
+1. `jeux/<Jeu>/NOTES.md` en entier : concept, intentions de l'utilisateur, systèmes et leur état, décisions, TODO. S'il contient encore `Import : en cours`, le jeu n'est pas encore lisible : la roadmap commence par les étapes de `/importer-jeu` (audit, liaison Script Sync en Keep Studio, sauvegarde `.rbxlx`, playtest de référence, NOTES.md), suivies d'une étape « réviser la roadmap avec l'utilisateur » ; n'invente pas le contenu de la v1 avant l'import.
+2. Les documents qu'il cite (cahier des charges, `docs/` du jeu, `CHANGELOG.md`) : ce qu'ils demandent devient des étapes.
+3. `jeux/<Jeu>/graphify-out/GRAPH_REPORT.md` s'il existe (modules centraux, communautés) ; sinon un coup d'œil aux dossiers du jeu. Ce que le code fait déjà est **terminé**, ce qui n'est qu'un bouchon ne l'est pas.
+4. Roadmap déjà présente : `python scripts/roadmap.py etat <Jeu>` et lis le fichier. On la **met à jour**, on ne la réécrit pas.
+
+## 2. Construire une bonne roadmap
+
+- **Objectif** : une phrase qui dit ce que « version 1 publiable » veut dire pour ce jeu (contenu minimal, plateformes, ce qui est hors v1).
+- **4 à 6 phases**, dans l'ordre, par exemple : `p1` Prototype jouable (la boucle de jeu tourne, même moche), `p2` Systèmes (progression, sauvegarde, économie, sécurité serveur), `p3` Contenu (niveaux, ennemis, objets), `p4` Polish (UI finale, VFX, animations, sons, mobile), `p5` Publication (tests multi-joueurs, performance, page du jeu, publication). Adapte les titres au jeu.
+- **Étapes petites et vérifiables** : 15 à 120 min de travail de Claude chacune. Plus grosse : découpe-la. Titre à l'infinitif ou nominal court (« Placer et vendre une tour »), description de ce qui change dans le code ou la place.
+- **Critères d'acceptation** vérifiables par Claude, jamais « ça marche » : « playtest de 2 min sans erreur ni warning dans la console », « screen_capture du HUD sur écran téléphone : rien de coupé », « TestVFX passe », « l'achat est refusé côté serveur sans assez de pièces (test via execute_luau) », « luau-lsp strict sans erreur ». Ce qui ne se vérifie que par l'utilisateur (fluidité, ressenti) : le dire dans le critère (« avis de l'utilisateur sur la fluidité »).
+- **Dépendances** : seulement les vraies (l'étape ne peut pas commencer sans l'autre), sans cycle. Une étape de Polish ne dépend pas de toutes les étapes de Contenu.
+- **Skills** : les skills du panel utiles à l'étape (`ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender`, `roblox-dev:roblox-security`, `roblox-dev:roblox-datastores`…), d'après la table « Utilisation automatique » de `CLAUDE.md`.
+- Ce qui est déjà fait (d'après NOTES.md et le code) entre comme étapes **terminées non mesurées** (§ 5) : le pourcentage reflète alors le vrai avancement.
+
+## 3. Estimer en minutes de travail de Claude
+
+`estimation_min` est le temps de travail de Claude (tours et workflows, vérifications comprises : playtest, captures, corrections), **pas** le temps d'un humain ni la durée calendaire. Repères avant toute calibration : un module simple avec son test 15 à 30 min ; une UI complète avec captures mobile 45 à 90 min ; un effet VFX en couches vérifié 30 à 60 min ; une animation polie dans Blender 60 à 120 min ; un système serveur sécurisé avec DataStore 60 à 120 min.
+
+Puis `python scripts/roadmap.py calibration` : ratio réel / estimé sur toutes les étapes terminées et mesurées de tous les jeux. Au-dessus de 1, Claude met plus longtemps que prévu ; garde les estimations honnêtes (ne les gonfle pas pour coller au ratio), l'application et `etat` affichent déjà le « reste ajusté » = reste estimé × ratio. Tu peux réviser l'estimation d'une étape **pas encore commencée** si tu en sais plus ; jamais celle d'une étape terminée.
+
+## 4. Écrire ou modifier le fichier
+
+Format (version 1), JSON UTF-8, indentation de 2 espaces :
+
+```json
+{
+  "format": 1,
+  "jeu": "<Jeu>",
+  "objectif": "…",
+  "creee_le": "2026-11-06",
+  "maj_le": "2026-11-06T10:00:00Z",
+  "phases": [{ "id": "p1", "titre": "Prototype jouable", "description": "…" }],
+  "etapes": [
+    {
+      "id": "e01",
+      "phase": "p1",
+      "titre": "…",
+      "description": "…",
+      "criteres": ["playtest de 2 min sans erreur dans la console"],
+      "skills": ["ui-studio"],
+      "dependances": [],
+      "statut": "a_faire",
+      "estimation_min": 45,
+      "reel_s": 0,
+      "sessions": [],
+      "debut_le": null,
+      "fin_le": null,
+      "notes": ""
+    }
+  ]
+}
+```
+
+- Ids : `e01`, `e02`… (`e100` au-delà de 99), **stables pour toujours** : une étape abandonnée se supprime, son id ne se réutilise pas ; une nouvelle étape prend l'id libre suivant. Ordre du tableau = ordre de travail conseillé.
+- Statuts : `a_faire`, `en_cours`, `terminee`, `bloquee` (avec `bloquee_raison`). Change-les **par la CLI**, pas à la main.
+- À la main, tu ne touches qu'à la structure : objectif, phases, ajout/suppression/découpage d'étapes, titres, descriptions, critères, dépendances, skills, notes, estimations des étapes non commencées. Puis `python scripts/roadmap.py valider <Jeu>`, à corriger jusqu'à « roadmap valide ».
+- **Ne modifie jamais `reel_s` ni `sessions`** : la validation refuse un `reel_s` différent de la somme des sessions, et le temps mesuré est la seule donnée qu'on ne peut pas reconstituer.
+- Avant une refonte (plus de quelques étapes supprimées ou redécoupées), montre le plan à l'utilisateur et attends son accord.
+
+## 5. Étapes finies avant le chrono
+
+Pour ce qui était déjà fait quand la roadmap est créée : ajoute l'étape avec son estimation (ce qu'elle aurait coûté), puis `python scripts/roadmap.py terminer <Jeu> <id> --non-mesure`. Elle passe `terminee` avec `reel_s: null` : elle compte dans le pourcentage, l'application affiche « non mesuré », et elle reste hors de la calibration. Jamais de temps inventé.
+
+## 6. Protocole de travail sur une étape
+
+1. **Avant de travailler** sur une étape : `python scripts/roadmap.py demarrer <Jeu> <id>`. La commande rappelle les critères et signale les dépendances non terminées (préviens l'utilisateur si tu commences quand même). Une seule étape active pour tout le panel : démarrer une autre étape déplace le pointeur (l'ancienne reste `en_cours`).
+2. Le chrono est automatique : les hooks `UserPromptSubmit` et `Stop` (`.claude/hooks/roadmap-chrono.sh`) ajoutent la durée de chaque tour de Claude à l'étape active (session `tour`). Le temps où l'utilisateur lit ou réfléchit entre deux tours n'est jamais compté. Un tour de plus de 6 h est ignoré (marqueur périmé). Un tour interrompu par l'utilisateur (Échap) ne déclenche pas `Stop` : il n'est pas compté, et l'application affiche « Claude travaille » jusqu'à la demande suivante.
+3. **Travail sans rapport avec l'étape** (question générale, autre jeu, réglage du panel) : `python scripts/roadmap.py pause` d'abord, `demarrer` ensuite pour reprendre.
+4. **Workflow ou agent en arrière-plan** sur l'étape : il tourne après la fin du tour, les hooks ne le voient pas. À sa notification de fin, ajoute sa durée : `python scripts/roadmap.py ajouter-temps <Jeu> <id> <secondes> --source workflow`, avec la durée qu'elle indique, convertie en secondes (ex. 12 min 30 s → 750). Une fois par workflow.
+5. **Critères vérifiés** (playtest, console, captures, tests réellement faits dans ce tour ou un précédent) : `python scripts/roadmap.py terminer <Jeu> <id>`. Elle affiche réel / estimé : dis-le en une ligne à l'utilisateur avec le nouveau pourcentage. Jamais `terminer` sur un critère non vérifié.
+6. **Bloquée** (outil absent, étape manuelle de l'utilisateur, décision attendue) : `python scripts/roadmap.py bloquer <Jeu> <id> "<raison>"`, puis passe à une autre étape possible. Blocage levé : `reprendre <Jeu> <id>`, puis `demarrer`.
+7. Besoin nouveau en cours de route : ajoute d'abord une étape (§ 4), puis démarre-la.
+8. **NOTES.md à jour** : à chaque étape terminée ou bloquée, mets à jour l'état des systèmes, les décisions et le TODO de `jeux/<Jeu>/NOTES.md`. La roadmap dit quoi faire et combien de temps ça a pris ; NOTES.md dit comment le jeu est construit.
+
+## 7. Rendre compte
+
+Après création ou mise à jour : `python scripts/roadmap.py valider <Jeu>` puis `etat <Jeu>`, et donne à l'utilisateur en quelques lignes : l'objectif, les phases avec leur nombre d'étapes, le pourcentage, le temps estimé restant (et ajusté s'il y a une calibration), la prochaine étape conseillée (première `a_faire` dont les dépendances sont terminées) ; rappelle que l'onglet **Roadmap** de l'application affiche le détail.
+
+## Fichiers d'exécution (non versionnés)
+
+`.claude/roadmap-actif.json` (étape active : `jeu`, `etape`, `depuis`) et `.claude/roadmap-tours/<session>.json` (début du tour en cours) sont propres au PC et ignorés par Git, comme `.claude/.roadmap.lock` (verrou pris quelques millisecondes par chaque écriture ; un verrou de plus de 60 s est retiré tout seul). Pointeur vers une étape introuvable ou qui n'est plus en cours (signalé par `valider`) : `python scripts/roadmap.py pause`.

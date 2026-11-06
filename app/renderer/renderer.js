@@ -640,13 +640,17 @@ function etapeAMettreEnAvant(e) {
   return null;
 }
 
-// Réel « en direct » d'une étape : mesuré + tour de Claude en cours si elle est active.
+// Réel « en direct » d'une étape : mesuré + tour de Claude en cours si elle est active, compté comme le hook
+// de fin de tour (scripts/roadmap.py) : depuis max(début du tour, activation de l'étape).
 function estActive(e, etape) {
   return Boolean(e.actif && e.actif.jeu === e.jeu && e.actif.etape === etape.id);
 }
+function debutCompte(e) {
+  return Math.max(e.travail.depuis || 0, (e.actif && e.actif.depuis) || 0);
+}
 function reelEnDirect(e, etape) {
   const base = etape.reelS || 0;
-  if (estActive(e, etape) && e.travail && e.travail.actif) return base + (Date.now() - e.travail.depuis) / 1000;
+  if (estActive(e, etape) && e.travail && e.travail.actif) return base + Math.max(0, Date.now() - debutCompte(e)) / 1000;
   return base;
 }
 
@@ -655,7 +659,7 @@ function marquerDirect(n, e, etape) {
   if (estActive(e, etape) && e.travail && e.travail.actif) {
     n.dataset.direct = 'reel';
     n.dataset.base = String(etape.reelS || 0);
-    n.dataset.depuis = String(e.travail.depuis);
+    n.dataset.depuis = String(debutCompte(e));
   }
   return n;
 }
@@ -672,7 +676,7 @@ function majChronos() {
   for (const n of document.querySelectorAll('#vue-roadmap [data-direct]')) {
     const depuis = Number(n.dataset.depuis) || 0;
     if (n.dataset.direct === 'chrono') n.textContent = chrono(Date.now() - depuis);
-    else n.textContent = duree((Number(n.dataset.base) || 0) + (Date.now() - depuis) / 1000);
+    else n.textContent = duree((Number(n.dataset.base) || 0) + Math.max(0, Date.now() - depuis) / 1000);
   }
 }
 
@@ -801,7 +805,8 @@ function enteteRoadmap(e) {
   for (const s of ['terminee', 'en_cours', 'a_faire', 'bloquee']) {
     if (!r.compte[s] && s === 'bloquee') continue;
     const p = el('span', `rm-compte ${STATUTS[s].classe}`, null, el('span', 'rm-puce'));
-    p.append(document.createTextNode(`${r.compte[s]} ${STATUTS[s].texte.toLowerCase()}`));
+    const pluriel = r.compte[s] > 1 && (s === 'terminee' || s === 'bloquee') ? 's' : '';
+    p.append(document.createTextNode(`${r.compte[s]} ${STATUTS[s].texte.toLowerCase()}${pluriel}`));
     puces.append(p);
   }
   bloc.append(puces);

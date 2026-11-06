@@ -15,6 +15,7 @@
 # Racine du panel : --racine, sinon la variable ROADMAP_RACINE, sinon le dossier parent de scripts/.
 # État d'exécution (non versionné) : .claude/roadmap-actif.json et .claude/roadmap-tours/<session_id>.json.
 # Écritures atomiques (fichier temporaire puis remplacement), maj_le mis à jour, champs inconnus conservés.
+# Commandes qui écrivent et hook de fin : sous le verrou .claude/.roadmap.lock (deux sessions de Claude en même temps).
 
 from __future__ import annotations
 
@@ -40,6 +41,9 @@ RE_SESSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
 RE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DUREE_MAX_TOUR_S = 6 * 3600  # au-delà : marqueur périmé (tour interrompu sans hook Stop), ignoré
 AJOUT_MAX_S = 48 * 3600
+VERROU_ATTENTE_S = 5.0  # attente maximale du verrou (le hook a 15 s en tout)
+VERROU_PERIME_S = 60.0  # verrou plus vieux : processus tué en pleine écriture, on le retire
+COMMANDES_ECRITURE = ("demarrer", "pause", "terminer", "bloquer", "reprendre", "ajouter-temps", "hook-fin")
 
 
 class ErreurRoadmap(Exception):
@@ -116,6 +120,7 @@ class Panel:
         self.claude = self.racine / ".claude"
         self.actif = self.claude / "roadmap-actif.json"
         self.tours = self.claude / "roadmap-tours"
+        self.verrou = self.claude / ".roadmap.lock"
 
     def dossier_jeu(self, jeu: str) -> Path:
         if not isinstance(jeu, str) or not RE_JEU.match(jeu):
@@ -181,6 +186,55 @@ def supprimer(chemin: Path) -> None:
         chemin.unlink()
     except FileNotFoundError:
         pass
+
+
+class Verrou:
+    """Verrou inter-processus par création exclusive d'un fichier (Windows et Linux, bibliothèque standard).
+
+    Évite qu'un hook de fin de tour et la CLI d'une autre session lisent puis réécrivent la même roadmap en même
+    temps (mise à jour perdue). Sans dossier panel, rien à protéger : pas de verrou.
+    """
+
+    def __init__(self, panel: Panel):
+        self.chemin = panel.verrou
+        self.pris = False
+        self.actif = panel.racine.is_dir()
+
+    def __enter__(self) -> "Verrou":
+        if not self.actif:
+            return self
+        self.chemin.parent.mkdir(exist_ok=True)
+        limite = time.monotonic() + VERROU_ATTENTE_S
+        while True:
+            try:
+                fd = os.open(str(self.chemin), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except (FileExistsError, PermissionError):  # Windows : PermissionError si le verrou est en cours de suppression
+                try:
+                    perime = time.time() - self.chemin.stat().st_mtime > VERROU_PERIME_S
+                except OSError:
+                    perime = False
+                if perime:
+                    try:
+                        supprimer(self.chemin)
+                    except OSError:
+                        pass
+                    continue
+                if time.monotonic() > limite:
+                    raise ErreurRoadmap(
+                        f"Roadmap occupée par un autre processus ({self.chemin.name}) : réessaie dans un instant "
+                        f"(verrou de plus de {int(VERROU_PERIME_S)} s retiré automatiquement)."
+                    ) from None
+                time.sleep(0.05)
+                continue
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(str(os.getpid()))
+            self.pris = True
+            return self
+
+    def __exit__(self, *exc: object) -> None:
+        if self.pris:
+            supprimer(self.chemin)
+            self.pris = False
 
 
 def charger_roadmap(panel: Panel, jeu: str) -> dict:
@@ -862,15 +916,21 @@ def cmd_terminer(panel: Panel, args: argparse.Namespace) -> int:
     if etape.get("statut") == "terminee":
         afficher(f"{args.id} est déjà terminée (le {etape.get('fin_le')}).")
         return 0
-    liberer_si_active(panel, args.jeu, args.id)
+    if args.non_mesure:
+        # Vérifié avant tout changement : rien n'est crédité ni retiré si la commande est refusée.
+        if etape.get("sessions"):
+            raise ErreurRoadmap(f"{args.id} a déjà des sessions mesurées : --non-mesure est réservé aux étapes jamais chronométrées.")
+        actif = lire_actif(panel)
+        if actif and actif["jeu"] == args.jeu and actif["etape"] == args.id:
+            supprimer(panel.actif)  # étape non chronométrée : le tour en cours n'est pas crédité
+    else:
+        liberer_si_active(panel, args.jeu, args.id)
     donnees = charger_roadmap(panel, args.jeu)
     etape = trouver_etape(donnees, args.id)
     etape["statut"] = "terminee"
     etape["fin_le"] = iso(maintenant())
     etape.pop("bloquee_raison", None)
     if args.non_mesure:
-        if etape.get("sessions"):
-            raise ErreurRoadmap(f"{args.id} a déjà des sessions mesurées : --non-mesure est réservé aux étapes jamais chronométrées.")
         etape["reel_s"] = None
     sauver_roadmap(panel, args.jeu, donnees)
 
@@ -1074,8 +1134,9 @@ def main(argv: list[str] | None = None) -> int:
             panel = Panel(racine_par_defaut(args.racine))
             if args.hook == "debut":
                 hook_debut(panel)
-            else:
-                hook_fin(panel)
+            elif panel.tours.is_dir():
+                with Verrou(panel):
+                    hook_fin(panel)
         except BaseException:  # noqa: BLE001 - un hook ne doit jamais faire échouer le tour de Claude
             pass
         return 0
@@ -1084,6 +1145,9 @@ def main(argv: list[str] | None = None) -> int:
     args = construire_parseur().parse_args(argv)
     panel = Panel(racine_par_defaut(args.racine))
     try:
+        if args.commande in COMMANDES_ECRITURE:
+            with Verrou(panel):
+                return args.fonction(panel, args)
         return args.fonction(panel, args)
     except ErreurRoadmap as e:
         print(f"Erreur : {e}", file=sys.stderr)
