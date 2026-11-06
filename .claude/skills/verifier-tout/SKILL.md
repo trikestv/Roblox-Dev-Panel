@@ -124,6 +124,14 @@ if (Get-Command selene -ErrorAction SilentlyContinue) { selene --display-style q
   Selene finit par `Results:` puis le nombre d'erreurs, de warnings et d'erreurs d'analyse : rapporte-les, sans corriger. Erreur sur la bibliothèque standard Roblox : `verifier-setup` § 3. Le hook lui-même ne se teste qu'en éditant un fichier : ne le fais pas.
 - **App de bureau** (information) : `Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 -Filter 'Roblox Dev Panel.exe' -ErrorAction SilentlyContinue | Select-Object FullName`. Absente : peut-être la version portable, ou non installée.
 - **Graphify** (information) : `python -I -c "import importlib.metadata as m; print(m.version('graphifyy'))"`, et pour chaque jeu, si `jeux\<Jeu>\graphify-out\graph.html` existe.
+- **Roadmap** : `python scripts/roadmap.py valider --tous` (une roadmap invalide est un KO, avec le message de la CLI), puis le chrono :
+```powershell
+function T($nom, $bloc) { try { $r = & $bloc 2>&1 | Select-Object -First 1 } catch { $r = 'MANQUANT' }; if ($null -eq $r) { $r = '(aucune sortie)' }; Write-Host ('{0,-36} {1}' -f $nom, $r) }
+T 'Hooks du chrono dans settings.json' { (Get-Content .claude\settings.json -Raw) -match 'roadmap-chrono\.sh' }
+T 'Python 3.10+ (python)' { python -c "import sys; print(sys.version_info >= (3, 10))" }
+T 'Python 3.10+ (py -3)' { py -3 -c "import sys; print(sys.version_info >= (3, 10))" }
+```
+  Le hook prend le premier Python 3.10+ parmi `python3`, `python` et `py -3`. Aucun `True` : le chrono se tait et le temps réel des étapes n'est pas mesuré (KO, installer Python 3.10+). En information, l'étape active : `python scripts/roadmap.py etat <Jeu>` pour chaque jeu qui a un `ROADMAP.json`.
 
 ## 6. Sécurité
 

@@ -471,6 +471,7 @@ Puis résumer à l'utilisateur : services liés et statuts, nombre de scripts St
 
 - **Kits** : copier UI, VFX, Animation ou Modele3D avec la procédure du skill `nouveau-jeu`, section 8 « Ajouter ou mettre à jour un kit dans un jeu existant » (`cp -R "kit/$k" "jeux/$nom/ReplicatedStorage/Kit/$k"`). Le jeu n'a pas de `Main.server.luau` / `Main.local.luau` : brancher le kit dans le point d'entrée existant que l'utilisateur désigne, ou créer ces deux scripts seulement s'il le veut.
 - **Carte du code** : onglet **Carte du code** de l'application › **Générer**, ou `/graphify jeux/<Nom>` (sortie déplacée dans `jeux/<Nom>/graphify-out/`) : vue d'ensemble des modules et de leurs liens, utile pour un gros jeu repris.
+- **Roadmap** : `/roadmap <Nom>` (ou onglet **Roadmap** › **Générer**) : étapes jusqu'à la version 1 tirées des intentions de `NOTES.md`, sans inventer de contenu ; ce qui existe déjà est marqué terminé, « non mesuré ».
 - **Audit roblox-dev** (si le plugin `roblox-dev` est installé) : `roblox-dev:roblox-security` sur les remotes, `roblox-dev:roblox-datastores` sur les sauvegardes, `roblox-dev:roblox-performance`, `roblox-dev:roblox-architecture` pour un plan de rangement.
 
 ## 9. Règles pour la suite
