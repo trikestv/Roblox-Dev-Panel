@@ -29,6 +29,9 @@
         <symbol id="i-importer" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
         <symbol id="i-nuage" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
         <symbol id="i-generer"viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+        <symbol id="i-roadmap" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 3.5 2 3.5H5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 21h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-lecture" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
       </defs>
     </svg>
 
@@ -86,7 +89,7 @@
         </section>
       </aside>
 
-      <!-- Centre : terminal Claude et carte du code -->
+      <!-- Centre : terminal Claude, carte du code et roadmap -->
       <section class="centre carte terminal-carte">
         <div class="terminal-barre">
           <div class="onglets" role="tablist" aria-label="Vues">
@@ -98,6 +101,11 @@
             <button class="onglet" id="onglet-carte" role="tab" aria-selected="false" aria-controls="vue-carte" tabindex="-1" title="Carte du code (Graphify)">
               <svg><use href="#i-graphe" /></svg>
               <span>Carte du code</span>
+            </button>
+            <button class="onglet" id="onglet-roadmap" role="tab" aria-selected="false" aria-controls="vue-roadmap" tabindex="-1" title="Roadmap du jeu choisi">
+              <svg><use href="#i-roadmap" /></svg>
+              <span>Roadmap</span>
+              <span class="pastille" id="roadmap-pastille" hidden></span>
             </button>
           </div>
           <div class="terminal-jeu" id="terminal-jeu"></div>
@@ -165,6 +173,43 @@
               </div>
               <div class="rapport-texte" id="rapport-texte"></div>
             </aside>
+          </div>
+        </div>
+
+        <div class="vue vue-roadmap" id="vue-roadmap" role="tabpanel" aria-labelledby="onglet-roadmap" hidden>
+          <div class="carte-barre">
+            <div class="carte-source" id="roadmap-source">Aucune roadmap</div>
+            <div class="carte-actions">
+              <button class="btn petit accent" id="btn-roadmap-maj" title="Demande à Claude : /roadmap <Jeu> : mets à jour la roadmap">
+                <svg><use href="#i-relancer" /></svg>Mettre à jour
+              </button>
+              <button class="btn petit" id="btn-roadmap-ouvrir" title="Ouvrir jeux/<Jeu>/ROADMAP.json">
+                <svg><use href="#i-externe" /></svg>Ouvrir ROADMAP.json
+              </button>
+              <button class="icone-btn petit" id="btn-roadmap-recharger" title="Relire la roadmap">
+                <svg><use href="#i-relancer" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="roadmap-corps">
+            <div class="roadmap-contenu" id="roadmap-contenu" hidden></div>
+            <div class="carte-vide" id="roadmap-vide">
+              <span class="logo grand"><svg><use href="#i-roadmap" /></svg></span>
+              <h2 id="roadmap-vide-titre">Pas encore de roadmap</h2>
+              <p id="roadmap-vide-detail"></p>
+              <p>
+                La <strong>roadmap</strong> découpe le jeu en phases puis en étapes vérifiables (critères de playtest, de capture ou de test).
+                Chaque étape a un <strong>temps estimé</strong> de travail de Claude, puis, une fois finie, le <strong>temps réel</strong>
+                mesuré : la durée des tours de Claude (et de ses workflows en arrière-plan) pendant que l'étape est active. Ton temps à toi n'est pas compté.
+              </p>
+              <p>
+                En haut, le pourcentage de finition du jeu (pondéré par les estimations) ; le rapport réel / estimé des étapes déjà mesurées
+                corrige le temps qui reste. Le fichier <code>jeux/&lt;Jeu&gt;/ROADMAP.json</code> est versionné avec le jeu et cette page se met à jour toute seule.
+              </p>
+              <div class="dialogue-actions">
+                <button class="btn accent large" id="btn-roadmap-generer"><svg><use href="#i-generer" /></svg>Générer la roadmap</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>

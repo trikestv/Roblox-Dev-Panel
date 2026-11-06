@@ -36,6 +36,7 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 - `/installer-anim-vfx` : installe, vérifie et teste la chaîne animations + VFX (animation-mcp, animate-roblox-characters, keyframe-uploader) avec revue préalable et accord.
 - `/tester-kits` : lance les tests réels des kits dans Studio (`kit/tests/Test<Kit>.luau` via `execute_luau`), captures et bilan ; la partie statique tourne sur GitHub (« Qualité du code », `.github/workflows/qualite.yml`).
 - `/verifier-tout` : vérifie tout le panel (prérequis, MCP testés par un vrai appel, Studio et jeu, chaîne animations + VFX, skills, qualité des kits, sécurité, git) et rend un bilan, sans rien réparer.
+- `/roadmap` : roadmap d'un jeu (`jeux/<Jeu>/ROADMAP.json`) : étapes, estimations en minutes de travail de Claude, temps réel mesuré, % de finition ; affichée dans l'onglet **Roadmap** de l'application.
 - Panneau `roblox-dev-panel` (mod Claude Code, `.claude/skills/roblox-dev-panel/`) : ses boutons t'envoient des demandes ; `/panel` le rouvre.
 
 Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
@@ -59,6 +60,7 @@ N'attends pas qu'on nomme un skill : dès qu'une demande correspond à une ligne
 | tout vérifier, « est-ce que tout est installé / marche », bilan complet, après une mise à jour | `verifier-tout` |
 | installation, outil ou MCP qui ne répond pas, Script Sync bloqué, hook en échec | `verifier-setup` |
 | carte du code, architecture d'un gros jeu, « qui appelle quoi » | `graphify` |
+| roadmap, étapes, avancement, % de finition, planning, prochaine étape, « où en est le jeu », commencer ou finir une étape | `roadmap` |
 | remotes, triche, sécurité, sauvegarde/DataStore, lag/mémoire, tests, architecture d'un système | skills `roblox-dev:*` s'ils existent |
 
 Exemples : « une boutique » = `ui-studio` + `roblox-dev:roblox-security` (achats validés côté serveur) + `roblox-dev:roblox-datastores` ; « une épée avec un coup spécial » = `modele-3d-blender` + `animation-roblox` + `vfx-roblox`. Dis en une ligne quels skills tu utilises.
@@ -76,11 +78,13 @@ jeux/<Jeu>/                      # un dossier par jeu, lié par Script Sync
   StarterCharacterScripts/       # name.local.luau
   assets/                        # FBX exportés de Blender (non synchronisés)
   NOTES.md                       # concept, systèmes, décisions, TODO
+  ROADMAP.json                   # étapes, estimations, temps réel de Claude (skill roadmap)
   <Jeu>.rbxlx                    # place (File > Save to File), versionnée : seule copie de ce qui n'est pas du script
 kit/                             # sources des kits, copiées dans les jeux
   UI/ VFX/ Animation/ Modele3D/  # Luau
   blender/modele/ blender/animation/   # Python exécuté dans Blender via MCP
   exemples/                      # scripts de démo à copier dans un jeu
+scripts/roadmap.py               # CLI des roadmaps (python scripts/roadmap.py --help)
 ```
 
 Script Sync : `name.luau` = ModuleScript, `name.server.luau` = Script (serveur), `name.client.luau` = Script (client), `name.local.luau` = LocalScript, dossier = Folder, `name/init.luau` = module avec enfants. Seuls les scripts et Folders sont synchronisés : modèles, StarterGui et Workspace se modifient via le MCP.
@@ -94,9 +98,18 @@ Après modification d'un module, `execute_luau` peut renvoyer une version en cac
 Avant tout travail sur `jeux/<Jeu>/` :
 1. Lis `jeux/<Jeu>/NOTES.md` en entier (concept, intentions de l'utilisateur, structure, systèmes, décisions, TODO). S'il manque, ou s'il contient encore `Import : en cours`, termine d'abord `/importer-jeu` (jeu existant) ou `/nouveau-jeu`.
 2. Si `jeux/<Jeu>/graphify-out/GRAPH_REPORT.md` existe, lis ses sections principales (modules centraux, communautés) avant de toucher à l'architecture.
-3. Lis les scripts concernés avant de les modifier : le code synchronisé fait foi, pas les souvenirs d'une conversation précédente.
+3. Si `jeux/<Jeu>/ROADMAP.json` existe, lance `python scripts/roadmap.py etat <Jeu>` : étape en cours, étapes suivantes.
+4. Lis les scripts concernés avant de les modifier : le code synchronisé fait foi, pas les souvenirs d'une conversation précédente.
 
 Après chaque changement notable (système ajouté, décision, bug connu), mets `NOTES.md` à jour, sans attendre qu'on te le demande. C'est la mémoire du jeu d'une session à l'autre.
+
+## Roadmap d'un jeu
+
+`jeux/<Jeu>/ROADMAP.json` (skill `roadmap`) : chaque étape a une estimation en minutes de travail de Claude et un temps réel mesuré. Les hooks `UserPromptSubmit` et `Stop` ajoutent la durée de chaque tour à l'étape active ; le temps de l'utilisateur n'est jamais compté.
+- Avant de travailler sur une étape : `python scripts/roadmap.py demarrer <Jeu> <id>` (une seule étape active pour tout le panel). Travail sans rapport avec elle : `python scripts/roadmap.py pause` d'abord.
+- Critères de l'étape vérifiés (playtest, console, captures, tests) : `python scripts/roadmap.py terminer <Jeu> <id>`. Bloquée : `bloquer <Jeu> <id> "<raison>"`.
+- Workflow ou agent en arrière-plan sur une étape : à sa fin, `python scripts/roadmap.py ajouter-temps <Jeu> <id> <secondes> --source workflow`, avec la durée de sa notification (les hooks ne mesurent que les tours).
+- Ne modifie jamais `reel_s` ni `sessions` à la main. Un nouveau besoin notable devient une étape (skill `roadmap`) avant d'être commencé. Sous Windows, si `python` n'existe pas : `py -3`.
 
 ## Animations & VFX
 

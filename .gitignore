@@ -9,6 +9,9 @@ graphify-out.panel/
 Thumbs.db
 # Réglages Claude Code personnels
 .claude/settings.local.json
+# Roadmap : chrono en cours (étape active, tours de Claude), propre à chaque PC
+.claude/roadmap-actif.json
+.claude/roadmap-tours/
 # Bytecode Python (py_compile des scripts Blender)
 __pycache__/
 *.pyc

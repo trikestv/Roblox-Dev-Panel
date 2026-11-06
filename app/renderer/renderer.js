@@ -1,6 +1,6 @@
 'use strict';
 
-// Interface du panel : terminal xterm.js, carte du code (Graphify), jeux, état des outils, actions.
+// Interface du panel : terminal xterm.js, carte du code (Graphify), roadmap, jeux, état des outils, actions.
 
 const P = window.panel;
 const $ = (id) => document.getElementById(id);
@@ -270,25 +270,25 @@ async function envoyerAClaude(texte) {
   return ok;
 }
 
-// ---------- Onglets : Terminal | Carte du code ----------
+// ---------- Onglets : Terminal | Carte du code | Roadmap ----------
+
+const ONGLETS = ['terminal', 'carte', 'roadmap'];
 
 function afficherOnglet(nom, focusTerminal = true) {
-  const carte = nom === 'carte';
-  ongletActif = carte ? 'carte' : 'terminal';
+  ongletActif = ONGLETS.includes(nom) ? nom : 'terminal';
   // Le terminal reste démarré quand il est caché : seul l'affichage change.
-  $('vue-terminal').hidden = carte;
-  $('vue-carte').hidden = !carte;
-  $('actions-terminal').hidden = carte;
-  for (const [id, actif] of [
-    ['onglet-terminal', !carte],
-    ['onglet-carte', carte],
-  ]) {
-    $(id).classList.toggle('actif', actif);
-    $(id).setAttribute('aria-selected', String(actif));
-    $(id).tabIndex = actif ? 0 : -1;
+  for (const o of ONGLETS) {
+    const actif = o === ongletActif;
+    $(`vue-${o}`).hidden = !actif;
+    $(`onglet-${o}`).classList.toggle('actif', actif);
+    $(`onglet-${o}`).setAttribute('aria-selected', String(actif));
+    $(`onglet-${o}`).tabIndex = actif ? 0 : -1;
   }
-  if (carte) {
+  $('actions-terminal').hidden = ongletActif !== 'terminal';
+  if (ongletActif === 'carte') {
     rafraichirCarte(false);
+  } else if (ongletActif === 'roadmap') {
+    rafraichirRoadmap();
   } else {
     // Réajuste xterm à la zone redevenue visible.
     requestAnimationFrame(() => {
@@ -296,15 +296,21 @@ function afficherOnglet(nom, focusTerminal = true) {
       if (term && focusTerminal) term.focus();
     });
   }
+  majChronos();
 }
 
-$('onglet-terminal').addEventListener('click', () => afficherOnglet('terminal'));
-$('onglet-carte').addEventListener('click', () => afficherOnglet('carte'));
+for (const o of ONGLETS) $(`onglet-${o}`).addEventListener('click', () => afficherOnglet(o));
 $('onglet-terminal').closest('[role="tablist"]').addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const i = ONGLETS.indexOf(ongletActif);
+  let cible = '';
+  if (e.key === 'ArrowLeft') cible = ONGLETS[(i + ONGLETS.length - 1) % ONGLETS.length];
+  else if (e.key === 'ArrowRight') cible = ONGLETS[(i + 1) % ONGLETS.length];
+  else if (e.key === 'Home') cible = ONGLETS[0];
+  else if (e.key === 'End') cible = ONGLETS[ONGLETS.length - 1];
+  if (!cible) return;
   e.preventDefault();
-  afficherOnglet(ongletActif === 'carte' ? 'terminal' : 'carte', false);
-  $(ongletActif === 'carte' ? 'onglet-carte' : 'onglet-terminal').focus();
+  afficherOnglet(cible, false);
+  $(`onglet-${cible}`).focus();
 });
 
 // ---------- Carte du code (Graphify) ----------
@@ -526,6 +532,510 @@ $('btn-carte-rapport').addEventListener('click', () => {
 // Onglet caché : seul l'état est noté, l'iframe se recharge à l'affichage.
 P.surCarte((e) => rendreCarte(e, true));
 
+// ---------- Roadmap ----------
+// Tout est calculé par le processus principal ; ici, uniquement de l'affichage (textContent, jamais innerHTML).
+
+const roadmapUi = {
+  etat: null,
+  jeuSuivi: null, // jeu transmis au processus principal (null : pas encore)
+  ouvertes: new Set(), // étapes dépliées (gardées entre deux rendus)
+  minuterie: null,
+};
+
+const STATUTS = {
+  a_faire: { texte: 'À faire', classe: 'a-faire' },
+  en_cours: { texte: 'En cours', classe: 'en-cours' },
+  terminee: { texte: 'Terminée', classe: 'terminee' },
+  bloquee: { texte: 'Bloquée', classe: 'bloquee' },
+};
+
+// Secondes → « 45 min », « 1 h 15 », « 2 h » (« 20 s » sous la minute).
+function duree(secondes) {
+  if (typeof secondes !== 'number' || !Number.isFinite(secondes)) return '—';
+  const s = Math.max(0, Math.round(secondes));
+  if (s < 60) return `${s} s`;
+  const min = Math.round(s / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+const dureeMin = (min) => duree(min * 60);
+
+// Millisecondes → chronomètre « 4:07 » ou « 1:02:03 ».
+function chrono(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+const ratioTexte = (r) => `×${Number(r.toFixed(2)).toLocaleString('fr-FR')}`;
+const dateCourte = (ms) => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+// Petit constructeur DOM : el('span', 'classe', 'texte', enfants…).
+function el(balise, classe, texte, ...enfants) {
+  const n = document.createElement(balise);
+  if (classe) n.className = classe;
+  if (texte !== undefined && texte !== null && texte !== '') n.textContent = String(texte);
+  for (const c of enfants) if (c) n.appendChild(c);
+  return n;
+}
+
+function icone(id) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${id}`);
+  svg.appendChild(use);
+  svg.setAttribute('aria-hidden', 'true');
+  return svg;
+}
+
+function barre(pourcentage, classe, libelle) {
+  const b = el('div', `rm-barre ${classe || ''}`);
+  b.setAttribute('role', 'progressbar');
+  b.setAttribute('aria-valuemin', '0');
+  b.setAttribute('aria-valuemax', '100');
+  b.setAttribute('aria-valuenow', String(pourcentage));
+  if (libelle) b.setAttribute('aria-label', libelle);
+  const r = el('span');
+  r.style.width = `${Math.max(0, Math.min(100, pourcentage))}%`;
+  b.appendChild(r);
+  return b;
+}
+
+function pilule(statut) {
+  const s = STATUTS[statut] || STATUTS.a_faire;
+  return el('span', `rm-pill ${s.classe}`, s.texte);
+}
+
+async function rafraichirRoadmap() {
+  let e = null;
+  try {
+    e = await P.etatRoadmap(etatUi.jeu);
+  } catch (err) {
+    erreursPage.push(`roadmap : ${err.message}`);
+  }
+  roadmapUi.jeuSuivi = etatUi.jeu;
+  rendreRoadmap(e);
+}
+
+// Prévient le processus principal quand le jeu choisi change (il surveille alors sa roadmap).
+function suivreJeuRoadmap() {
+  if (roadmapUi.jeuSuivi === etatUi.jeu) return;
+  roadmapUi.ouvertes.clear();
+  rafraichirRoadmap();
+}
+
+// Étape active de ce jeu, sinon première étape en cours (en pause), sinon prochaine étape prête.
+function etapeAMettreEnAvant(e) {
+  const etapes = e.roadmap.etapes;
+  const actif = e.actif && e.actif.jeu === e.jeu ? etapes.find((x) => x.id === e.actif.etape) : null;
+  if (actif) return { etape: actif, mode: 'active' };
+  const enCours = etapes.find((x) => x.statut === 'en_cours');
+  if (enCours) return { etape: enCours, mode: 'pause' };
+  const prochaine = etapes.find((x) => x.pret);
+  if (prochaine) return { etape: prochaine, mode: 'prochaine' };
+  return null;
+}
+
+// Réel « en direct » d'une étape : mesuré + tour de Claude en cours si elle est active.
+function estActive(e, etape) {
+  return Boolean(e.actif && e.actif.jeu === e.jeu && e.actif.etape === etape.id);
+}
+function reelEnDirect(e, etape) {
+  const base = etape.reelS || 0;
+  if (estActive(e, etape) && e.travail && e.travail.actif) return base + (Date.now() - e.travail.depuis) / 1000;
+  return base;
+}
+
+// Zones mises à jour chaque seconde (chronomètres) sans tout reconstruire.
+function marquerDirect(n, e, etape) {
+  if (estActive(e, etape) && e.travail && e.travail.actif) {
+    n.dataset.direct = 'reel';
+    n.dataset.base = String(etape.reelS || 0);
+    n.dataset.depuis = String(e.travail.depuis);
+  }
+  return n;
+}
+
+function majChronos() {
+  const e = roadmapUi.etat;
+  const vivant = ongletActif === 'roadmap' && e && e.travail && e.travail.actif;
+  if (vivant && !roadmapUi.minuterie) roadmapUi.minuterie = setInterval(majChronos, 1000);
+  if (!vivant && roadmapUi.minuterie) {
+    clearInterval(roadmapUi.minuterie);
+    roadmapUi.minuterie = null;
+  }
+  if (!vivant) return;
+  for (const n of document.querySelectorAll('#vue-roadmap [data-direct]')) {
+    const depuis = Number(n.dataset.depuis) || 0;
+    if (n.dataset.direct === 'chrono') n.textContent = chrono(Date.now() - depuis);
+    else n.textContent = duree((Number(n.dataset.base) || 0) + (Date.now() - depuis) / 1000);
+  }
+}
+
+async function demanderRoadmap(type, etape = '') {
+  if (!etatUi.terminalActif) {
+    toast('Le terminal n\'est pas démarré : clique sur Redémarrer.', 'erreur');
+    return;
+  }
+  const ok = resultat(await P.demandeRoadmap({ type, jeu: etatUi.jeu, etape }));
+  // Claude répond (et demande parfois une permission) dans le terminal.
+  if (ok) afficherOnglet('terminal');
+}
+
+function libelleRoadmap(e) {
+  const zone = $('roadmap-source');
+  zone.textContent = '';
+  const fort = document.createElement('strong');
+  let suite = '';
+  if (!e || !e.panel) fort.textContent = 'Aucun dossier panel';
+  else if (!e.jeu) fort.textContent = 'Aucun jeu choisi';
+  else if (!e.existe) fort.textContent = `${e.jeu} : pas encore de roadmap`;
+  else {
+    fort.textContent = `Roadmap de ${e.jeu}`;
+    suite = ` · jeux/${e.jeu}/ROADMAP.json`;
+  }
+  zone.append(fort, document.createTextNode(suite));
+  if (e && e.maj) zone.append(document.createTextNode(` · ${dateCourte(e.maj)}`));
+  zone.title = zone.textContent;
+}
+
+function rendreRoadmap(e) {
+  const a = e && e.ok ? e : null;
+  roadmapUi.etat = a;
+  libelleRoadmap(a);
+  const avecJeu = Boolean(a && a.panel && a.jeu);
+  const lisible = Boolean(a && a.roadmap && a.resume);
+  $('btn-roadmap-maj').disabled = !(avecJeu && a.existe);
+  $('btn-roadmap-ouvrir').disabled = !(avecJeu && a.existe);
+  $('btn-roadmap-recharger').disabled = !(a && a.panel);
+  $('btn-roadmap-generer').disabled = !avecJeu;
+
+  // Pastille de l'onglet : pourcentage du jeu choisi.
+  const pastille = $('roadmap-pastille');
+  pastille.hidden = !lisible;
+  pastille.textContent = lisible ? `${a.resume.pourcentage} %` : '';
+
+  $('roadmap-contenu').hidden = !lisible;
+  $('roadmap-vide').hidden = lisible;
+  if (lisible) rendreContenuRoadmap(a);
+  else rendreRoadmapVide(a);
+  majChronos();
+}
+
+function rendreRoadmapVide(a) {
+  let titre = 'Pas encore de roadmap';
+  let detail = '';
+  let generer = true;
+  if (!a || !a.panel) {
+    titre = 'Choisis d\'abord le dossier Roblox-Dev-Panel';
+    detail = 'Roue dentée en haut à droite.';
+    generer = false;
+  } else if (!a.jeu) {
+    titre = 'Choisis un jeu';
+    detail = 'Chaque jeu a sa propre roadmap : choisis-le dans la liste à gauche.';
+    generer = false;
+  } else if (a.existe) {
+    titre = 'ROADMAP.json illisible';
+    detail = `${a.jeu} : ${a.erreur || 'contenu invalide'}. Ouvre le fichier pour le corriger, ou Mettre à jour pour que Claude le répare.`;
+    generer = false;
+  } else {
+    titre = `Pas encore de roadmap pour ${a.jeu}`;
+    detail = `Générer demande à Claude de lire NOTES.md et le code de ${a.jeu}, puis d'écrire jeux/${a.jeu}/ROADMAP.json.`;
+  }
+  $('roadmap-vide-titre').textContent = titre;
+  $('roadmap-vide-detail').textContent = detail;
+  $('roadmap-vide-detail').classList.toggle('erreur', Boolean(a && a.existe && !a.roadmap));
+  $('btn-roadmap-generer').hidden = !generer;
+}
+
+function rendreContenuRoadmap(e) {
+  const zone = $('roadmap-contenu');
+  // Garde le focus et le défilement à travers la reconstruction.
+  const focus = document.activeElement && zone.contains(document.activeElement) ? document.activeElement.dataset.cle : '';
+  const defilement = zone.scrollTop;
+  zone.textContent = '';
+  zone.append(enteteRoadmap(e));
+  const avant = carteEnAvant(e);
+  if (avant) zone.append(avant);
+  if (e.roadmap.avertissements.length) zone.append(avertissementsRoadmap(e.roadmap.avertissements));
+  for (const bloc of phasesRoadmap(e)) zone.append(bloc);
+  if (e.roadmap.etapes.length === 0) zone.append(el('p', 'vide rm-sans-etape', 'Aucune étape : Mettre à jour demande à Claude de découper le jeu en étapes.'));
+  zone.scrollTop = defilement;
+  if (focus) {
+    const cible = zone.querySelector(`[data-cle="${CSS.escape(focus)}"]`);
+    if (cible) cible.focus();
+  }
+}
+
+function enteteRoadmap(e) {
+  const r = e.resume;
+  const tete = el('div', 'rm-tete');
+  const texte = el('div', 'rm-tete-texte', null, el('div', 'rm-surtitre', 'Roadmap'), el('h2', 'rm-jeu', e.jeu));
+  if (e.roadmap.objectif) texte.append(el('p', 'rm-objectif', e.roadmap.objectif));
+  const pct = el('div', 'rm-pct', null, el('span', 'rm-pct-valeur', String(r.pourcentage)), el('span', 'rm-pct-signe', '%'));
+  pct.append(el('span', 'rm-pct-legende', 'du jeu terminé'));
+  pct.title = `Pourcentage pondéré par les estimations : ${dureeMin(r.estimeTermineMin)} terminées sur ${dureeMin(r.estimeTotalMin)}.`;
+  tete.append(texte, pct);
+
+  const bloc = el('section', 'rm-resume', null, tete, barre(r.pourcentage, 'grande', `Avancement de ${e.jeu}`));
+
+  // « X/Y étapes · estimé total … · réel mesuré … · reste ajusté ~… (ratio ×1,3) »
+  const ligne = el('p', 'rm-ligne-resume');
+  const morceaux = [
+    `${r.compte.terminee}/${r.total} étapes`,
+    `estimé total ${dureeMin(r.estimeTotalMin)}`,
+    `réel mesuré ${duree(r.reelMesureS)}${r.nonMesurees ? ` (${r.nonMesurees} non mesurée${r.nonMesurees > 1 ? 's' : ''})` : ''}`,
+    r.ratio === null ? `reste ~${dureeMin(r.resteMin)} (pas encore de mesure pour ajuster)` : `reste ajusté ~${dureeMin(r.resteAjusteMin)} (ratio ${ratioTexte(r.ratio)})`,
+  ];
+  ligne.textContent = morceaux.join(' · ');
+  ligne.title =
+    'Temps de travail de Claude, pas le tien. Ratio = réel / estimé sur les étapes terminées et mesurées de tous les jeux ' +
+    `(${e.calibration.jeux} roadmap${e.calibration.jeux > 1 ? 's' : ''}).`;
+  bloc.append(ligne);
+
+  const puces = el('div', 'rm-comptes');
+  for (const s of ['terminee', 'en_cours', 'a_faire', 'bloquee']) {
+    if (!r.compte[s] && s === 'bloquee') continue;
+    const p = el('span', `rm-compte ${STATUTS[s].classe}`, null, el('span', 'rm-puce'));
+    p.append(document.createTextNode(`${r.compte[s]} ${STATUTS[s].texte.toLowerCase()}`));
+    puces.append(p);
+  }
+  bloc.append(puces);
+
+  // Claude travaille sans étape active dans ce jeu : ce temps n'est pas compté ici.
+  const actifIci = e.actif && e.actif.jeu === e.jeu;
+  if (e.actif && !actifIci) {
+    bloc.append(el('p', 'rm-note', `Étape active dans ${e.actif.jeu} (${e.actif.etape}) : le temps de Claude est compté là-bas.`));
+  } else if (!e.actif && e.travail.actif) {
+    const n = el('p', 'rm-note', null, el('span', 'point vert attente'));
+    n.append(document.createTextNode(' Claude travaille depuis '));
+    const c = el('span', 'rm-chrono', chrono(Date.now() - e.travail.depuis));
+    c.dataset.direct = 'chrono';
+    c.dataset.depuis = String(e.travail.depuis);
+    n.append(c, document.createTextNode(' : aucune étape active, ce temps n\'est compté dans aucune roadmap.'));
+    bloc.append(n);
+  }
+  return bloc;
+}
+
+function carteEnAvant(e) {
+  const choix = etapeAMettreEnAvant(e);
+  if (!choix) return null;
+  const { etape, mode } = choix;
+  const carte = el('section', `rm-avant ${mode}`);
+  const titres = { active: 'Étape en cours', pause: 'En cours · en pause', prochaine: 'Prochaine étape' };
+  const phase = e.roadmap.phases.find((p) => p.id === etape.phase);
+  const haut = el('div', 'rm-avant-haut', null, el('span', 'rm-surtitre', titres[mode]), el('span', 'rm-id', etape.id));
+  if (phase) haut.append(el('span', 'rm-avant-phase', phase.titre));
+  carte.append(haut, el('h3', 'rm-avant-titre', etape.titre));
+
+  const temps = el('div', 'rm-avant-temps');
+  temps.append(el('span', 'rm-chiffre', null, el('small', '', 'Estimé'), el('strong', '', dureeMin(etape.estimationMin))));
+  if (mode !== 'prochaine') {
+    const reel = marquerDirect(el('strong', '', duree(reelEnDirect(e, etape))), e, etape);
+    temps.append(el('span', 'rm-chiffre', null, el('small', '', 'Réel jusqu\'ici'), reel));
+    const part = etape.estimationMin > 0 ? Math.round((100 * reelEnDirect(e, etape)) / 60 / etape.estimationMin) : 0;
+    const b = barre(Math.min(100, part), part > 100 ? 'depasse' : '', 'Temps réel par rapport à l\'estimation');
+    b.title = `${part} % de l'estimation`;
+    temps.append(b);
+  }
+  carte.append(temps);
+
+  const etatTravail = el('div', 'rm-travail');
+  if (mode === 'active' && e.travail.actif) {
+    etatTravail.append(el('span', 'point vert attente'), el('span', '', 'Claude travaille'));
+    const c = el('span', 'rm-chrono', chrono(Date.now() - e.travail.depuis));
+    c.dataset.direct = 'chrono';
+    c.dataset.depuis = String(e.travail.depuis);
+    etatTravail.append(c);
+    if (e.travail.sessions > 1) etatTravail.append(el('span', 'rm-discret', `${e.travail.sessions} sessions`));
+  } else if (mode === 'active') {
+    etatTravail.append(el('span', 'point gris'), el('span', '', 'En attente de Claude : le temps se compte pendant ses tours.'));
+    if (e.actif.depuis) etatTravail.append(el('span', 'rm-discret', `active depuis ${dateCourte(e.actif.depuis)}`));
+  } else if (mode === 'pause') {
+    etatTravail.append(el('span', 'point orange'), el('span', '', 'Pas d\'étape active : aucun temps n\'est compté.'));
+    etatTravail.append(boutonEtape('Reprendre', 'reprendre', etape, `Demande à Claude : /roadmap ${e.jeu} : reprends l'étape ${etape.id}`));
+  } else {
+    etatTravail.append(el('span', 'point gris'), el('span', '', 'Dépendances terminées : prête à commencer.'));
+    etatTravail.append(boutonEtape('Commencer', 'commencer', etape, `Demande à Claude : /roadmap ${e.jeu} : commence l'étape ${etape.id}`));
+  }
+  carte.append(etatTravail);
+  return carte;
+}
+
+function boutonEtape(texte, type, etape, titre) {
+  const b = el('button', 'btn petit accent rm-commencer', null, icone('i-lecture'));
+  b.append(document.createTextNode(texte));
+  b.type = 'button';
+  b.title = titre;
+  b.dataset.cle = `${type}:${etape.id}`;
+  b.addEventListener('click', () => demanderRoadmap(type, etape.id));
+  return b;
+}
+
+function avertissementsRoadmap(liste) {
+  const d = el('details', 'rm-avertissements');
+  d.append(el('summary', '', `${liste.length} incohérence${liste.length > 1 ? 's' : ''} dans ROADMAP.json`));
+  const ul = el('ul');
+  for (const t of liste) ul.append(el('li', '', t));
+  d.append(ul, el('p', 'aide', 'Mettre à jour demande à Claude de corriger (il valide avec python scripts/roadmap.py valider).'));
+  return d;
+}
+
+// Une section par phase (dans l'ordre du fichier), puis les étapes sans phase connue.
+function phasesRoadmap(e) {
+  const groupes = e.roadmap.phases.map((p) => ({ phase: p, etapes: e.roadmap.etapes.filter((x) => x.phase === p.id) }));
+  const orphelines = e.roadmap.etapes.filter((x) => x.phase === '');
+  if (orphelines.length) groupes.push({ phase: { id: '', titre: 'Sans phase', description: '' }, etapes: orphelines });
+  return groupes.filter((g) => g.etapes.length || g.phase.id).map((g, i) => sectionPhase(e, g.phase, g.etapes, i + 1));
+}
+
+function sectionPhase(e, phase, etapes, numero) {
+  const total = etapes.reduce((s, x) => s + x.estimationMin, 0);
+  const fini = etapes.filter((x) => x.statut === 'terminee');
+  const pct = total > 0 ? Math.round((100 * fini.reduce((s, x) => s + x.estimationMin, 0)) / total) : 0;
+  const sec = el('section', `rm-phase${etapes.length && fini.length === etapes.length ? ' finie' : ''}`);
+  const tete = el('div', 'rm-phase-tete');
+  tete.append(el('span', 'rm-phase-num', phase.id ? String(numero) : '?'), el('h3', '', phase.titre));
+  tete.append(el('span', 'rm-phase-stats', `${fini.length}/${etapes.length} · ${pct} %`));
+  sec.append(tete);
+  if (phase.description) sec.append(el('p', 'rm-phase-desc', phase.description));
+  sec.append(barre(pct, 'petite', `Avancement de la phase ${phase.titre}`));
+  const liste = el('ol', 'rm-etapes');
+  for (const etape of etapes) liste.append(ligneEtape(e, etape));
+  if (!etapes.length) liste.append(el('li', 'rm-vide-phase', 'Aucune étape dans cette phase.'));
+  sec.append(liste);
+  return sec;
+}
+
+function ligneEtape(e, etape) {
+  const parId = new Map(e.roadmap.etapes.map((x) => [x.id, x]));
+  const ouverte = roadmapUi.ouvertes.has(etape.id);
+  const active = estActive(e, etape);
+  const li = el('li', `rm-etape ${STATUTS[etape.statut].classe}${ouverte ? ' ouverte' : ''}${active ? ' active' : ''}`);
+  const idDetail = `rm-detail-${etape.id}`;
+
+  const ligne = el('div', 'rm-ligne');
+  const deplier = el('button', 'rm-deplier', null, icone('i-chevron'), pilule(etape.statut), el('span', 'rm-id', etape.id), el('span', 'rm-titre', etape.titre));
+  deplier.type = 'button';
+  deplier.setAttribute('aria-expanded', String(ouverte));
+  deplier.setAttribute('aria-controls', idDetail);
+  deplier.dataset.cle = `deplier:${etape.id}`;
+  deplier.title = etape.titre;
+  ligne.append(deplier);
+
+  if (etape.dependances.length) {
+    const deps = el('span', 'rm-deps');
+    for (const d of etape.dependances) {
+      const cible = parId.get(d);
+      const chip = el('span', `rm-dep ${cible ? STATUTS[cible.statut].classe : 'inconnue'}`, d);
+      chip.title = cible ? `Dépend de ${d} « ${cible.titre} » (${STATUTS[cible.statut].texte.toLowerCase()})` : `Dépendance ${d} inconnue`;
+      deps.append(chip);
+    }
+    ligne.append(deps);
+  }
+
+  const temps = el('span', 'rm-temps');
+  const est = el('span', 'rm-est', dureeMin(etape.estimationMin));
+  est.title = 'Temps estimé de travail de Claude';
+  temps.append(est);
+  if (etape.statut === 'terminee') {
+    if (etape.reelS !== null && etape.reelS > 0) {
+      const reel = el('span', 'rm-reel', duree(etape.reelS));
+      const ecart = etape.reelS / 60 - etape.estimationMin;
+      reel.title = `Réel mesuré : ${duree(etape.reelS)} pour ${dureeMin(etape.estimationMin)} estimées`;
+      temps.append(reel);
+      if (Math.abs(ecart) >= 1) {
+        const delta = el('span', `rm-delta ${ecart < 0 ? 'vite' : 'lent'}`, `${ecart < 0 ? '−' : '+'}${dureeMin(Math.abs(ecart))}`);
+        delta.title = ecart < 0 ? 'Plus rapide que l\'estimation' : 'Plus lent que l\'estimation';
+        temps.append(delta);
+      } else {
+        temps.append(el('span', 'rm-delta juste', '≈'));
+      }
+    } else {
+      const nm = el('span', 'rm-reel non-mesure', 'non mesuré');
+      nm.title = 'Étape finie avant le suivi du temps (reel_s null)';
+      temps.append(nm);
+    }
+  } else if (etape.statut === 'en_cours' || (etape.reelS !== null && etape.reelS > 0)) {
+    const reel = marquerDirect(el('span', 'rm-reel en-cours', duree(reelEnDirect(e, etape))), e, etape);
+    reel.title = 'Réel jusqu\'ici';
+    temps.append(reel);
+  }
+  ligne.append(temps);
+
+  if (etape.statut === 'a_faire' && etape.pret) {
+    ligne.append(boutonEtape('Commencer', 'commencer', etape, `Demande à Claude : /roadmap ${e.jeu} : commence l'étape ${etape.id}`));
+  }
+  li.append(ligne);
+
+  const detail = el('div', 'rm-detail');
+  detail.id = idDetail;
+  detail.hidden = !ouverte;
+  remplirDetail(detail, e, etape, parId);
+  li.append(detail);
+
+  deplier.addEventListener('click', () => {
+    const ouvrir = detail.hidden;
+    detail.hidden = !ouvrir;
+    li.classList.toggle('ouverte', ouvrir);
+    deplier.setAttribute('aria-expanded', String(ouvrir));
+    if (ouvrir) roadmapUi.ouvertes.add(etape.id);
+    else roadmapUi.ouvertes.delete(etape.id);
+  });
+  return li;
+}
+
+function remplirDetail(detail, e, etape, parId) {
+  if (etape.statut === 'bloquee') {
+    detail.append(el('p', 'rm-bloque', `Bloquée : ${etape.bloqueeRaison || 'raison non précisée'}`));
+  }
+  if (etape.description) detail.append(el('p', 'rm-description', etape.description));
+  if (etape.criteres.length) {
+    const fait = etape.statut === 'terminee';
+    const ul = el('ul', 'rm-criteres');
+    ul.setAttribute('aria-label', 'Critères d\'acceptation');
+    for (const c of etape.criteres) {
+      const li = el('li', fait ? 'fait' : '', null, el('span', 'rm-case', fait ? '✓' : ''));
+      li.append(el('span', '', c));
+      ul.append(li);
+    }
+    detail.append(el('h4', '', 'Critères d\'acceptation'), ul);
+  }
+  const infos = el('div', 'rm-infos');
+  if (etape.skills.length) {
+    const s = el('span', 'rm-info', null, el('small', '', 'Skills'));
+    for (const k of etape.skills) s.append(el('code', '', k));
+    infos.append(s);
+  }
+  if (etape.dependances.length) {
+    const textes = etape.dependances.map((d) => (parId.get(d) ? `${d} « ${parId.get(d).titre} »` : `${d} (inconnue)`));
+    infos.append(el('span', 'rm-info', null, el('small', '', 'Dépend de'), el('span', '', textes.join(', '))));
+  }
+  const dates = [];
+  if (etape.debutLe) dates.push(`commencée le ${dateCourte(etape.debutLe)}`);
+  if (etape.finLe) dates.push(`terminée le ${dateCourte(etape.finLe)}`);
+  if (dates.length) infos.append(el('span', 'rm-info', null, el('small', '', 'Dates'), el('span', '', dates.join(' · '))));
+  if (etape.sessions) infos.append(el('span', 'rm-info', null, el('small', '', 'Mesure'), el('span', '', `${etape.sessions} session${etape.sessions > 1 ? 's' : ''} de travail`)));
+  if (infos.childNodes.length) detail.append(infos);
+  if (etape.notes) detail.append(el('p', 'rm-notes', etape.notes));
+  if (!detail.childNodes.length) detail.append(el('p', 'vide', 'Pas de détail pour cette étape.'));
+}
+
+$('btn-roadmap-generer').addEventListener('click', () => demanderRoadmap('generer'));
+$('btn-roadmap-maj').addEventListener('click', () => demanderRoadmap('maj'));
+$('btn-roadmap-ouvrir').addEventListener('click', async () => resultat(await P.ouvrirRoadmap()));
+$('btn-roadmap-recharger').addEventListener('click', () => rafraichirRoadmap());
+
+// ROADMAP.json réécrit, étape activée, tour de Claude commencé ou fini (surveillance du processus principal).
+P.surRoadmap((e) => {
+  if (e && e.jeu === (roadmapUi.jeuSuivi || '')) rendreRoadmap(e);
+});
+
 async function preremplir(texte) {
   if (!etatUi.terminalActif) {
     toast('Le terminal n\'est pas démarré : clique sur Redémarrer.', 'erreur');
@@ -582,6 +1092,7 @@ function rendreJeux() {
   const info = etatUi.jeux.find((j) => j.nom === jeu);
   $('btn-studio').title = info && info.place ? `Ouvre jeux/${jeu}/${jeu}.rbxlx dans Studio` : 'Lance Roblox Studio';
   suivreJeuCarte();
+  suivreJeuRoadmap();
 }
 
 $('form-nouveau').addEventListener('submit', (e) => {
@@ -954,6 +1465,7 @@ async function autotest() {
     lignes: 0,
     carte: false,
     import: false,
+    roadmap: false,
     erreurs: erreursPage,
   };
   try {
@@ -963,6 +1475,14 @@ async function autotest() {
     r.carte = $('carte-cadre').getAttribute('sandbox') === 'allow-scripts' && $('vue-carte').hidden;
     // Fenêtre d'import présente, fermée au démarrage, avec ses deux sources.
     r.import = Boolean($('btn-importer')) && $('import').hidden && document.querySelectorAll('#import-choix [data-source]').length === 2;
+    // Onglet Roadmap présent et caché au démarrage ; formats de durée.
+    r.roadmap =
+      document.querySelectorAll('.onglets [role="tab"]').length === 3 &&
+      $('vue-roadmap').hidden &&
+      duree(2700) === '45 min' &&
+      duree(4500) === '1 h 15' &&
+      duree(7200) === '2 h' &&
+      chrono(3723000) === '1:02:03';
     if (term) {
       ajuster();
       await new Promise((ok) => term.write('autotest-xterm é\r\n', ok));
@@ -999,6 +1519,7 @@ async function demarrer() {
   majPastilleTerminal(false);
   rendreOutils([]);
   rafraichirCarte(false);
+  rafraichirRoadmap();
 
   try {
     rendreEtat(await P.etat());

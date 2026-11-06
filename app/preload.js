@@ -53,6 +53,17 @@ contextBridge.exposeInMainWorld('panel', {
   ouvrirCarte: () => ipcRenderer.invoke('carte:ouvrir'),
   surCarte: (rappel) => ecouter('carte:maj', rappel),
 
+  // Roadmap du jeu choisi : état calculé par le processus principal, ouverture du fichier, demandes à Claude, mises à jour.
+  etatRoadmap: (jeu) => ipcRenderer.invoke('roadmap:etat', String(jeu || '')),
+  ouvrirRoadmap: () => ipcRenderer.invoke('roadmap:ouvrir'),
+  demandeRoadmap: (d) =>
+    ipcRenderer.invoke('roadmap:demande', {
+      type: String((d && d.type) || ''),
+      jeu: String((d && d.jeu) || ''),
+      etape: String((d && d.etape) || ''),
+    }),
+  surRoadmap: (rappel) => ecouter('roadmap:maj', rappel),
+
   lirePressePapiers: () => ipcRenderer.invoke('presse-papiers:lire'),
   ecrirePressePapiers: (texte) => ipcRenderer.invoke('presse-papiers:ecrire', String(texte || '')),
   ouvrirLien: (url) => ipcRenderer.invoke('lien:ouvrir', String(url || '')),

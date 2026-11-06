@@ -1,6 +1,6 @@
 'use strict';
 
-// Processus principal : fenêtre, terminal Claude (node-pty), état des outils, actions, carte du code.
+// Processus principal : fenêtre, terminal Claude (node-pty), état des outils, actions, carte du code, roadmap.
 
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, screen, Menu, protocol, net } = require('electron');
 const path = require('path');
@@ -449,6 +449,7 @@ function demarrerSurveillance() {
   minuterieEtat = setInterval(() => {
     rafraichir(false).catch(() => {});
     verifierCarte(false); // filet de sécurité si fs.watch a manqué un événement
+    verifierRoadmap(false); // idem, et marqueurs de tour devenus périmés
   }, INTERVALLE_ETAT);
 }
 
@@ -698,6 +699,8 @@ function utiliserDossier(p) {
   rafraichir(true).catch(() => {});
   choisirJeuCarte(jeuCarte);
   verifierCarte(true);
+  choisirJeuRoadmap(jeuRoadmap);
+  verifierRoadmap(true);
   return { ok: true, message: `Dossier : ${p}`, dossier: p };
 }
 
@@ -1154,6 +1157,404 @@ async function ouvrirCarteNavigateur() {
     : { ok: false, message: `Ouverture impossible : ${err}` };
 }
 
+// ---------- Roadmap ----------
+// jeux/<Jeu>/ROADMAP.json (versionné avec le jeu) ; .claude/roadmap-actif.json (étape active du panel) et
+// .claude/roadmap-tours/<session>.json (tour de Claude en cours), écrits par scripts/roadmap.py et ses hooks.
+// Tout le calcul (pourcentage, totaux, calibration) est fait ici : l'interface ne fait qu'afficher.
+
+const FICHIER_ROADMAP = 'ROADMAP.json';
+const STATUTS_ROADMAP = ['a_faire', 'en_cours', 'terminee', 'bloquee'];
+const ID_ETAPE = /^e\d{2,3}$/;
+const TAILLE_MAX_ROADMAP = 2 * 1024 * 1024;
+const TOUR_MAX_MS = 6 * 3600 * 1000; // au-delà, le marqueur de tour est périmé (session coupée)
+const DELAI_ROADMAP = 500;
+
+let jeuRoadmap = '';
+let surveillantsRoadmap = [];
+let cleRoadmap = '';
+let minuterieRoadmap = null;
+let signatureRoadmap = '';
+
+// { absent } | { ok, donnees } | { ok: false, erreur } ; BOM toléré.
+function lireJson(p, tailleMax) {
+  let s;
+  try {
+    s = fs.statSync(p);
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return { ok: false, absent: true, erreur: '' };
+    return { ok: false, absent: false, erreur: e.message };
+  }
+  if (!s.isFile()) return { ok: false, absent: false, erreur: 'ce n\'est pas un fichier' };
+  if (s.size > tailleMax) return { ok: false, absent: false, erreur: `fichier trop gros (${Math.round(s.size / 1024)} Ko)` };
+  try {
+    const texte = fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
+    return { ok: true, absent: false, donnees: JSON.parse(texte), mtime: s.mtimeMs };
+  } catch (e) {
+    return { ok: false, absent: false, erreur: e.message };
+  }
+}
+
+const texteRm = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
+const nombreRm = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const textesRm = (v, max = 100) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, max).map((x) => x.slice(0, 600)) : []);
+function dateRm(v) {
+  if (typeof v !== 'string') return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+
+// Réel mesuré d'une étape terminée : reel_s non nul et > 0 (null = fini avant le suivi du temps).
+function etapeMesuree(e) {
+  return e.statut === 'terminee' && e.reelS !== null && e.reelS > 0;
+}
+
+// Objet brut du fichier → données sûres pour l'interface (champs typés, tailles bornées) + avertissements.
+function normaliserRoadmap(brut, jeuAttendu = '') {
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return { erreur: 'la racine du fichier n\'est pas un objet JSON' };
+  const avertissements = [];
+  if (brut.format !== 1) avertissements.push(`format ${JSON.stringify(brut.format)} inattendu (attendu : 1)`);
+  if (jeuAttendu && typeof brut.jeu === 'string' && brut.jeu !== jeuAttendu) avertissements.push(`« jeu » vaut ${brut.jeu}, pas ${jeuAttendu}`);
+  const phases = [];
+  const idsPhases = new Set();
+  for (const p of Array.isArray(brut.phases) ? brut.phases.slice(0, 50) : []) {
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || p.id === '') {
+      avertissements.push('phase sans id ignorée');
+      continue;
+    }
+    if (idsPhases.has(p.id)) {
+      avertissements.push(`phase ${p.id} en double`);
+      continue;
+    }
+    idsPhases.add(p.id);
+    phases.push({ id: texteRm(p.id, 40), titre: texteRm(p.titre, 200) || p.id, description: texteRm(p.description, 2000) });
+  }
+  const etapes = [];
+  const idsEtapes = new Set();
+  for (const e of Array.isArray(brut.etapes) ? brut.etapes.slice(0, 500) : []) {
+    if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !ID_ETAPE.test(e.id)) {
+      avertissements.push(`étape ignorée : id ${JSON.stringify(e && e.id)} invalide (attendu e01, e02…)`);
+      continue;
+    }
+    if (idsEtapes.has(e.id)) {
+      avertissements.push(`étape ${e.id} en double : seule la première est gardée`);
+      continue;
+    }
+    idsEtapes.add(e.id);
+    let statut = e.statut;
+    if (!STATUTS_ROADMAP.includes(statut)) {
+      avertissements.push(`${e.id} : statut ${JSON.stringify(statut)} inconnu, compté « à faire »`);
+      statut = 'a_faire';
+    }
+    const estimation = nombreRm(e.estimation_min);
+    if (estimation === null || estimation <= 0) avertissements.push(`${e.id} : estimation_min manquante ou nulle`);
+    const reel = nombreRm(e.reel_s);
+    const phase = typeof e.phase === 'string' ? e.phase : '';
+    if (!idsPhases.has(phase)) avertissements.push(`${e.id} : phase ${JSON.stringify(e.phase)} inconnue`);
+    etapes.push({
+      id: e.id,
+      phase: idsPhases.has(phase) ? phase : '',
+      titre: texteRm(e.titre, 300) || e.id,
+      description: texteRm(e.description),
+      criteres: textesRm(e.criteres),
+      skills: textesRm(e.skills, 20).map((s) => s.slice(0, 80)),
+      dependances: textesRm(e.dependances, 50).map((s) => s.slice(0, 10)),
+      statut,
+      bloqueeRaison: statut === 'bloquee' ? texteRm(e.bloquee_raison, 2000) : '',
+      estimationMin: estimation !== null && estimation > 0 ? estimation : 0,
+      reelS: reel !== null && reel >= 0 ? reel : null,
+      sessions: Array.isArray(e.sessions) ? e.sessions.length : 0,
+      debutLe: dateRm(e.debut_le),
+      finLe: dateRm(e.fin_le),
+      notes: texteRm(e.notes),
+    });
+  }
+  // Dépendances : inconnues, et prêtes (toutes terminées).
+  const parId = new Map(etapes.map((e) => [e.id, e]));
+  for (const e of etapes) {
+    for (const d of e.dependances) {
+      if (d === e.id) avertissements.push(`${e.id} dépend d'elle-même`);
+      else if (!parId.has(d)) avertissements.push(`${e.id} : dépendance ${d} inconnue`);
+    }
+    e.pret = e.statut === 'a_faire' && e.dependances.every((d) => parId.has(d) && parId.get(d).statut === 'terminee');
+  }
+  // Cycles (parcours en profondeur, 3 couleurs).
+  const couleur = new Map();
+  let cycle = '';
+  const visiter = (id, chemin) => {
+    if (cycle) return;
+    couleur.set(id, 1);
+    for (const d of parId.get(id).dependances) {
+      if (!parId.has(d) || d === id) continue;
+      if (couleur.get(d) === 1) {
+        cycle = [...chemin, d].join(' → ');
+        return;
+      }
+      if (!couleur.get(d)) visiter(d, [...chemin, d]);
+    }
+    couleur.set(id, 2);
+  };
+  for (const e of etapes) if (!couleur.get(e.id)) visiter(e.id, [e.id]);
+  if (cycle) avertissements.push(`dépendances en boucle : ${cycle}`);
+  return {
+    erreur: '',
+    jeu: texteRm(brut.jeu, 60),
+    objectif: texteRm(brut.objectif, 1000),
+    creeeLe: texteRm(brut.creee_le, 40),
+    majLe: dateRm(brut.maj_le),
+    phases,
+    etapes,
+    avertissements: avertissements.slice(0, 30),
+  };
+}
+
+// Ratio réel / estimé sur les étapes terminées mesurées (toutes roadmaps confondues) ; null sans mesure.
+function ratioCalibration(listes) {
+  let reelMin = 0;
+  let estime = 0;
+  for (const etapes of listes) {
+    for (const e of etapes) {
+      if (!etapeMesuree(e) || e.estimationMin <= 0) continue;
+      reelMin += e.reelS / 60;
+      estime += e.estimationMin;
+    }
+  }
+  return estime > 0 ? reelMin / estime : null;
+}
+
+// Pourcentage (pondéré par les estimations), comptes, totaux et reste ajusté par le ratio.
+function resumeRoadmap(etapes, ratio) {
+  const compte = { a_faire: 0, en_cours: 0, terminee: 0, bloquee: 0 };
+  let estimeTotal = 0;
+  let estimeTermine = 0;
+  let reelMesureS = 0;
+  let nonMesurees = 0;
+  for (const e of etapes) {
+    compte[e.statut] += 1;
+    estimeTotal += e.estimationMin;
+    if (e.statut !== 'terminee') continue;
+    estimeTermine += e.estimationMin;
+    if (etapeMesuree(e)) reelMesureS += e.reelS;
+    else nonMesurees += 1;
+  }
+  const resteMin = estimeTotal - estimeTermine;
+  return {
+    total: etapes.length,
+    compte,
+    pourcentage: estimeTotal > 0 ? Math.round((100 * estimeTermine) / estimeTotal) : 0,
+    estimeTotalMin: estimeTotal,
+    estimeTermineMin: estimeTermine,
+    reelMesureS,
+    nonMesurees,
+    resteMin,
+    ratio,
+    resteAjusteMin: ratio === null ? resteMin : resteMin * ratio,
+  };
+}
+
+function fichierRoadmap(panel, jeu) {
+  return path.join(panel, 'jeux', jeu, FICHIER_ROADMAP);
+}
+
+// Ratio sur tous les jeux du panel (fichiers illisibles ignorés).
+function calibrationPanel(panel) {
+  const listes = [];
+  for (const j of listerJeux(panel)) {
+    const lu = lireJson(fichierRoadmap(panel, j.nom), TAILLE_MAX_ROADMAP);
+    if (!lu.ok) continue;
+    const n = normaliserRoadmap(lu.donnees);
+    if (!n.erreur) listes.push(n.etapes);
+  }
+  return { ratio: ratioCalibration(listes), jeux: listes.length };
+}
+
+// Pointeur d'étape active (au plus un pour tout le panel).
+function lireActif(panel) {
+  const lu = lireJson(path.join(panel, '.claude', 'roadmap-actif.json'), 64 * 1024);
+  const d = lu.ok ? lu.donnees : null;
+  if (!d || typeof d !== 'object' || typeof d.jeu !== 'string' || typeof d.etape !== 'string' || !ID_ETAPE.test(d.etape)) return null;
+  return { jeu: d.jeu.slice(0, 60), etape: d.etape, depuis: dateRm(d.depuis) };
+}
+
+// « Claude travaille » : un marqueur de tour de moins de 6 h (sinon périmé).
+function travailClaude(panel) {
+  const dossier = path.join(panel, '.claude', 'roadmap-tours');
+  const r = { actif: false, depuis: 0, sessions: 0 };
+  let noms = [];
+  try {
+    noms = fs.readdirSync(dossier).filter((n) => n.toLowerCase().endsWith('.json')).slice(0, 50);
+  } catch {
+    return r;
+  }
+  const maintenant = Date.now();
+  for (const n of noms) {
+    const p = path.join(dossier, n);
+    const lu = lireJson(p, 64 * 1024);
+    let debut = lu.ok && lu.donnees && typeof lu.donnees === 'object' ? dateRm(lu.donnees.debut) : null;
+    if (debut === null) debut = dateFichier(p) || null;
+    if (debut === null) continue;
+    const age = maintenant - debut;
+    if (age < -60000 || age > TOUR_MAX_MS) continue; // horloge décalée ou marqueur périmé
+    r.actif = true;
+    r.sessions += 1;
+    r.depuis = r.depuis ? Math.min(r.depuis, debut) : debut;
+  }
+  return r;
+}
+
+function etatRoadmap() {
+  const panel = dossierPanel();
+  const r = {
+    ok: true,
+    panel: Boolean(panel),
+    jeu: jeuRoadmap,
+    existe: false,
+    erreur: '',
+    maj: 0,
+    roadmap: null,
+    resume: null,
+    calibration: { ratio: null, jeux: 0 },
+    actif: null,
+    travail: { actif: false, depuis: 0, sessions: 0 },
+  };
+  if (!panel) return r;
+  r.travail = travailClaude(panel);
+  r.actif = lireActif(panel);
+  r.calibration = calibrationPanel(panel);
+  if (!jeuRoadmap) return r;
+  const lu = lireJson(fichierRoadmap(panel, jeuRoadmap), TAILLE_MAX_ROADMAP);
+  if (lu.absent) return r;
+  r.existe = true;
+  if (!lu.ok) {
+    r.erreur = lu.erreur;
+    return r;
+  }
+  r.maj = lu.mtime;
+  const n = normaliserRoadmap(lu.donnees, jeuRoadmap);
+  if (n.erreur) {
+    r.erreur = n.erreur;
+    return r;
+  }
+  r.roadmap = n;
+  r.resume = resumeRoadmap(n.etapes, r.calibration.ratio);
+  if (r.actif && r.actif.jeu === jeuRoadmap && !n.etapes.some((e) => e.id === r.actif.etape)) {
+    n.avertissements.push(`l'étape active ${r.actif.etape} n'existe pas dans la roadmap`);
+  }
+  return r;
+}
+
+function fermerSurveillanceRoadmap() {
+  for (const w of surveillantsRoadmap) {
+    try {
+      w.close();
+    } catch {
+      // déjà fermé
+    }
+  }
+  surveillantsRoadmap = [];
+  cleRoadmap = '';
+}
+
+// Surveille le dossier du jeu (ROADMAP.json, écrit par remplacement atomique), .claude/ et .claude/roadmap-tours/.
+function armerRoadmap() {
+  const panel = dossierPanel();
+  const cibles = [];
+  if (panel) {
+    const claude = path.join(panel, '.claude');
+    cibles.push({ dossier: claude, filtre: (n) => n.startsWith('roadmap') });
+    cibles.push({ dossier: path.join(claude, 'roadmap-tours'), filtre: () => true });
+    if (jeuRoadmap) cibles.push({ dossier: path.join(panel, 'jeux', jeuRoadmap), filtre: (n) => n.startsWith('roadmap') });
+  }
+  const presentes = cibles.filter((c) => estDossier(c.dossier));
+  const cle = presentes.map((c) => c.dossier).join('|');
+  if (cle === cleRoadmap && surveillantsRoadmap.length === presentes.length) return;
+  fermerSurveillanceRoadmap();
+  cleRoadmap = cle;
+  for (const c of presentes) {
+    try {
+      const w = fs.watch(c.dossier, { persistent: false }, (_type, nom) => {
+        if (!nom || c.filtre(String(nom).toLowerCase())) planifierRoadmap();
+      });
+      w.on('error', () => {
+        cleRoadmap = '';
+        planifierRoadmap();
+      });
+      surveillantsRoadmap.push(w);
+    } catch {
+      // dossier disparu entre-temps : réessayé au prochain passage
+    }
+  }
+}
+
+function planifierRoadmap() {
+  if (minuterieRoadmap) clearTimeout(minuterieRoadmap);
+  minuterieRoadmap = setTimeout(() => {
+    minuterieRoadmap = null;
+    verifierRoadmap(false);
+  }, DELAI_ROADMAP);
+}
+
+// Réarme la surveillance et prévient l'interface si la roadmap (ou l'étape active, ou le travail de Claude) a changé.
+function verifierRoadmap(forcerEnvoi) {
+  armerRoadmap();
+  const e = etatRoadmap();
+  const signature = JSON.stringify(e);
+  if (forcerEnvoi || signature !== signatureRoadmap) {
+    signatureRoadmap = signature;
+    envoyer('roadmap:maj', e);
+  }
+  return e;
+}
+
+function choisirJeuRoadmap(jeu) {
+  const panel = dossierPanel();
+  jeuRoadmap = panel && segmentSur(jeu) && jeuValide(panel, jeu) ? jeu : '';
+  armerRoadmap();
+  const e = etatRoadmap();
+  signatureRoadmap = JSON.stringify(e);
+  return e;
+}
+
+async function ouvrirRoadmap() {
+  const panel = dossierPanel();
+  if (!panel || !jeuRoadmap) return { ok: false, message: 'Choisis d\'abord un jeu.' };
+  const f = fichierRoadmap(panel, jeuRoadmap);
+  if (!estFichier(f)) return { ok: false, message: `Pas encore de ROADMAP.json pour ${jeuRoadmap} : clique sur Générer.` };
+  const err = await shell.openPath(f);
+  return err === '' ? { ok: true, message: 'ROADMAP.json ouvert.' } : { ok: false, message: `Ouverture impossible : ${err}` };
+}
+
+// Demandes envoyées à Claude (skill /roadmap) : texte construit ici, à partir du fichier, jamais de l'interface.
+function demandeRoadmap(demande) {
+  const d = demande && typeof demande === 'object' ? demande : {};
+  const panel = dossierPanel();
+  if (!panel) return { ok: false, message: 'Choisis d\'abord le dossier Roblox-Dev-Panel.' };
+  if (!jeuRoadmap || d.jeu !== jeuRoadmap) return { ok: false, message: 'Choisis d\'abord un jeu.' };
+  const jeu = jeuRoadmap;
+  const e = etatRoadmap();
+  if (d.type === 'generer') {
+    if (e.existe) return { ok: false, message: `${jeu} a déjà une roadmap : utilise Mettre à jour.` };
+    return ecrireVersClaude(`/roadmap ${jeu} : crée la roadmap du jeu`, true);
+  }
+  if (d.type === 'maj') {
+    if (!e.existe) return { ok: false, message: `Pas encore de roadmap pour ${jeu} : clique sur Générer.` };
+    return ecrireVersClaude(`/roadmap ${jeu} : mets à jour la roadmap (statuts, nouvelles étapes, estimations)`, true);
+  }
+  if (d.type === 'commencer' || d.type === 'reprendre') {
+    if (typeof d.etape !== 'string' || !ID_ETAPE.test(d.etape)) return { ok: false, message: 'Étape invalide.' };
+    const etape = e.roadmap ? e.roadmap.etapes.find((x) => x.id === d.etape) : null;
+    if (!etape) return { ok: false, message: `L'étape ${d.etape} n'existe pas dans la roadmap de ${jeu}.` };
+    const titre = etape.titre.replace(/[\x00-\x1f\x7f«»]+/g, ' ').trim().slice(0, 140);
+    if (d.type === 'commencer') {
+      if (etape.statut !== 'a_faire') return { ok: false, message: `L'étape ${etape.id} n'est pas « à faire ».` };
+      if (!etape.pret) return { ok: false, message: `L'étape ${etape.id} attend encore ses dépendances (${etape.dependances.join(', ')}).` };
+      return ecrireVersClaude(`/roadmap ${jeu} : commence l'étape ${etape.id} « ${titre} »`, true);
+    }
+    if (etape.statut !== 'en_cours') return { ok: false, message: `L'étape ${etape.id} n'est pas en cours.` };
+    return ecrireVersClaude(`/roadmap ${jeu} : reprends l'étape ${etape.id} « ${titre} »`, true);
+  }
+  return { ok: false, message: 'Demande inconnue.' };
+}
+
 // ---------- IPC ----------
 
 function depuisFenetre(e) {
@@ -1221,6 +1622,9 @@ function enregistrerIpc() {
   gerer('carte:etat', async (jeu) => choisirJeuCarte(typeof jeu === 'string' ? jeu : ''));
   gerer('carte:rapport', () => lireRapportCarte());
   gerer('carte:ouvrir', () => ouvrirCarteNavigateur());
+  gerer('roadmap:etat', async (jeu) => choisirJeuRoadmap(typeof jeu === 'string' ? jeu : ''));
+  gerer('roadmap:ouvrir', () => ouvrirRoadmap());
+  gerer('roadmap:demande', async (demande) => demandeRoadmap(demande));
   gerer('lien:ouvrir', async (url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false, message: 'Lien refusé.' };
     await shell.openExternal(url);
@@ -1254,7 +1658,7 @@ function enregistrerIpc() {
 // ---------- Autotest (CI) ----------
 // Lance l'app empaquetée, vérifie node-pty dans Electron et le rendu xterm, écrit un rapport, quitte.
 
-const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null };
+const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null, roadmap: null };
 
 // Schéma carte:// : vis-network local servi, chemins hors des dossiers refusés.
 async function essaiCarte() {
@@ -1292,6 +1696,56 @@ function essaiImport() {
     refus.every((v) => v === false) &&
     JSON.stringify(ids) === JSON.stringify([true, false, false, false, false]);
   return { ok, noms, refus, ids };
+}
+
+// Roadmap : résumé d'un exemple en mémoire (pourcentage pondéré, ratio de calibration sur deux jeux, reste ajusté).
+function essaiRoadmap() {
+  const etape = (id, statut, estimation, reel, deps = []) => ({ id, phase: 'p1', titre: id, statut, estimation_min: estimation, reel_s: reel, dependances: deps });
+  const a = normaliserRoadmap(
+    {
+      format: 1,
+      jeu: 'A',
+      phases: [{ id: 'p1', titre: 'Prototype' }],
+      etapes: [
+        etape('e01', 'terminee', 30, 2700), // 45 min réelles
+        etape('e02', 'terminee', 60, null), // terminée avant le suivi : non mesurée
+        etape('e03', 'en_cours', 90, 600, ['e01']),
+        etape('e04', 'a_faire', 20, 0, ['e03']),
+        etape('e05', 'a_faire', 0.5, 0, ['e01', 'e02']),
+      ],
+    },
+    'A',
+  );
+  const b = normaliserRoadmap({ format: 1, jeu: 'B', phases: [{ id: 'p1', titre: 'P' }], etapes: [etape('e01', 'terminee', 60, 1800)] }, 'B');
+  const vide = normaliserRoadmap({ format: 1, jeu: 'C', phases: [], etapes: [] }, 'C');
+  const cyclique = normaliserRoadmap({ format: 1, jeu: 'D', phases: [{ id: 'p1' }], etapes: [etape('e01', 'a_faire', 5, 0, ['e02']), etape('e02', 'a_faire', 5, 0, ['e01'])] }, 'D');
+  const ratioA = ratioCalibration([a.etapes]);
+  const ratio = ratioCalibration([a.etapes, b.etapes]);
+  const res = resumeRoadmap(a.etapes, ratio);
+  const resVide = resumeRoadmap(vide.etapes, ratioCalibration([vide.etapes]));
+  const proche = (x, y) => typeof x === 'number' && Math.abs(x - y) < 1e-9;
+  const pret = Object.fromEntries(a.etapes.map((e) => [e.id, e.pret]));
+  const ok =
+    !a.erreur &&
+    a.avertissements.length === 0 &&
+    proche(ratioA, 1.5) && // 45 / 30
+    proche(ratio, 75 / 90) && // (45 + 30) / (30 + 60)
+    res.pourcentage === 45 && // 90 / 200.5
+    res.total === 5 &&
+    res.compte.terminee === 2 &&
+    res.compte.en_cours === 1 &&
+    res.compte.a_faire === 2 &&
+    res.reelMesureS === 2700 &&
+    res.nonMesurees === 1 &&
+    proche(res.resteMin, 110.5) &&
+    proche(res.resteAjusteMin, (110.5 * 75) / 90) &&
+    pret.e04 === false &&
+    pret.e05 === true &&
+    resVide.pourcentage === 0 &&
+    resVide.ratio === null &&
+    proche(resVide.resteAjusteMin, 0) &&
+    cyclique.avertissements.some((t) => t.includes('boucle'));
+  return { ok, pourcentage: res.pourcentage, ratioA, ratio, resteAjusteMin: res.resteAjusteMin, pret, avertissementsCycle: cyclique.avertissements };
 }
 
 // Lance une commande dans un pty ; resout à la sortie ou après le délai.
@@ -1388,7 +1842,13 @@ async function etapesAutotest() {
   } catch (e) {
     rapportAutotest.import = { ok: false, erreur: e.message };
   }
-  // 6. Rendu de l'interface.
+  // 6. Roadmap : calcul du résumé.
+  try {
+    rapportAutotest.roadmap = essaiRoadmap();
+  } catch (e) {
+    rapportAutotest.roadmap = { ok: false, erreur: e.message };
+  }
+  // 7. Rendu de l'interface.
   rapportAutotest.rendu = await rendu;
   const r = rapportAutotest.rendu || {};
   return Boolean(
@@ -1398,7 +1858,9 @@ async function etapesAutotest() {
     (!WIN || rapportAutotest.etat.processus.studio === false) &&
     rapportAutotest.carte.ok &&
     rapportAutotest.import.ok &&
+    rapportAutotest.roadmap.ok &&
     r.import &&
+    r.roadmap &&
     r.xterm && r.fit && r.liens && r.css && r.ecriture && r.styles &&
     Array.isArray(r.erreurs) && r.erreurs.length === 0,
   );
@@ -1483,7 +1945,9 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     if (minuterieEtat) clearInterval(minuterieEtat);
     if (minuterieCarte) clearTimeout(minuterieCarte);
+    if (minuterieRoadmap) clearTimeout(minuterieRoadmap);
     fermerSurveillanceCarte();
+    fermerSurveillanceRoadmap();
     arreterTerminal(true);
   });
 }
