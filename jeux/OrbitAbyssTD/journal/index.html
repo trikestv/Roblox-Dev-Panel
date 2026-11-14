@@ -1,0 +1,565 @@
+<title>Journal OrbitAbyssTD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Gabarit du journal de projet (skill journal-projet). Page principale d'un artifact : sans doctype, html,
+     head ni body (le service ajoute le squelette). Mise en page : un carnet de bord. En-tête et chiffres, barre
+     d'onglets collante, puis une colonne de lecture ; les pages déjà publiées s'ouvrent chacune dans son onglet.
+     Les {{…}} sont remplis par scripts/construire.py à partir de journal.json. */
+  :root {
+    --bg: #f5f4fb;
+    --surface: #ffffff;
+    --surface-2: #eceaf8;
+    --line: #d9d6ee;
+    --fg: #1b1932;
+    --muted: #5f5b85;
+    --accent: #5a3fd0;
+    --bande-1: #7a4fe0;
+    --bande-2: #b57a00;
+    --bande-3: #0b8f84;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --text: "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d0c1e; --surface: #15132e; --surface-2: #1d1a3f; --line: #2d2a57; --fg: #eceaff; --muted: #a8a4d2;
+      --accent: #a48cff; --bande-1: #b08cff; --bande-2: #ffc74a; --bande-3: #3fe0cf;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d0c1e; --surface: #15132e; --surface-2: #1d1a3f; --line: #2d2a57; --fg: #eceaff; --muted: #a8a4d2;
+    --accent: #a48cff; --bande-1: #b08cff; --bande-2: #ffc74a; --bande-3: #3fe0cf;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--text); font-size: 16px; line-height: 1.6; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+  .gouttiere { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+  h1 { font-size: clamp(1.9rem, 4.6vw, 2.8rem); font-weight: 700; letter-spacing: -0.01em; }
+  h2 { font-size: clamp(1.35rem, 2.8vw, 1.7rem); font-weight: 600; }
+  h3 { font-size: 1.08rem; font-weight: 600; }
+  p { margin: 0; max-width: 70ch; overflow-wrap: anywhere; }
+  li { overflow-wrap: anywhere; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  .muted { color: var(--muted); }
+  .eyebrow { font-family: var(--display); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+
+  header.tete { padding-block: 36px 24px; display: flex; flex-direction: column; gap: 14px; }
+  .mondes { display: flex; gap: 6px; }
+  .mondes i { display: block; width: 44px; height: 4px; border-radius: 2px; }
+  .chiffres { display: grid; grid-template-columns: repeat(var(--colonnes, 4), minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+  .chiffre { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .chiffre b { font-family: var(--display); font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .chiffre span { font-size: 0.85rem; color: var(--muted); }
+
+  nav.onglets { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .onglets .rail { display: flex; gap: 4px; overflow-x: auto; padding-block: 8px; scrollbar-width: thin; }
+  .onglets button {
+    font: inherit; font-family: var(--display); font-weight: 500; font-size: 0.95rem;
+    color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 999px;
+    padding: 8px 16px; cursor: pointer; white-space: nowrap;
+  }
+  .onglets button:hover { color: var(--fg); background: var(--surface-2); }
+  .onglets button[aria-selected="true"] { color: var(--fg); background: var(--surface); border-color: var(--line); }
+  .onglets button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { padding-block: 32px 72px; }
+  .projet { display: flex; flex-direction: column; gap: 52px; }
+  section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  ul, ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 72ch; }
+  .colonnes { display: grid; grid-template-columns: repeat(var(--cartes, 3), minmax(0, 1fr)); gap: 16px; }
+  .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .carte p { font-size: 0.95rem; }
+  .vide { font-style: italic; }
+  code { overflow-wrap: anywhere; }
+
+  ol.fil { list-style: none; padding: 0; gap: 0; max-width: none; border-left: 2px solid var(--line); margin-left: 6px; }
+  ol.fil > li { position: relative; padding: 0 0 22px 22px; display: flex; flex-direction: column; gap: 6px; }
+  ol.fil > li::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+  ol.fil > li:last-child { padding-bottom: 0; }
+  .fil .jour { font-family: var(--display); font-weight: 600; }
+  .fil ul { font-size: 0.95rem; gap: 4px; }
+  .fil code, td code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.82em; color: var(--muted); }
+
+  .table { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); max-width: 100%; }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--display); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); }
+  tr:last-child td { border-bottom: 0; }
+  td.date { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+  td.sujet { font-weight: 600; }
+  td .citation { display: block; margin-top: 4px; color: var(--muted); font-style: italic; }
+
+  details.sources { font-size: 0.85rem; color: var(--muted); max-width: 72ch; }
+  details.sources summary { cursor: pointer; width: fit-content; }
+  details.sources ul { margin-top: 6px; gap: 2px; }
+
+  .page-jointe { display: flex; flex-direction: column; gap: 16px; }
+  .bandeau { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+  .bandeau p { font-size: 0.95rem; }
+  .cadre { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+  .cadre iframe { display: block; width: 100%; height: 900px; border: 0; }
+  .repli { padding: 18px; }
+  footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 52px; }
+
+  @media (max-width: 820px) {
+    .chiffres { grid-template-columns: repeat(var(--colonnes-etroit, 2), minmax(0, 1fr)); }
+    .colonnes { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: no-preference) { .onglets button { transition: background-color 0.15s, color 0.15s; } }
+</style>
+
+<header class="tete gouttiere">
+  <div class="mondes" aria-hidden="true"><i style="background:var(--bande-1)" title="espace"></i><i style="background:var(--bande-2)" title="terre"></i><i style="background:var(--bande-3)" title="eau"></i></div>
+  <div class="eyebrow">Tower defense Roblox · état au 14 novembre 2026, 2 h</div>
+  <h1>OrbitAbyssTD, le journal de construction</h1>
+  <p>Ce que le jeu est, comment il se construit, tout ce que tu as décidé et quand. Chaque page déjà publiée a son onglet.</p>
+  <div class="chiffres" style="--colonnes: 4; --colonnes-etroit: 2">
+    <div class="chiffre"><b>12 / 20</b><span>étapes du plan terminées</span></div>
+    <div class="chiffre"><b>109</b><span>suites de tests automatiques, toutes vertes</span></div>
+    <div class="chiffre"><b>143</b><span>modèles 3D faits : 127 pour l'Espace, 16 étalons Terre et Eau</span></div>
+    <div class="chiffre"><b>39,4 M</b><span>tokens générés par les agents (9,9 milliards traités)</span></div>
+  </div>
+  <details class="sources"><summary>Sources des chiffres</summary>
+    <ul>
+      <li>12 / 20 : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), « 12 étapes faites sur 20 », état au 14 nov. 2026, 1 h 45</li>
+      <li>109 : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 8c et 9b (« 109 suites de tests »)</li>
+      <li>143 : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+      <li>39,4 M : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+    </ul>
+  </details>
+</header>
+
+<nav class="onglets" aria-label="Pages du journal">
+  <div class="gouttiere">
+    <div class="rail" role="tablist" aria-label="Pages du journal">
+      <button role="tab" id="onglet-projet" aria-controls="panneau-projet" aria-selected="true" data-cle="projet">Le projet</button>
+      <button role="tab" id="onglet-feuille-de-route" aria-controls="panneau-feuille-de-route" aria-selected="false" data-cle="feuille-de-route">Feuille de route</button>
+      <button role="tab" id="onglet-espace" aria-controls="panneau-espace" aria-selected="false" data-cle="espace">Modèles de l'Espace</button>
+      <button role="tab" id="onglet-terre-eau" aria-controls="panneau-terre-eau" aria-selected="false" data-cle="terre-eau">Terre et Eau</button>
+      <button role="tab" id="onglet-grand-hub" aria-controls="panneau-grand-hub" aria-selected="false" data-cle="grand-hub">Grand hub</button>
+    </div>
+  </div>
+</nav>
+
+<main class="gouttiere">
+  <div id="panneau-projet" role="tabpanel" aria-labelledby="onglet-projet" class="projet">
+
+    <section aria-label="Le jeu">
+      <div class="eyebrow">Le jeu</div>
+      <h2>Un tower defense en coop, sur trois mondes</h2>
+      <p>De 1 à 4 joueurs posent et améliorent des tours pendant que des vagues d'ennemis suivent un chemin. Trois mondes se suivent, l'Espace, la Terre puis l'Eau. Chacun a 4 cartes de difficulté croissante (Facile, Normal, Difficile, Cauchemar), 19 tours et ses propres pièces.</p>
+      <div class="colonnes" style="--cartes: 3">
+        <div class="carte"><h3>Une partie</h3><p>On choisit un deck de 5 tours. Les vagues arrivent, on gagne de l'argent en éliminant les ennemis, on améliore ses tours jusqu'à leur forme ultime. Un boss clôt la carte : s'il atteint la sortie, la partie est perdue.</p></div>
+        <div class="carte"><h3>Entre deux parties</h3><p>La fin de partie paie des pièces du monde. Au hub, on achète des tours à la boutique, on règle ses decks, on part seul, par la file d'attente ou en escouade.</p></div>
+        <div class="carte"><h3>La progression</h3><p>Battre une carte ouvre la suivante, puis le monde suivant. On repart de zéro dans chaque monde : 57 tours en tout, du Commun au Légendaire.</p></div>
+      </div>
+      <p class="muted">Style low-poly néon. Anglais par défaut, français au choix. Jeu publié en privé sous ton groupe ; rien n'est public tant que tu ne le décides pas.</p>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>jeux/OrbitAbyssTD/NOTES.md, Concept et Boucle de jeu</li>
+          <li>jeux/OrbitAbyssTD/docs/CAHIER_DES_CHARGES.md, §2 (concept, decks, pièces) et §3 (direction artistique low-poly néon)</li>
+          <li>jeux/OrbitAbyssTD/NOTES.md, Décisions du 2026-11-01 (publication privée sous le groupe)</li>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 6b (boss qui fuit), 6c (anglais et français), 8b (hub et boutique), 8d (escouade) et 9b (file d'attente)</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="La méthode">
+      <div class="eyebrow">La méthode</div>
+      <h2>Qui fait quoi, et comment une étape se termine</h2>
+      <div class="colonnes" style="--cartes: 3">
+        <div class="carte"><h3>Toi</h3><p>Tu décides : le concept, les prix, le style, ce qui est envoyé sur Roblox. Rien n'est uploadé ni publié sans ton accord.</p></div>
+        <div class="carte"><h3>L'orchestrateur</h3><p>Claude. Il découpe le travail, lance les chantiers, puis revérifie lui-même chaque résultat avant de l'enregistrer.</p></div>
+        <div class="carte"><h3>Les agents</h3><p>Des agents Claude qui travaillent en équipes : certains construisent, d'autres relisent en cherchant les défauts. 28 chantiers à ce jour.</p></div>
+      </div>
+      <p>Chaque étape suit le même parcours :</p>
+      <ol>
+        <li><b>Un plan</b>, critiqué avant d'être suivi.</li>
+        <li><b>La réalisation</b>, avec ses tests. Les règles du jeu se testent hors de Studio, en quelques minutes.</li>
+        <li><b>Trois relectures adverses</b> : chaque relecteur cherche ce qui casse, avec un scénario précis.</li>
+        <li><b>La correction</b> de chaque défaut trouvé, avec un test qui échoue sans elle.</li>
+        <li><b>La vérification par l'orchestrateur</b> : tests, contrôle du code, essai dans Studio avec lecture de la console et capture.</li>
+        <li><b>L'enregistrement</b> dans le dépôt local, avec ses notes. Rien n'est poussé en ligne sans ta demande.</li>
+      </ol>
+      <p class="muted">Règles tenues partout : le serveur décide de tout (le client n'envoie que des intentions), toutes les valeurs du jeu sont dans des fichiers de configuration, et un modèle ou une image n'est envoyé sur Roblox qu'après ta validation.</p>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>jeux/OrbitAbyssTD/CLAUDE.md, Règles permanentes (4 : serveur autoritaire ; 6 : stats en config) et Fin d'étape</li>
+          <li>CLAUDE.md du panel, Règles et Animations &amp; VFX (tout upload demandé avant)</li>
+          <li>jeux/OrbitAbyssTD/NOTES.md, TODO de l'étape 3 (trois relectures, tests Lune, playtest)</li>
+          <li>journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) (rôles, 28 chantiers, parcours d'une étape)</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="Le fil de la construction">
+      <div class="eyebrow">Le fil</div>
+      <h2>Ce qui a été construit, jour par jour</h2>
+      <ol class="fil">
+        <li><span class="jour">1er novembre : la conception</span>
+          <ul>
+            <li>Mise en place des outils, audit du cahier des charges, architecture et schéma des données.</li>
+            <li>Jeu publié en privé sous ton groupe. Tes premières réponses : les 28 écarts au cahier acceptés, 19 paires de perk et d'ultime, caméra au choix du joueur.</li>
+          </ul></li>
+        <li><span class="jour">5 et 6 novembre : le cœur du jeu</span>
+          <ul>
+            <li>Le noyau (vagues, armure, traits des ennemis), puis les tours, le placement, le ciblage, les deux caméras.</li>
+            <li>L'économie, l'interface de partie, l'écran de fin.</li>
+            <li>Les 57 tours, les 12 cartes, les boss et les mécaniques de carte, en données.</li>
+            <li>Le simulateur d'équilibrage : des milliers de parties jouées par des bots pour régler les chiffres.</li>
+            <li>L'anglais et le français, et le menu Paramètres (langue, touches, sensibilité, volumes).</li>
+          </ul></li>
+        <li><span class="jour">7 novembre : le style et la sauvegarde</span>
+          <ul>
+            <li>Direction artistique de l'Espace et 3 modèles étalons, que tu as validés. Tir en trois couches, bouton de capacité des Légendaires.</li>
+            <li>Le profil du joueur et sa sauvegarde : 23 000 scénarios rejoués, aucune perte, aucun doublon.</li>
+            <li>Tes choix pour les Robux : 4 bons par rareté et 3 passes.</li>
+          </ul></li>
+        <li><span class="jour">12 novembre : la coop et les mondes</span>
+          <ul>
+            <li>La coop de 2 à 4 joueurs : prime partagée, vies communes, joueur qui part.</li>
+            <li>Ta décision : un modèle 3D par niveau de tour, soit 6 modèles par tour.</li>
+            <li>Le hub, sa boutique et ses decks. Les 10 ennemis et boss de l'Espace. Le style de la Terre et de l'Eau, que tu as validé avec neuf choix.</li>
+          </ul></li>
+        <li><span class="jour">13 novembre : la série de l'Espace</span>
+          <ul>
+            <li>Les 114 modèles des 19 tours de l'Espace, tous dans leur budget. Le contrôle de lisibilité des niveaux a été refait après relecture, et 25 passages de niveau redessinés.</li>
+            <li>Les achats Robux et la file d'attente avec groupes d'amis, hors Studio.</li>
+            <li>Les plans des séries Terre et Eau : 119 modèles à produire par monde.</li>
+            <li>Ton PC a planté à minuit : rien n'a été perdu, les chantiers ont repris là où ils en étaient.</li>
+          </ul></li>
+        <li><span class="jour">14 novembre : le hub</span>
+          <ul>
+            <li>Le premier décor du hub dans Studio, les ennemis de l'Espace visibles en partie, le menu rangé pour les téléphones.</li>
+            <li>Achats Robux et file d'attente fusionnés dans le jeu, cas croisés testés.</li>
+            <li>Ta demande d'une grande map : trois maquettes, un jury, ton choix de la Station Nexus. Sa construction a commencé dans Studio à 1 h 45.</li>
+          </ul></li>
+      </ol>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>1er novembre : jeux/OrbitAbyssTD/CHANGELOG.md, 2026-11-01 (étapes 1 et 2) ; jeux/OrbitAbyssTD/NOTES.md, Décisions du 2026-11-01 ; jeux/OrbitAbyssTD/docs/DECISIONS.md, Q1 à Q4 ; commit 674cc68</li>
+          <li>5 et 6 novembre : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 3, 4, 5, 6a, 6b et 6c</li>
+          <li>7 novembre : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7 (7a), 8a et 8c ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>12 novembre : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7, 8b, 9a et 10 ; onglet terre-eau (NQ5DDEie6fQP6rUDEj79r4) ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>13 novembre : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7 (7b-1), 8c, 9b et 10 ; onglet espace (GvTNGp1hEsJN2TC3xQx21K) ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>14 novembre : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7 (7b-2), 8b, 8c, 8d et 9b ; onglet espace (GvTNGp1hEsJN2TC3xQx21K) ; onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw)</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="Tes décisions">
+      <div class="eyebrow">Tes décisions</div>
+      <h2>Ce que tu as tranché, dans l'ordre</h2>
+      <div class="table">
+        <table>
+          <thead><tr><th>Date</th><th>Sujet</th><th>Ton choix</th></tr></thead>
+          <tbody>
+            <tr><td class="date">1 nov.</td><td class="sujet">Écarts au cahier des charges</td><td>Les 28 écarts proposés par l'audit sont acceptés.</td></tr>
+            <tr><td class="date">1 nov.</td><td class="sujet">Perks et formes ultimes</td><td>19 paires, une par type de tour, déclinées dans les trois mondes. Chaque tour garde son nom et son visuel.</td></tr>
+            <tr><td class="date">1 nov.</td><td class="sujet">Caméra en partie</td><td>Les deux, au choix du joueur par un bouton : vue de haut par défaut, ou vue de l'avatar.</td></tr>
+            <tr><td class="date">1 nov.</td><td class="sujet">Propriétaire du jeu</td><td>Un groupe, pas ton compte personnel.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Langue</td><td>Anglais en langue de base, français au choix dans un menu Paramètres.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Durée d'une partie</td><td>Le rythme par défaut : de 17 minutes en Facile à 52 en Cauchemar, à vitesse normale.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Boss</td><td>Un boss qui atteint la sortie fait perdre la partie. Ses points de vie peuvent être relevés s'il meurt en moins de 20 secondes.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Horizon du Trou Noir</td><td>Cette carte, et elle seule, démarre avec 1 200 $ pour rester gagnable.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Téléphone de référence</td><td>Ton Galaxy Note 20 Ultra 5G. Test réel après la file d'attente.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Essai d'import automatique</td><td>Oui pour un seul modèle de test, que tu lances toi-même. Pas encore fait.</td></tr>
+            <tr><td class="date">6 nov.</td><td class="sujet">Menu Paramètres</td><td>Onglet Contrôles caché sans clavier. La manette viendra plus tard.</td></tr>
+            <tr><td class="date">7 nov.</td><td class="sujet">Tours en Robux</td><td>4 bons, un par rareté : 49, 149, 349 et 799 R$. Un bon donne une tour au choix, jamais des pièces.</td></tr>
+            <tr><td class="date">7 nov.</td><td class="sujet">Passes</td><td>Vitesse ×3 à 299 R$, Decks+ à 199 R$, Revenus ×2 à 800 R$.</td></tr>
+            <tr><td class="date">7 nov.</td><td class="sujet">Modèles étalons de l'Espace</td><td>Validés. Tu as choisi la Foreuse violette et laissé les deux autres à mon choix.</td></tr>
+            <tr><td class="date">7 nov.</td><td class="sujet">Kit d'interface</td><td>Accord pour ajouter à la grille le contour de rareté et l'état désactivé.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Jouer entre amis</td><td>Un groupe au hub, pour inviter et partir ensemble, en plus de la file d'attente.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Coop : force des ennemis</td><td>Elle suit le nombre de joueurs qui ont posé une tour, pas le nombre de présents.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Coop : joueur inactif</td><td>Pendant les trois premières vagues, seul un joueur qui a déjà agi touche sa part de prime.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Coop : groupes très coordonnés</td><td>Acceptés au lancement, à revoir sur les vraies parties.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Coop : plus personne d'actif</td><td>Seuls les joueurs qui ont déjà agi sont comptés. Si personne n'a agi, tous les présents.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Niveaux des tours</td><td>Plus de segments lumineux : un modèle par niveau, la même tour qui grandit et s'équipe.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Style de la Terre et de l'Eau</td><td>Validé, avec mes neuf recommandations. Le détail est dans l'onglet Terre et Eau.</td></tr>
+            <tr><td class="date">12 nov.</td><td class="sujet">Organisation</td><td>Plusieurs chantiers en parallèle, et réduire la charge quand tu joues.</td></tr>
+            <tr><td class="date">13 nov.</td><td class="sujet">Lisibilité des niveaux</td><td>Laissée à mon jugement. Retenu : des paliers visibles, le niveau exact se lit dans le panneau de la tour.</td></tr>
+            <tr><td class="date">13 nov.</td><td class="sujet">Grand hub</td><td>« Une grande map super belle pour plein de joueurs », avec un bouton pour faire un squad, et un départ par les portails ou par l'interface.<span class="citation">« il faut faire une grande map super belle pour plein de joueur comme ca il sont impressioner avec un bouton pour faire un squad comme ca c'est soit par les portail soit par interface »</span></td></tr>
+            <tr><td class="date">13 nov.</td><td class="sujet">Suivi</td><td>Les tokens consommés sur la feuille de route, au total et par étape.</td></tr>
+            <tr><td class="date">14 nov.</td><td class="sujet">Grand hub : tes quatre choix</td><td>Station Nexus. « Escouade » sur le bouton. 30 joueurs par hub, 4 plateformes par portail, décompte de 20 secondes. Nuit d'espace.</td></tr>
+            <tr><td class="date">14 nov.</td><td class="sujet">Ce journal</td><td>Une trace de la construction, avec un onglet par page.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>1 nov. · Écarts au cahier des charges : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q1</li>
+          <li>1 nov. · Perks et formes ultimes : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q2</li>
+          <li>1 nov. · Caméra en partie : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q3</li>
+          <li>1 nov. · Propriétaire du jeu : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q4</li>
+          <li>6 nov. · Langue : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; réalisé : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 6c</li>
+          <li>6 nov. · Durée d'une partie : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 6b (« tes choix Q6 ») ; durées : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q6, option A</li>
+          <li>6 nov. · Boss : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 6b (« tes choix Q7 ») ; options : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q7, A et D</li>
+          <li>6 nov. · Horizon du Trou Noir : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>6 nov. · Téléphone de référence : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; question : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q9</li>
+          <li>6 nov. · Essai d'import automatique : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; question : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q8</li>
+          <li>6 nov. · Menu Paramètres : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>7 nov. · Tours en Robux : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8c (« tes réponses du 7 nov. ») ; option C : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q12</li>
+          <li>7 nov. · Passes : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8c (Q13, « tes réponses du 7 nov. »)</li>
+          <li>7 nov. · Modèles étalons de l'Espace : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (« Étalons validés le 7 nov. ») ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>7 nov. · Kit d'interface : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8b (« ton accord du 7 nov. »)</li>
+          <li>12 nov. · Jouer entre amis : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9b (Q14, « ta réponse du 12 nov. »)</li>
+          <li>12 nov. · Coop : force des ennemis : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q15)</li>
+          <li>12 nov. · Coop : joueur inactif : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q16)</li>
+          <li>12 nov. · Coop : groupes très coordonnés : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q17)</li>
+          <li>12 nov. · Coop : plus personne d'actif : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q18)</li>
+          <li>12 nov. · Niveaux des tours : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (« Ta décision du 12 nov. à 19 h »)</li>
+          <li>12 nov. · Style de la Terre et de l'Eau : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 10 (« validés le 12 nov. avec les neuf choix D1 à D9 ») ; onglet terre-eau (NQ5DDEie6fQP6rUDEj79r4)</li>
+          <li>12 nov. · Organisation : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>13 nov. · Lisibilité des niveaux : onglet espace (GvTNGp1hEsJN2TC3xQx21K) (« le choix retenu le 13 novembre ») ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (7b-1) ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>13 nov. · Grand hub : onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw) (« Ta demande du 13 novembre ») ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8d</li>
+          <li>13 nov. · Suivi : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; réalisé : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Tokens consommés</li>
+          <li>14 nov. · Grand hub : tes quatre choix : onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw) (« Tes choix du 14 novembre »)</li>
+          <li>14 nov. · Ce journal : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="À confirmer">
+      <div class="eyebrow">À confirmer</div>
+      <h2>Ce que j'ai décidé à ta place en attendant</h2>
+      <p>Pour ne pas bloquer, j'applique ma recommandation et je la note. Chacun de ces points se change sans casser le reste.</p>
+      <ul>
+        <li><b>Boss de la Terre</b> : le Scorpion et le Titan marchent, le Tank roule, posés sur la route. Seul le Golem lévite.</li>
+        <li><b>Créatures de l'Eau</b> : pas de recul quand elles tirent, comme pour le Soldat.</li>
+        <li><b>4e joueur sur la Terre</b> : sa marque est lavande. Le vert ne se voyait pas sur l'herbe, le jaune se confondait avec le 2e joueur.</li>
+        <li><b>Prime d'une première action</b> : la prime d'une vague est figée au début de la vague.</li>
+        <li><b>Quêtes et niveau du joueur</b> : reportés après le lancement, leur place est réservée dans la sauvegarde.</li>
+        <li><b>Audience</b> : sortie 16 ans et plus d'abord, puis évaluation pour ouvrir aux plus jeunes. À trancher avant la sortie.</li>
+        <li><b>Retour au hub</b> : le jeu attend jusqu'à 60 secondes que la récompense soit sauvegardée avant de te renvoyer.</li>
+        <li><b>Deck pendant la recherche d'une partie</b> : figé, il faut quitter la file pour le modifier.</li>
+        <li><b>Fenêtres du hub sur PC</b> : poussées à droite du chat pour ne pas être couvertes.</li>
+      </ul>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>Boss de la Terre : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; en partie : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend</li>
+          <li>Créatures de l'Eau : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend ; Soldat : onglet terre-eau (NQ5DDEie6fQP6rUDEj79r4), choix D8</li>
+          <li>4e joueur sur la Terre : onglet espace (GvTNGp1hEsJN2TC3xQx21K) (« Les marques des quatre joueurs sur la Terre »)</li>
+          <li>Prime d'une première action : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend (Q19)</li>
+          <li>Quêtes et niveau du joueur : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q10, option A ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8a</li>
+          <li>Audience : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q11, option A ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8a</li>
+          <li>Retour au hub : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>Deck pendant la recherche d'une partie : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9b</li>
+          <li>Fenêtres du hub sur PC : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8b</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="Ce qui t'attend">
+      <div class="eyebrow">À toi</div>
+      <h2>Ce que toi seul peux faire</h2>
+      <ul>
+        <li><b>Max Players à 30</b> dans les paramètres de la place, pour le grand hub.</li>
+        <li><b>Créer les 7 fiches Robux</b> : 4 produits « Common / Rare / Epic / Legendary Tower Voucher » à 49, 149, 349 et 799 R$, et 3 passes « Coins ×2 » 800 R$, « Speed ×3 » 299 R$, « Decks+ » 199 R$. Puis me donner leurs identifiants. Rien n'est vendu avant.</li>
+        <li><b>Valider la liste d'import des modèles de l'Espace</b>, passe par passe : 117 fichiers de tours et 10 d'ennemis. Rien n'est envoyé sans toi.</li>
+        <li><b>Tester le jeu publié à deux comptes</b>, sur PC et sur ton téléphone : le téléport, la file d'attente, les achats.</li>
+        <li><b>Relire les textes</b> anglais et français.</li>
+        <li><b>Juger à l'œil</b> ce que je ne vois qu'en image fixe : les animations, le tir, la fluidité.</li>
+      </ul>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8d ; onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw)</li>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8c</li>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (117 fichiers) ; onglet espace (GvTNGp1hEsJN2TC3xQx21K) (10 ennemis et boss)</li>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 1b, 8c et 9b ; jeux/OrbitAbyssTD/CLAUDE.md, règle 5</li>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend</li>
+          <li>jeux/OrbitAbyssTD/NOTES.md, Faits vérifiés en playtest (« Non vérifié : fluidité à l'œil ») ; CLAUDE.md du panel, Vérifier son travail</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="En ce moment">
+      <div class="eyebrow">En ce moment</div>
+      <h2>Les chantiers ouverts le 14 novembre à 2 h</h2>
+      <ul>
+        <li><b>Grand hub, le décor</b> : en construction dans Studio. D'abord le premier regard sur PC et téléphones, puis toute la map.</li>
+        <li><b>Grand hub, l'escouade</b> : le bouton, l'écran et les règles des plateformes, dès que le plan est relu.</li>
+        <li><b>Terre et Eau</b> : l'outillage qui produira les 238 modèles est en cours de mise au propre.</li>
+        <li><b>Effets de tir et sons de l'Espace</b> : une famille d'effet par type de tour, en préparation.</li>
+        <li><b>Équilibrage</b> : les passes du simulateur sont rejouées sur le jeu fusionné.</li>
+      </ul>
+      <p class="muted">Deux défauts connus restent à corriger : sur PC, le menu du hub prend la disposition du téléphone ; sur un vrai serveur de partie, le chargement allégé des modèles ne s'applique pas encore.</p>
+      <details class="sources"><summary>Sources</summary>
+        <ul>
+          <li>Grand hub, le décor : onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw), La suite ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8d</li>
+          <li>Grand hub, l'escouade : onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw), La suite ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>Terre et Eau : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 10 (119 modèles par monde)</li>
+          <li>Effets de tir et sons de l'Espace : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (7b-3) ; familles de VFX : jeux/OrbitAbyssTD/docs/DECISIONS.md, E28</li>
+          <li>Équilibrage : journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)</li>
+          <li>onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9b</li>
+        </ul>
+      </details>
+    </section>
+
+    <section aria-label="Où sont les choses">
+      <div class="eyebrow">Les sources</div>
+      <h2>Où tout est rangé sur ton PC</h2>
+      <ul>
+        <li><b>Le jeu</b> : <code>Roblox-Dev-Panel/jeux/OrbitAbyssTD/</code>, relié à Studio par Script Sync.</li>
+        <li><b>Ta demande d'origine</b> : <code>docs/CAHIER_DES_CHARGES.md</code>, jamais modifiée.</li>
+        <li><b>La conception</b> : <code>docs/ARCHITECTURE.md</code> et <code>docs/SCHEMA_CONFIGS.md</code>.</li>
+        <li><b>Toutes les décisions</b>, avec leurs raisons : <code>docs/DECISIONS.md</code>.</li>
+        <li><b>La mémoire du jeu</b> : <code>NOTES.md</code>. <b>L'historique</b> : <code>CHANGELOG.md</code>.</li>
+        <li><b>Le plan du grand hub</b> : <code>docs/PLAN_HUB_V2.md</code>.</li>
+      </ul>
+      <p class="muted">Tout est enregistré dans le dépôt Git local, sur la branche de travail. Rien n'est poussé en ligne.</p>
+    </section>
+  </div>
+
+  <div id="panneau-feuille-de-route" role="tabpanel" aria-labelledby="onglet-feuille-de-route" class="page-jointe" hidden>
+    <div class="bandeau">
+      <div><h2>Feuille de route</h2><p class="muted">Les 20 étapes du plan, leur état, le temps et les tokens de chacune.</p></div>
+      <p><a href="https://claude.ai/artifact/7quUkevK7GgYFZwsgyBahu" target="_blank" rel="noopener">Ouvrir la page seule</a></p>
+    </div>
+    <div class="cadre"><iframe title="Feuille de route" data-src="pages/feuille-de-route/index.html" loading="lazy"></iframe><p class="repli muted" hidden>L'aperçu ne s'affiche pas ici. Ouvre la page par le lien ci-dessus.</p></div>
+  </div>
+
+  <div id="panneau-espace" role="tabpanel" aria-labelledby="onglet-espace" class="page-jointe" hidden>
+    <div class="bandeau">
+      <div><h2>Modèles de l'Espace</h2><p class="muted">Les 19 tours à leurs six niveaux, les ennemis et les boss, et des captures prises en jeu.</p></div>
+      <p><a href="https://claude.ai/artifact/GvTNGp1hEsJN2TC3xQx21K" target="_blank" rel="noopener">Ouvrir la page seule</a></p>
+    </div>
+    <div class="cadre"><iframe title="Modèles de l'Espace" data-src="pages/espace/index.html" loading="lazy"></iframe><p class="repli muted" hidden>L'aperçu ne s'affiche pas ici. Ouvre la page par le lien ci-dessus.</p></div>
+  </div>
+
+  <div id="panneau-terre-eau" role="tabpanel" aria-labelledby="onglet-terre-eau" class="page-jointe" hidden>
+    <div class="bandeau">
+      <div><h2>Terre et Eau</h2><p class="muted">Le style des deux mondes suivants, leurs premiers modèles et les neuf choix que tu as validés le 12 novembre.</p></div>
+      <p><a href="https://claude.ai/artifact/NQ5DDEie6fQP6rUDEj79r4" target="_blank" rel="noopener">Ouvrir la page seule</a></p>
+    </div>
+    <div class="cadre"><iframe title="Terre et Eau" data-src="pages/terre-eau/index.html" loading="lazy"></iframe><p class="repli muted" hidden>L'aperçu ne s'affiche pas ici. Ouvre la page par le lien ci-dessus.</p></div>
+  </div>
+
+  <div id="panneau-grand-hub" role="tabpanel" aria-labelledby="onglet-grand-hub" class="page-jointe" hidden>
+    <div class="bandeau">
+      <div><h2>Grand hub</h2><p class="muted">Les trois maquettes, les notes du jury et tes quatre choix du 14 novembre.</p></div>
+      <p><a href="https://claude.ai/artifact/VCA5ZdNkkDvTJtS9ry9mHw" target="_blank" rel="noopener">Ouvrir la page seule</a></p>
+    </div>
+    <div class="cadre"><iframe title="Grand hub" data-src="pages/grand-hub/index.html" loading="lazy"></iframe><p class="repli muted" hidden>L'aperçu ne s'affiche pas ici. Ouvre la page par le lien ci-dessus.</p></div>
+  </div>
+  <footer>Journal tenu par l'orchestrateur et mis à jour à chaque jalon. Les onglets montrent une copie des pages à la date du journal ; le lien de chaque onglet ouvre la page d'origine.</footer>
+</main>
+
+<script>
+(function () {
+  var onglets = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var racine = document.documentElement;
+
+  function panneau(cle) { return document.getElementById("panneau-" + cle); }
+
+  // Le thème choisi dans Claude est posé sur la page ; les pages jointes le reçoivent pour rester assorties.
+  function accorder(cadre) {
+    try {
+      var doc = cadre.contentDocument;
+      if (!doc || !doc.documentElement) return;
+      var theme = racine.getAttribute("data-theme");
+      if (theme) doc.documentElement.setAttribute("data-theme", theme);
+      else doc.documentElement.removeAttribute("data-theme");
+    } catch (e) {}
+  }
+
+  // La hauteur du cadre suit celle de sa page : un seul défilement, celui du journal. On mesure l'élément racine :
+  // ses marges ne fusionnent pas, la mesure englobe la marge du body et celles qui la traversent.
+  function ajuster(cadre) {
+    try {
+      var doc = cadre.contentDocument;
+      if (!doc || !doc.documentElement) return;
+      var h = Math.ceil(doc.documentElement.getBoundingClientRect().height);
+      if (h > 0) cadre.style.height = h + "px";
+    } catch (e) {}
+  }
+
+  // Une copie préparée par preparer_pages.py porte <meta name="journal-projet"> : une page d'erreur du serveur
+  // ou un document vide n'en a pas.
+  function copie(cadre) {
+    try {
+      var doc = cadre.contentDocument;
+      return !!(doc && doc.querySelector('meta[name="journal-projet"]') && doc.body && doc.body.children.length);
+    } catch (e) { return false; }
+  }
+
+  function charger(cadre) {
+    if (cadre.getAttribute("src")) return;
+    var repli = cadre.parentNode.querySelector(".repli");
+    var arrive = false;
+    cadre.addEventListener("load", function () {
+      var ok = copie(cadre);
+      arrive = ok;
+      if (!ok) { cadre.hidden = true; repli.hidden = false; return; }
+      // Une page arrivée après le délai remplace le message de repli.
+      cadre.hidden = false;
+      repli.hidden = true;
+      accorder(cadre);
+      ajuster(cadre);
+      try {
+        if (window.ResizeObserver) {
+          var obs = new ResizeObserver(function () { ajuster(cadre); });
+          obs.observe(cadre.contentDocument.documentElement);
+          if (cadre.contentDocument.body) obs.observe(cadre.contentDocument.body);
+        }
+      } catch (e) {}
+    });
+    cadre.setAttribute("src", cadre.getAttribute("data-src"));
+    setTimeout(function () { if (!arrive) { cadre.hidden = true; repli.hidden = false; } }, 12000);
+  }
+
+  // Sur téléphone, le rail défile : l'onglet actif y reste visible (défilement horizontal du rail seulement).
+  function visible(o) {
+    var rail = o.parentNode, r = rail.getBoundingClientRect(), b = o.getBoundingClientRect();
+    if (b.left < r.left) rail.scrollLeft -= r.left - b.left + 16;
+    else if (b.right > r.right) rail.scrollLeft += b.right - r.right + 16;
+  }
+
+  function montrer(cle, viaHash) {
+    if (!panneau(cle)) cle = "projet";
+    onglets.forEach(function (o) {
+      var actif = o.getAttribute("data-cle") === cle;
+      o.setAttribute("aria-selected", actif ? "true" : "false");
+      o.tabIndex = actif ? 0 : -1;
+      panneau(o.getAttribute("data-cle")).hidden = !actif;
+      if (actif) visible(o);
+    });
+    var cadre = panneau(cle).querySelector("iframe");
+    if (cadre) { charger(cadre); ajuster(cadre); }
+    if (!viaHash) {
+      try { history.replaceState(null, "", "#" + cle); } catch (e) { location.hash = cle; }
+    }
+  }
+
+  onglets.forEach(function (o, i) {
+    o.addEventListener("click", function () { montrer(o.getAttribute("data-cle")); });
+    o.addEventListener("keydown", function (ev) {
+      var n = onglets.length, j = -1;
+      if (ev.key === "ArrowRight") j = (i + 1) % n;
+      else if (ev.key === "ArrowLeft") j = (i - 1 + n) % n;
+      else if (ev.key === "Home") j = 0;
+      else if (ev.key === "End") j = n - 1;
+      if (j < 0) return;
+      ev.preventDefault();
+      var suivant = onglets[j];
+      suivant.focus();
+      montrer(suivant.getAttribute("data-cle"));
+    });
+  });
+
+  window.addEventListener("hashchange", function () { montrer(location.hash.replace("#", "") || "projet", true); });
+  window.addEventListener("resize", function () {
+    Array.prototype.forEach.call(document.querySelectorAll("iframe[src]"), ajuster);
+  });
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      Array.prototype.forEach.call(document.querySelectorAll("iframe[src]"), accorder);
+    }).observe(racine, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+  montrer(location.hash.replace("#", "") || "projet", true);
+})();
+</script>

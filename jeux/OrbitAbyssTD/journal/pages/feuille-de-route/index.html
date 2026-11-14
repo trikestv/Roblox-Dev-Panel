@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base target="_blank">
+<style>
+  :root { color-scheme: light }
+  body { margin: 0; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif }
+  img { max-width: 100% }
+  [hidden] { display: none !important }
+</style>
+<meta name="journal-projet" content="onglet">
+</head>
+<body>
+<title>OrbitAbyssTD Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout : une trajectoire verticale (orbite déroulée) — chaque étape est une station posée sur le rail, l'étape en cours brille. */
+:root {
+  --bg: #eef1f7; --surface: #ffffff; --fg: #141a2b; --muted: #5b6480; --line: #cfd5e4;
+  --accent: #5b3fd6; --accent-soft: #e7e1ff;
+  --done: #1f8a5b; --done-soft: #dcf2e7; --wait: #b36b00; --wait-soft: #fbecd2; --next: #2563c9; --next-soft: #dde8fb;
+  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b0e1a; --surface: #131829; --fg: #e6e9f5; --muted: #8f98b8; --line: #262e48;
+  --accent: #a48cff; --accent-soft: #241d4a;
+  --done: #4cc98e; --done-soft: #12301f; --wait: #f0a83c; --wait-soft: #3a2a10; --next: #6fa2ff; --next-soft: #15264a;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0b0e1a; --surface: #131829; --fg: #e6e9f5; --muted: #8f98b8; --line: #262e48;
+  --accent: #a48cff; --accent-soft: #241d4a;
+  --done: #4cc98e; --done-soft: #12301f; --wait: #f0a83c; --wait-soft: #3a2a10; --next: #6fa2ff; --next-soft: #15264a;
+  color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px }
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px }
+header { display: flex; flex-direction: column; gap: 10px }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(30px, 6vw, 44px); line-height: 1.05; margin: 0; text-wrap: balance }
+h1 span { color: var(--accent) }
+.lead { color: var(--muted); max-width: 62ch; margin: 0 }
+.progress { display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px }
+.pct-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap }
+.pct { font-family: var(--f-display); font-weight: 700; font-size: clamp(40px, 9vw, 56px); line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums }
+.pct small { font-size: .45em; font-weight: 500 }
+.pct-label { font-size: 15px; font-weight: 600; line-height: 1.35 }
+.pct-label span { font-size: 13px; font-weight: 400; color: var(--muted) }
+.total { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px }
+.total h3 { font-family: var(--f-display); font-weight: 500; font-size: 18px; margin: 0 }
+.trow { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; font-size: 14px }
+.trow span { color: var(--muted) }
+.trow b { font-family: var(--f-mono); font-weight: 500; font-variant-numeric: tabular-nums }
+.trow.sum { border-top: 1px solid var(--line); padding-top: 8px }
+.trow.sum span { color: var(--fg); font-weight: 600 }
+.trow.sum b { color: var(--accent); font-weight: 700 }
+.stats { display: flex; gap: 28px 40px; flex-wrap: wrap; align-items: center }
+.hours { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px }
+.hours h3 { font-family: var(--f-display); font-weight: 500; font-size: 15px; margin: 0 }
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 13px; align-items: baseline }
+.hrow b { font-family: var(--f-mono); font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap }
+.hrow span { color: var(--muted) }
+.hnote { font-size: 13px; color: var(--muted); margin: 0 }
+.progress-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--f-mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums }
+.progress-top strong { color: var(--fg); font-weight: 500 }
+.bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; display: flex }
+.bar i { display: block; height: 100% }
+.bar .b-done { background: var(--done) } .bar .b-now { background: var(--accent) }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted) }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+.dot { width: 9px; height: 9px; border-radius: 50% }
+.track { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 10px }
+.track::before { content: ""; position: absolute; left: 21px; top: 8px; bottom: 8px; width: 2px; background: var(--line) }
+.step { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start }
+.node { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--f-display); font-weight: 700; font-size: 14px; background: var(--surface); border: 2px solid var(--line); color: var(--muted) }
+.step.done .node { border-color: var(--done); color: var(--done) }
+.step.now .node { border-color: var(--accent); background: var(--accent); color: var(--surface); box-shadow: 0 0 0 6px var(--accent-soft) }
+.step.wait .node { border-color: var(--wait); color: var(--wait) }
+.step.next .node { border-color: var(--next); color: var(--next) }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.step.now .card { border-color: var(--accent) }
+.card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap }
+h2 { font-family: var(--f-display); font-weight: 500; font-size: 18px; margin: 0; text-wrap: balance }
+.chip { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .04em; padding: 2px 9px; border-radius: 99px; white-space: nowrap }
+.done .chip { background: var(--done-soft); color: var(--done) }
+.now .chip { background: var(--accent-soft); color: var(--accent) }
+.wait .chip { background: var(--wait-soft); color: var(--wait) }
+.next .chip { background: var(--next-soft); color: var(--next) }
+.todo .chip { background: var(--bg); color: var(--muted); border: 1px solid var(--line) }
+.card p { margin: 0; color: var(--muted); font-size: 14px }
+.card .crit { font-size: 13px }
+.card .crit b { color: var(--fg); font-weight: 600 }
+.time { display: flex; gap: 4px 18px; flex-wrap: wrap; font-family: var(--f-mono); font-size: 12px; color: var(--muted) }
+.time b { color: var(--fg); font-weight: 500 }
+.meta { font-family: var(--f-mono); font-size: 12px; color: var(--muted) }
+.you { font-size: 13.5px; color: var(--wait); font-weight: 500 }
+.card a { color: var(--accent); text-underline-offset: 2px }
+.todo-you { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px }
+.todo-you h3 { font-family: var(--f-display); font-weight: 500; font-size: 18px; margin: 0 }
+.todo-you ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px }
+footer { font-family: var(--f-mono); font-size: 12px; color: var(--muted) }
+@media (max-width: 480px) {
+  .track::before { left: 17px } .step { grid-template-columns: 36px minmax(0, 1fr); gap: 10px } .node { width: 36px; height: 36px; font-size: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step.now .node { animation: pulse 2.4s ease-in-out infinite }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 10px var(--accent-soft) } }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Tower defense Roblox · 3 mondes · 12 sous-maps · 57 tours · coop 1 à 4</div>
+    <h1>OrbitAbyss<span>TD</span>, la feuille de route</h1>
+    <p class="lead">Les étapes du plan amendé (ARCHITECTURE §12), dans l'ordre. Chaque étape se termine par un playtest Studio avec capture, StyLua et Selene, Graphify, une ligne de CHANGELOG et un commit local.</p>
+  </header>
+
+  <section class="progress" aria-label="Avancement">
+    <div class="stats">
+      <div class="pct-row"><span class="pct">60<small> %</small></span><span class="pct-label">du plan terminé<br><span>12 étapes faites sur 20 (le grand hub que tu as demandé a sa fiche, 8d) ; trois chantiers tournent, cinq étapes sont à moitié faites</span></span></div>
+    </div>
+    <div class="progress-top"><span><strong>12 étapes faites</strong> sur 20</span><span>état au 14 novembre 2026, 1 h 45</span></div>
+    <div class="bar" role="img" aria-label="12 étapes faites, 8 à venir"><i class="b-done" style="width:60%"></i></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--done)"></i>fait</span>
+      <span><i class="dot" style="background:var(--accent)"></i>en cours</span>
+      <span><i class="dot" style="background:var(--next)"></i>prochaine</span>
+      <span><i class="dot" style="background:var(--wait)"></i>attend ton accord</span>
+      <span><i class="dot" style="background:var(--line)"></i>à venir</span>
+    </div>
+  </section>
+
+  <ol class="track">
+    <li class="step done"><div class="node">1</div><div class="card">
+      <div class="card-top"><h2>Mise en place</h2><span class="chip">fait · 1 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>sans workflow</b></span></div>
+      <p>Dossier du jeu, kits UI, VFX, Animation et Modele3D, Script Sync, outils Lune, Rojo et luau-lsp.</p></div></li>
+
+    <li class="step done"><div class="node">1b</div><div class="card">
+      <div class="card-top"><h2>Publication privée</h2><span class="chip">fait · 1 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>sans workflow</b></span></div>
+      <p>Publiée en privé sous le groupe Trikes_dev, accès API activé.</p>
+      <p class="you">Il te reste à faire le test de téléport à 2 comptes.</p></div></li>
+
+    <li class="step done"><div class="node">2</div><div class="card">
+      <div class="card-top"><h2>Architecture et configs</h2><span class="chip">fait · 1 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>5,4 h (audit 2,5 h, conception 2,9 h)</b></span><span class="tok">tokens <b>3,6 M générés · 161 M traités</b></span></div>
+      <p>Audit du cahier (125 constats), architecture, schéma des configs, 28 écarts validés par toi.</p></div></li>
+
+    <li class="step done"><div class="node">3</div><div class="card">
+      <div class="card-top"><h2>Moteur, ennemis, réseau</h2><span class="chip">fait · 5 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>2,6 h (2 workflows)</b></span><span class="tok">tokens <b>1,5 M générés · 117 M traités</b></span></div>
+      <p>Noyau déterministe, horloge simulée, armure et traits, protocole réseau, silhouettes.</p>
+      <p class="meta">commit e3ed827</p></div></li>
+
+    <li class="step done"><div class="node">4</div><div class="card">
+      <div class="card-top"><h2>Tours et caméras</h2><span class="chip">fait · 6 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>5,7 h</b></span><span class="tok">tokens <b>1,8 M générés · 575 M traités</b></span></div>
+      <p>Placement, 4 modes de ciblage, améliorations, revente, caméras orbitale et avatar. Tient 200 ennemis et 80 tours à ×3.</p>
+      <p class="meta">commit 0e87a32</p></div></li>
+
+    <li class="step done"><div class="node">5</div><div class="card">
+      <div class="card-top"><h2>Économie et HUD</h2><span class="chip">fait · 6 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>4,1 h</b></span><span class="tok">tokens <b>1,3 M générés · 370 M traités</b></span></div>
+      <p>Primes, intérêts, Fermes, HUD complet, écran de fin, gains de 225 à 1 620.</p>
+      <p class="meta">commit 525ff83</p></div></li>
+
+    <li class="step done"><div class="node">6a</div><div class="card">
+      <div class="card-top"><h2>Effets, boss, mécaniques</h2><span class="chip">fait · 6 nov.</span></div>
+      <div class="time"><span>estimé <b>—</b></span><span>réel <b>5,0 h</b></span><span class="tok">tokens <b>1,6 M générés · 547 M traités</b></span></div>
+      <p>Tous les effets, perks N3 et ultimes N5, boss, lave, obscurité, courants, immersion. Les 57 tours et 12 sous-maps sont en données.</p>
+      <p class="meta">commit e8c5a59</p></div></li>
+
+    <li class="step done"><div class="node">6b</div><div class="card">
+      <div class="card-top"><h2>Simulateur d'équilibrage</h2><span class="chip">fait · 6 nov.</span></div>
+      <div class="time"><span>estimé <b>5 à 7 h</b></span><span>réel <b>5,3 h</b></span><span class="tok">tokens <b>1,6 M générés · 598 M traités</b></span></div>
+      <p>Des bots jouent des milliers de parties sur les 4 sous-maps d'Espace. Les réglages sont faits en config, le rapport est dans balance/report.md. Les statuts réseau sont envoyés plus rarement.</p>
+      <p class="crit"><b>Validée quand :</b> chaque critère du cahier est lu sur Espace, avec tes choix Q6 (durée par défaut) et Q7 (un boss qui fuit fait perdre, ses PV montent jusqu'à ×12).</p>
+      <p class="meta">commit 0d72639 · 12 critères tenus sur 23</p></div></li>
+
+    <li class="step done"><div class="node">6c</div><div class="card">
+      <div class="card-top"><h2>Anglais et Paramètres</h2><span class="chip">fait · 6 nov.</span></div>
+      <div class="time"><span>estimé <b>5 à 6 h</b></span><span>réel <b>3,5 h</b></span><span class="tok">tokens <b>1,4 M générés · 427 M traités</b></span></div>
+      <p>Le jeu passe en anglais, avec le français en option. Un menu Paramètres règle la langue, les touches, la sensibilité de la caméra, l'inversion des axes, les volumes et la qualité des effets.</p>
+      <p class="crit"><b>Validée quand :</b> changer de langue retraduit l'écran sans rejoindre la partie, et une touche réassignée marche alors que l'ancienne ne fait plus rien.</p>
+      <p class="meta">commit d512e3e · 490 textes en 2 langues, 17 touches réassignables</p></div></li>
+
+    <li class="step now"><div class="node">7</div><div class="card">
+      <div class="card-top"><h2>Graphismes d'Espace</h2><span class="chip">7a, 7b-1 et 7b-2 faites · effets de tir à venir</span></div>
+      <div class="time"><span>estimé <b>35 à 55 h</b></span><span>réel <b>7a : 4,9 h</b></span><span class="tok">tokens <b>7,2 M générés · 2,02 milliards traités</b></span></div>
+      <p>Modèles, VFX, sons, les 4 boss d'Espace, le bouton de capacité des Légendaires, la passe 2 du simulateur et la porte de perf sur téléphone.</p>
+      <p>7a faite le 7 nov. : direction artistique, 3 modèles étalons sans upload (Drone Laser, Météorite, Foreuse Spatiale), tir en 3 couches, bouton de capacité des Légendaires.</p>
+      <p>Étalons validés le 7 nov. : la Foreuse par toi, le Drone Laser et la Météorite par moi, à ta demande. La série (7b) se fait sans upload ; les uploads seront listés pour ton accord.</p>
+      <p>Ta décision du 12 nov. à 19 h : plus de segments de niveau, un modèle par niveau. Chaque tour a donc 6 modèles (niveaux 0 à 4, puis l'ultime), soit 115 modèles de tours pour l'Espace au lieu de 38. Le Foret de la Foreuse est réparé.</p>
+      <p>7b-1, les tours, faite le 13 nov. : 114 modèles pour les 19 tours, tous dans leur budget. Trois relecteurs ont jugé mon premier contrôle de lisibilité trop indulgent : il a été refait et 25 passages de niveau redessinés. Choix retenu le 13 nov. : des paliers (tour de base, tour bien montée, ultime), le niveau exact se lisant dans le panneau de la tour.</p>
+      <p>7b-2, les ennemis, faite le 14 nov. : les 7 ennemis et les 3 boss restants sont modélisés et en jeu sans upload. Une partie ne charge plus que les modèles de sa carte (1,3 s à Station au lieu de 2,1 s). Suivront les effets de tir et les sons (7b-3), puis le décor et l'import (7b-4).</p>
+      <p class="you">À toi : valider la liste d'import, passe par passe (117 fichiers ; rien n'est envoyé sans toi).</p>
+      <p class="meta">commits 0df3cd4 (7a), da82f26 (7b-1), dc40e8f et 65a11f5 (7b-2)</p></div></li>
+
+    <li class="step done"><div class="node">8a</div><div class="card">
+      <div class="card-top"><h2>Sauvegarde du profil</h2><span class="chip">fait · 12 nov.</span></div>
+      <div class="time"><span>estimé <b>4 à 6 h</b></span><span>réel <b>5,3 h</b></span><span class="tok">tokens <b>1,6 M générés · 444 M traités</b></span></div>
+      <p>Profil joueur sans perte ni doublon, paramètres compris : verrou, sauvegarde automatique, partie en cours payée une seule fois, réglages rendus au retour. Tenu sous Lune, puis dans Studio le 12 nov. pendant la 9a : sauvegarde en mémoire, vraie sauvegarde Roblox, et panne pendant la fin d'une partie. Q10 et Q11 : recommandation A en attendant ta réponse.</p>
+      <p class="meta">commit 0a1ac55 · fuzz de 23 000 graines, 0 perte, 0 doublon</p></div></li>
+
+    <li class="step done"><div class="node">8b</div><div class="card">
+      <div class="card-top"><h2>Hub et boutique</h2><span class="chip">fait · 14 nov.</span></div>
+      <div class="time"><span>estimé <b>6 à 9 h</b></span><span>réel <b>3,3 h de logique, 3,4 h dans Studio</b></span><span class="tok">tokens <b>2,8 M générés · 1,01 milliards traités</b></span></div>
+      <p>Hub, portails, deck, boutique en pièces.</p>
+      <p>Logique faite le 12 nov. sans Studio : le serveur valide chaque achat et chaque deck, la boutique en pièces, les decks, le sélecteur de sous-map et les écrans du hub passent leurs tests. La Grille du kit UI montre la rareté et l'état désactivé (ton accord du 7 nov.). Trois relecteurs : 17 constats, 16 corrigés.</p>
+      <p>Dans Studio, fini le 14 nov. : un premier décor avec ses 3 portails, le parcours complet joué sur la sauvegarde en mémoire puis sur la vraie sauvegarde Roblox, PC et téléphones. Deux relecteurs : 10 constats, tous corrigés. Sur téléphone, le menu ne cache plus le décor : il se range en deux blocs à droite.</p>
+      <p>Ce premier décor est une petite salle. Tu as demandé une grande map : c'est la fiche 8d.</p>
+      <p class="you">À valider par toi : sur PC, la fenêtre du hub est poussée à droite du chat pour ne pas être couverte ; sur téléphone, la nouvelle disposition du menu.</p>
+      <p class="meta">commits 95bae21 (logique) et 65a11f5 (Studio) · 91 suites de tests</p></div></li>
+
+    <li class="step now"><div class="node">8c</div><div class="card">
+      <div class="card-top"><h2>Achats Robux</h2><span class="chip">logique fusionnée · essais Studio à faire</span></div>
+      <div class="time"><span>estimé <b>4 à 6 h</b></span><span>réel <b>—</b></span><span class="tok">tokens <b>1,9 M générés · 596 M traités</b></span></div>
+      <p>Produits, reçus, passes, vitesse ×3, decks supplémentaires.</p>
+      <p>Q12 : 4 bons par rareté. Q13 : ×3 à 299 R$, Decks+ à 199 R$, Revenus ×2 à 800 R$ (tes réponses du 7 nov.).</p>
+      <p>Faite le 13 nov. sans Studio : reçus, passes, bons et écrans, avec de faux achats sous test. Trois relecteurs : 16 défauts corrigés, dont deux graves (doublement des pièces perdu dans un cas, promesse faite à un joueur déjà parti). Rien n'est vendu tant que les fiches n'existent pas.</p>
+      <p>Fusionnée dans le jeu le 14 nov. avec la file d'attente. Les cas croisés sont testés : achat puis téléport, pass ×3 dans une partie à plusieurs, ×2 puis retour au hub. Deux défauts corrigés au passage : le pass ×3 restait à ×2 dans une partie lancée à plusieurs, et un retour au hub trop rapide pouvait perdre la récompense de fin.</p>
+      <p class="meta">commits 6c46fbd, 130d526 et 4159400 · 109 suites de tests</p>
+      <p class="you">À toi : créer les 7 fiches sur Roblox. 4 produits « Common / Rare / Epic / Legendary Tower Voucher » à 49, 149, 349 et 799 R$, et 3 passes « Coins ×2 » 800 R$, « Speed ×3 » 299 R$, « Decks+ » 199 R$. Puis me donner leurs 7 identifiants.</p></div></li>
+
+    <li class="step now"><div class="node">8d</div><div class="card">
+      <div class="card-top"><h2>Grand hub et squads</h2><span class="chip">nouveau · en construction dans Studio</span></div>
+      <div class="time"><span>estimé <b>12 à 20 h</b></span><span>réel <b>en cours</b></span><span class="tok">tokens <b>1,5 M générés · 119 M traités</b></span></div>
+      <p>Ta demande du 13 nov. : une grande map très belle pour beaucoup de joueurs, avec un bouton pour faire un squad, et un départ soit par les portails, soit par l'interface.</p>
+      <p>Ce que j'en ai compris : un hub spectaculaire pour une trentaine de joueurs, un bouton « Squad » bien visible, des plateformes de squad devant chaque portail pour partir à plusieurs, et les mêmes règles que l'on parte à pied ou par les boutons.</p>
+      <p>Trois concepts ont été maquettés et notés par un jury de trois agents : la Station Nexus (20 points), l'Orbitarium (19,5) et l'Archipel (13,5). Le plan retient la Station à ciel ouvert, avec la sphère de l'Orbitarium au centre et les paysages de l'Archipel dans chaque quartier : 12 plateformes de squad de 4 places, 30 joueurs par hub. Suivent la construction dans Studio, sans upload, et le squad dans l'interface.</p>
+      <p>Tes choix du 14 nov. : Station Nexus, « Escouade » sur le bouton, réglages par défaut, nuit d'espace. La construction du décor a commencé dans Studio à 1 h 45, par le premier regard sur PC et téléphones.</p>
+      <p class="you">À toi : régler Max Players à 30 dans les paramètres de la place. Les maquettes sont sur <a href="https://claude.ai/artifact/VCA5ZdNkkDvTJtS9ry9mHw">la page du grand hub</a> ; les captures de la vraie map les y remplaceront.</p>
+      <p class="meta">plan : docs/PLAN_HUB_V2.md · décor en cours dans Studio, squad dans l'interface à suivre</p></div></li>
+
+    <li class="step done"><div class="node">9a</div><div class="card">
+      <div class="card-top"><h2>Coop à 4</h2><span class="chip">fait · 12 nov.</span></div>
+      <div class="time"><span>estimé <b>3 à 5 h</b></span><span>réel <b>6,8 h (2,5 h le 7 nov., 4,3 h le 12 nov.)</b></span><span class="tok">tokens <b>3,4 M générés · 1,15 milliards traités</b></span></div>
+      <p>Prime partagée, vies communes, joueur qui part, joueur inactif, spectateur. Les PV des ennemis suivent le nombre de joueurs qui ont posé une tour : ×1 / 1,8 / 2,8 / 3,55, recalé sur 26 747 parties simulées. Panneau Équipe, marques au sol, écran de fin avec la part de chacun. Testée dans Studio avec 2 puis 4 vrais clients.</p>
+      <p>Tranché par toi le 12 nov. : les PV suivent les joueurs qui ont posé une tour (Q15) ; aux vagues 1 à 3, un joueur qui n'a encore rien fait ne touche pas de prime (Q16) ; l'équipe coordonnée est acceptée au lancement (Q17) ; quand plus personne n'est actif, seuls ceux qui ont déjà joué le redeviennent (Q18). Q16 et Q18 sont fusionnées dans le jeu depuis le 13 nov.</p>
+      <p class="meta">commit fb3914c · 16 constats de relecture, tous corrigés</p></div></li>
+
+    <li class="step now"><div class="node">9b</div><div class="card">
+      <div class="card-top"><h2>Matchmaking et téléport</h2><span class="chip">logique fusionnée · essais Studio et jeu publié à faire</span></div>
+      <div class="time"><span>estimé <b>3 à 4 h</b></span><span>réel <b>—</b></span><span class="tok">tokens <b>2,1 M générés · 502 M traités</b></span></div>
+      <p>File d'attente et téléport vers une partie. Q14, ta réponse du 12 nov. : un groupe au hub, pour inviter des amis et partir ensemble.</p>
+      <p>Faite le 13 nov. sans Studio : file par sous-map, groupe d'amis au hub, départ, arrivée contrôlée en partie et retour au hub, avec un faux téléport sous test. Le vrai téléport ne se prouve que sur le jeu publié, à 2 comptes.</p>
+      <p>Fusionnée dans le jeu le 14 nov. avec les achats Robux. Le deck est figé pendant la recherche d'une partie. Reste un défaut noté : sur un vrai serveur de partie, le chargement allégé des modèles ne s'applique pas encore.</p>
+      <p class="meta">commits 2e189b8, 130d526 et 4159400 · 109 suites de tests</p>
+      <p class="you">Après cette étape, tu pourras tester le jeu publié sur PC et sur téléphone.</p></div></li>
+
+    <li class="step todo"><div class="node">10</div><div class="card">
+      <div class="card-top"><h2>Mondes Terre et Eau</h2><span class="chip">à venir</span></div>
+      <div class="time"><span>estimé <b>55 à 110 h</b></span><span>réel <b>—</b></span><span class="tok">tokens <b>4,0 M générés · 782 M traités</b></span></div>
+      <p>Modèles, art des mécaniques, passe 3 d'équilibrage sur les 12 sous-maps. Avec un modèle par niveau : 228 modèles de tours au lieu de 76.</p>
+      <p>Pris en avance : le style de chaque monde et ses premiers modèles (une tour à 6 niveaux, un ennemi, un boss), que tu as validés le 12 nov. avec les neuf choix D1 à D9. Le plan des deux séries est écrit (119 modèles à produire par monde, en cinq lots). L'outillage des modèles est en cours de mise au propre ; la production part ensuite, un chantier par monde.</p>
+      <p class="meta">étalons et plans sur leurs branches (441ac67 fusionné, bb94e93 à fusionner)</p></div></li>
+
+    <li class="step todo"><div class="node">11</div><div class="card">
+      <div class="card-top"><h2>Tutoriel et mobile</h2><span class="chip">à venir</span></div>
+      <div class="time"><span>estimé <b>6 à 10 h</b></span><span>réel <b>—</b></span></div>
+      <p>Tutoriel, finitions mobile, perf finale avec 200 ennemis sur téléphone.</p></div></li>
+
+    <li class="step todo"><div class="node">12</div><div class="card">
+      <div class="card-top"><h2>Revue finale</h2><span class="chip">à venir</span></div>
+      <div class="time"><span>estimé <b>2 à 5 h</b></span><span>réel <b>—</b></span></div>
+      <p>Revue complète du code et de la sécurité, Graphify final.</p></div></li>
+
+    <li class="step todo"><div class="node">13</div><div class="card">
+      <div class="card-top"><h2>Sortie publique</h2><span class="chip">à venir</span></div>
+      <div class="time"><span>estimé <b>sans workflow (ton travail et la modération)</b></span><span>réel <b>—</b></span></div>
+      <p>Prix finaux, modération, icône, questionnaire, publication.</p></div></li>
+
+    <li class="step todo"><div class="node">14</div><div class="card">
+      <div class="card-top"><h2>Après le lancement</h2><span class="chip">à venir</span></div>
+      <div class="time"><span>estimé <b>hors estimation</b></span><span>réel <b>—</b></span></div>
+      <p>Cosmétiques et skins, quêtes et niveau si on les garde.</p></div></li>
+  </ol>
+
+  <section class="total" aria-label="Temps total">
+    <h3>Temps total</h3>
+    <div class="trow"><span>Workflows déjà faits, au 13 nov. au soir</span><b>environ 82 h</b></div>
+    <div class="trow"><span>Workflows restants estimés, 7b à 12</span><b>100 à 195 h, ~140 h probable</b></div>
+    <div class="trow sum"><span>Total des workflows jusqu'à la sortie</span><b>~150 à 245 h, ~190 h probable</b></div>
+    <p class="hnote">Seulement le temps de mes workflows, mesuré sur chaque run. Rien de ce qui se fait avec toi ou par toi n'est compté : mise en place (1, 1b), validations, corrections faites hors workflow, tests sur téléphone, sortie publique (13) et modération Roblox. L'étape 10 est la moins sûre : estimation resserrée après la 7. L'étape 14 n'est pas comptée.</p>
+  </section>
+
+  <section class="total" aria-label="Tokens consommés">
+    <h3>Tokens consommés</h3>
+    <div class="trow"><span>Texte écrit par les modèles (générés)</span><b>39,2 M</b></div>
+    <div class="trow"><span>Texte nouveau lu et mis en cache</span><b>136 M</b></div>
+    <div class="trow"><span>Relectures du contexte déjà en cache</span><b>9,71 milliards</b></div>
+    <div class="trow sum"><span>Total traité depuis le 1<sup>er</sup> novembre</span><b>~9,89 milliards</b></div>
+    <p class="hnote">Mesuré le 14 nov. à 1 h 45 dans les journaux de Claude Code. Les sous-agents (des agents Claude, 196 journaux sur 27 workflows) font 95 % du total : 37,5 M générés et 9,25 milliards de relectures. L'orchestrateur : 1,7 M générés et 458 M de relectures ; il n'est pas réparti par étape. Sur chaque fiche, « générés » compte le texte écrit par les sous-agents de l'étape, et « traités » y ajoute tout ce qu'ils ont lu, relectures en cache comprises. Une relecture en cache pèse bien moins qu'un token lu pour la première fois dans le calcul d'un coût : ces totaux ne se convertissent donc pas tels quels en prix. Les étapes en cours ne sont comptées que jusqu'à cette heure ; la fusion des étapes 8c et 9b est partagée entre les deux, et le grand hub a sa propre fiche, 8d.</p>
+  </section>
+
+  <section class="todo-you">
+    <h3>Ce qui t'attend</h3>
+    <ul>
+      <li>Relire les textes des tours et des boss écrits à l'étape 6a.</li>
+      <li>Faire le test de téléport à 2 comptes (étape 1b).</li>
+      <li>Lancer l'essai Q8 si tu veux : il décide comment les modèles de la série seront importés.</li>
+      <li>Répondre à Q10 (quêtes et niveau) et Q11 (audience) : la 8a suit la recommandation A en attendant.</li>
+            <li>Valider la liste d'import des tours et des ennemis de l'Espace, passe par passe.</li>
+      <li>Créer les 7 fiches Robux (3 passes, 4 bons) : je te donne la liste exacte, noms et prix.</li>
+      <li>Dire si le décor du hub te plaît, et si la fenêtre du hub poussée à droite du chat sur PC te va.</li>
+      <li>Confirmer deux choix que j'ai pris par défaut : sur la Terre, le Scorpion et le Titan marchent et le Tank roule ; dans l'Eau, les créatures n'ont pas de recul au tir.</li>
+      <li>Q19 : la prime de la toute première vague quand personne n'a encore joué (je la garde figée).</li>
+      <li>Relire les textes de la coop : bandeau d'inactivité, « (toi) », « · parti », « · AFK », « Propriétaire : ».</li>
+      <li>Après chaque changement fait dans Studio hors scripts : Fichier › Télécharger une copie, sous OrbitAbyssTD.rbxl.</li>
+    </ul>
+  </section>
+
+  <footer>Source : jeux/OrbitAbyssTD/docs/ARCHITECTURE.md §12, NOTES.md, CHANGELOG.md</footer>
+</div>
+
+</body>
+</html>

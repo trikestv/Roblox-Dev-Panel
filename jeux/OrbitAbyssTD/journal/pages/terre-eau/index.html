@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base target="_blank">
+<style>
+  :root { color-scheme: light }
+  body { margin: 0; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif }
+  img { max-width: 100% }
+  [hidden] { display: none !important }
+</style>
+<meta name="journal-projet" content="onglet">
+</head>
+<body>
+<title>Étalons Terre et Eau</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Mise en page : une colonne. D'abord les trois mondes côte à côte, puis un bloc par monde avec ses planches, puis les choix à faire, numérotés pour y répondre d'un mot. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0b1e;
+  --surface: #131432;
+  --tile: #17183c;
+  --line: #2a2c5a;
+  --fg: #e9ebf8;
+  --muted: #9aa0c6;
+  --cyan: #29e3ff;
+  --terre: #9cc46a;
+  --eau: #3fd6c4;
+  --reco: #f5b301;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 36px; }
+header { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--cyan); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.2; margin: 0; text-wrap: balance; }
+h3 { font-family: var(--display); font-weight: 600; font-size: 16px; margin: 0; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 68ch; }
+.lead b, .texte b { color: var(--fg); font-weight: 600; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.texte { color: var(--muted); max-width: 72ch; }
+.monde { border-top: 2px solid var(--line); padding-top: 22px; }
+.monde.terre { border-top-color: var(--terre); }
+.monde.eau { border-top-color: var(--eau); }
+.monde.terre h2 span { color: var(--terre); }
+.monde.eau h2 span { color: var(--eau); }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+figcaption { color: var(--muted); font-size: 13.5px; max-width: 78ch; }
+figcaption b { color: var(--fg); font-weight: 600; }
+.defile { overflow-x: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--tile); }
+.defile img { display: block; width: 100%; height: auto; }
+.defile.large img { min-width: 1100px; }
+.defile.moyen img { min-width: 760px; }
+.paire { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.choix { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.choix li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; }
+.choix .num { font-family: var(--display); font-weight: 700; font-size: 15px; color: var(--cyan); font-variant-numeric: tabular-nums; grid-row: 1 / span 3; padding-top: 1px; }
+.choix p { color: var(--muted); font-size: 14px; }
+.choix p b { color: var(--fg); font-weight: 600; }
+.choix .reco { color: var(--fg); }
+.choix .reco b { color: var(--reco); }
+.reponse { background: var(--tile); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.reponse p { color: var(--muted); max-width: 72ch; }
+.reponse b { color: var(--fg); font-weight: 600; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13.5px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+footer { color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">OrbitAbyssTD · étape 10a · sans upload · à valider par toi</div>
+    <h1>Étalons Terre et Eau</h1>
+    <p class="lead">Avant de produire les 38 tours, les ennemis et les boss de chaque monde, j'ai fixé le style de la Terre et de l'Eau sur trois modèles par monde : la tour de départ à ses 6 niveaux, un ennemi normal et le premier boss. <b>Dis-moi si le style te va</b>, puis réponds aux 9 choix du bas. Rien n'est envoyé sur Roblox.</p>
+  </header>
+
+  <section aria-label="Les trois mondes côte à côte">
+    <h2>Les trois mondes côte à côte</h2>
+    <figure>
+      <div class="defile large"><img src="img/trois-mondes.jpg" alt="Planche des trois mondes à la même échelle : pour l'Espace le Drone Laser, la Météorite et la Foreuse ; pour la Terre le Soldat, le Pillard et le Golem ; pour l'Eau le Harponneur, le Poisson-Lanterne et le Crabe Titan ; à gauche vus de près, à droite vus par la caméra du jeu"></div>
+      <figcaption><b>Une ligne par monde, tout à la même échelle.</b> À gauche, de près : la tour au niveau 0, la tour au niveau 4, l'ennemi, le boss. À droite, les mêmes vus par la caméra du jeu, agrandis 3 fois, chacun sur le sol de son monde. La même règle vaut partout : un sol plutôt sombre, un chemin encore plus sombre, des modèles clairs.</figcaption>
+    </figure>
+  </section>
+
+  <section class="monde terre" aria-label="La Terre">
+    <h2><span>Terre</span> : pierre, bois, cuir et kaki</h2>
+    <p class="texte">Des matières chaudes et de la végétation. Les tours sont des <b>personnages et des machines de campagne</b> posés sur une dalle de pierre carrée aux coins coupés. Les ennemis sont des marcheurs ou des bêtes. Les boss restent rouges, comme dans l'Espace.</p>
+    <figure>
+      <div class="defile large"><img src="img/terre-soldat.jpg" alt="Le Soldat du niveau 0 au niveau 4, puis son ultime : en haut vu par la caméra du jeu sur l'herbe, en bas vu de près. Il grandit, reçoit un sac, un casque d'acier, une radio à antenne, puis une cape à l'ultime" loading="lazy"></div>
+      <figcaption><b>Le Soldat, tour de départ, à ses 6 niveaux.</b> En haut, la vue de la caméra du jeu ; en bas, de près. Il grandit et s'équipe : sac, casque d'acier, radio à antenne, puis une cape à l'ultime. D'un niveau au suivant, 36 à 72 % de sa silhouette change à l'écran (il en faut 25 %).</figcaption>
+    </figure>
+    <div class="paire">
+      <figure>
+        <div class="defile"><img src="img/terre-pillard.jpg" alt="Le Pillard, ennemi normal de la Prairie : un homme encapuchonné avec une lance et un gros sac, vu de face, de trois quarts et de profil, sur la route, en mini-boss orange, et en trois poses de marche" loading="lazy"></div>
+        <figcaption><b>Le Pillard, ennemi normal.</b> Un marcheur : ses deux jambes bougent. 292 triangles sur 300. En orange, sa version mini-boss.</figcaption>
+      </figure>
+      <figure>
+        <div class="defile"><img src="img/terre-golem.jpg" alt="Le Golem de Pierre, boss de la Prairie : un golem de grès rouge avec, dans le dos, une roue de six menhirs qui tourne, vu de face, de trois quarts, de profil, de dos et par la caméra du jeu" loading="lazy"></div>
+        <figcaption><b>Le Golem de Pierre, premier boss.</b> Du grès rouge et, dans son dos, une roue de six menhirs qui tourne. 1 494 triangles sur 4 000.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="monde eau" aria-label="L'Eau">
+    <h2><span>Eau</span> : laiton, bronze, nacre et vert-de-gris</h2>
+    <p class="texte">Des formes rondes de scaphandre et de machine sous-marine, en couleurs chaudes sur un fond sarcelle sombre. Les tours reprennent le plot hexagonal de l'Espace, dans la matière de l'Eau. Les ennemis sont des créatures des profondeurs.</p>
+    <figure>
+      <div class="defile large"><img src="img/eau-harponneur.jpg" alt="Le Harponneur du niveau 0 au niveau 4, puis son ultime : un casque de scaphandre en laiton à hublot turquoise, qui monte sur son pied et reçoit un treuil, des bouteilles et un harpon plus gros" loading="lazy"></div>
+      <figcaption><b>Le Harponneur, tour de départ, à ses 6 niveaux.</b> Un casque de scaphandre en laiton, avec un hublot lumineux au sommet. Il monte sur son pied et reçoit un treuil et des bouteilles sur les côtés. D'un niveau au suivant, 71 à 116 % de sa silhouette change à l'écran.</figcaption>
+    </figure>
+    <div class="paire">
+      <figure>
+        <div class="defile"><img src="img/eau-lanterne.jpg" alt="Le Poisson-Lanterne, ennemi normal du Lagon : un poisson des abysses à grande gueule et à lanterne, vu de face, de trois quarts, de profil, par la caméra du jeu, puis en mini-boss orange et en jaune pour le trait rapide" loading="lazy"></div>
+        <figcaption><b>Le Poisson-Lanterne, ennemi normal.</b> 276 triangles sur 300. En bas : normal, mini-boss, puis en jaune quand il porte le trait « rapide ».</figcaption>
+      </figure>
+      <figure>
+        <div class="defile"><img src="img/eau-crabe.jpg" alt="Le Crabe Titan, boss du Lagon : un crabe rouge aux pattes claires portant un oursin violet qui roule sur son dos, vu de face, de trois quarts, de profil, par la caméra du jeu, et avec les teintes d'état marque, poison et armure réduite" loading="lazy"></div>
+        <figcaption><b>Le Crabe Titan, premier boss.</b> Un oursin violet roule sur son dos. 1 392 triangles sur 4 000. La rangée « aux couleurs du jeu » montre ses teintes quand il est marqué, empoisonné ou que son armure est réduite.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-label="Les choix à faire">
+    <h2>Les 9 choix à faire</h2>
+    <p class="texte">Deux relecteurs ont passé ces modèles au crible : 16 constats, tous traités. Ces choix-ci te reviennent. Pour chacun, ce qui est fait aujourd'hui suit ma recommandation.</p>
+    <ol class="choix">
+      <li><span class="num">D1</span>
+        <p><b>Forme des socles.</b> (a) Une forme par monde : dalle carrée pour la Terre, plot hexagonal pour l'Espace et l'Eau. La rareté se lit partout pareil : bande de couleur, puis un élément de plus par rareté. (b) La même forme dans les trois mondes.</p>
+        <p class="reco"><b>Recommandé : a.</b> La rareté se lit d'abord à la couleur, et la forme donne son identité au monde.</p></li>
+      <li><span class="num">D2</span>
+        <p><b>Sols de la Terre.</b> (a) Herbe profonde, route presque noire et personnages clairs, comme dans les deux autres mondes. (b) Herbe claire et personnages sombres ; il faudrait alors changer les couleurs de l'interface monde par monde.</p>
+        <p class="reco"><b>Recommandé : a.</b> Sur l'herbe claire, le disque de portée et les marques de la coop ne se voyaient presque plus.</p></li>
+      <li><span class="num">D3</span>
+        <p><b>Chemin de l'Eau.</b> (a) Une tranchée sombre entre deux berges de sable. (b) Du sable de teinte moyenne.</p>
+        <p class="reco"><b>Recommandé : a.</b> Sur le sable moyen, plusieurs couleurs d'ennemis se perdaient.</p></li>
+      <li><span class="num">D4</span>
+        <p><b>Couleur du trait « fouisseur ».</b> Son ocre foncé se lit mal sur les trois chemins. (a) L'éclaircir. (b) Le garder et compter sur la forme de l'ennemi.</p>
+        <p class="reco"><b>Recommandé : a.</b> Un ocre plus clair, qui reste distinct de l'essaim et du mini-boss.</p></li>
+      <li><span class="num">D5</span>
+        <p><b>Couleur du trait « immergé ».</b> Son turquoise est presque celui du néon de dix tours de l'Eau. (a) Le passer en indigo, mais il se rapproche alors de « caché » et de « bouclier ». (b) Le garder.</p>
+        <p class="reco"><b>Recommandé : b.</b> L'ennemi se reconnaît à sa forme et au chemin ; à revoir sur la série de l'Eau.</p></li>
+      <li><span class="num">D6</span>
+        <p><b>Néons brun et vert de certaines tours de la Terre.</b> Le brun est la couleur du chemin : la Mine Terrestre s'y confond. (a) Un cuivre clair à la place du brun, un vert vif à la place du vert. (b) Les garder.</p>
+        <p class="reco"><b>Recommandé : a</b>, au moins pour la Mine.</p></li>
+      <li><span class="num">D7</span>
+        <p><b>Crabe Titan.</b> Les boss flottent un peu au-dessus du chemin, ce qui va mal à un crabe. (a) Pas de flottement pour ce boss : il marche. (b) En faire un crabe nageur, pattes repliées.</p>
+        <p class="reco"><b>Recommandé : a.</b> Sa marche de côté porte sa capacité « Fuite Latérale ».</p></li>
+      <li><span class="num">D8</span>
+        <p><b>Recul au tir des personnages.</b> Aujourd'hui toute la tourelle recule à chaque tir : le Soldat glisserait sur sa dalle. (a) Pas de recul pour un personnage. (b) Seule l'arme recule. (c) Garder le glissement.</p>
+        <p class="reco"><b>Recommandé : a.</b></p></li>
+      <li><span class="num">D9</span>
+        <p><b>Couleurs de la coop sur un monde vert.</b> La couleur du 4<sup>e</sup> joueur, verte, et le disque de portée vert se voient mal sur l'herbe. (a) Adapter ces couleurs par monde. (b) Les garder.</p>
+        <p class="reco"><b>Recommandé : a</b> pour la couleur du 4<sup>e</sup> joueur, à régler avec le décor de la Terre.</p></li>
+    </ol>
+    <div class="reponse">
+      <h3>Pour répondre</h3>
+      <p>Dans le terminal, écris <code>ok pour le style et tes recommandations</code>, ou donne seulement ce que tu changes, par exemple <code>D5 a, D8 b</code>. Si un modèle ne te plaît pas, dis lequel et pourquoi : je le reprends avant de lancer la série.</p>
+      <p>La vitesse des rotors des boss (roue du Golem, oursin du Crabe) se réglera en jeu, avec toi.</p>
+    </div>
+  </section>
+
+  <footer>Sources : docs/DA_TERRE.md, docs/DA_EAU.md, docs/CONSTATS_ETAPE10A.md · modèles dans assets/etalons_terre et assets/etalons_eau · branche etape10a-etalons</footer>
+</div>
+
+</body>
+</html>

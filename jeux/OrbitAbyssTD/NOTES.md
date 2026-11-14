@@ -1,5 +1,7 @@
 # OrbitAbyssTD
 
+Journal du projet : https://claude.ai/artifact/A5KfZYcXbvCmrWQSQ6nrYf (skill `journal-projet`, sources dans `journal/`).
+
 Créé le 2026-11-01 · Kits : UI, VFX, Animation, Modele3D · Place : OrbitAbyssTD.rbxlx · Plateformes visées : PC, mobile
 
 ## Concept

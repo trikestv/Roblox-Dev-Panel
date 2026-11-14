@@ -1,0 +1,559 @@
+{
+  "format": 1,
+  "jeu": "OrbitAbyssTD",
+  "url": "https://claude.ai/artifact/A5KfZYcXbvCmrWQSQ6nrYf",
+  "titre": "OrbitAbyssTD, le journal de construction",
+  "surtitre": "Tower defense Roblox",
+  "etat_au": "2026-11-14T02:00:00+01:00",
+  "intro": "Ce que le jeu est, comment il se construit, tout ce que tu as décidé et quand. Chaque page déjà publiée a son onglet.",
+  "theme": {
+    "accent": {
+      "clair": "#5a3fd0",
+      "sombre": "#a48cff"
+    },
+    "bandes": [
+      {
+        "nom": "espace",
+        "clair": "#7a4fe0",
+        "sombre": "#b08cff"
+      },
+      {
+        "nom": "terre",
+        "clair": "#b57a00",
+        "sombre": "#ffc74a"
+      },
+      {
+        "nom": "eau",
+        "clair": "#0b8f84",
+        "sombre": "#3fe0cf"
+      }
+    ]
+  },
+  "chiffres": [
+    {
+      "valeur": "12 / 20",
+      "libelle": "étapes du plan terminées",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), « 12 étapes faites sur 20 », état au 14 nov. 2026, 1 h 45"
+    },
+    {
+      "valeur": "109",
+      "libelle": "suites de tests automatiques, toutes vertes",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 8c et 9b (« 109 suites de tests »)"
+    },
+    {
+      "valeur": "143",
+      "libelle": "modèles 3D faits : 127 pour l'Espace, 16 étalons Terre et Eau",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "valeur": "39,4 M",
+      "libelle": "tokens générés par les agents (9,9 milliards traités)",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    }
+  ],
+  "jeu_en_bref": {
+    "titre": "Un tower defense en coop, sur trois mondes",
+    "texte": [
+      "De 1 à 4 joueurs posent et améliorent des tours pendant que des vagues d'ennemis suivent un chemin. Trois mondes se suivent, l'Espace, la Terre puis l'Eau. Chacun a 4 cartes de difficulté croissante (Facile, Normal, Difficile, Cauchemar), 19 tours et ses propres pièces."
+    ],
+    "cartes": [
+      {
+        "titre": "Une partie",
+        "texte": "On choisit un deck de 5 tours. Les vagues arrivent, on gagne de l'argent en éliminant les ennemis, on améliore ses tours jusqu'à leur forme ultime. Un boss clôt la carte : s'il atteint la sortie, la partie est perdue."
+      },
+      {
+        "titre": "Entre deux parties",
+        "texte": "La fin de partie paie des pièces du monde. Au hub, on achète des tours à la boutique, on règle ses decks, on part seul, par la file d'attente ou en escouade."
+      },
+      {
+        "titre": "La progression",
+        "texte": "Battre une carte ouvre la suivante, puis le monde suivant. On repart de zéro dans chaque monde : 57 tours en tout, du Commun au Légendaire."
+      }
+    ],
+    "note": "Style low-poly néon. Anglais par défaut, français au choix. Jeu publié en privé sous ton groupe ; rien n'est public tant que tu ne le décides pas.",
+    "sources": [
+      "jeux/OrbitAbyssTD/NOTES.md, Concept et Boucle de jeu",
+      "jeux/OrbitAbyssTD/docs/CAHIER_DES_CHARGES.md, §2 (concept, decks, pièces) et §3 (direction artistique low-poly néon)",
+      "jeux/OrbitAbyssTD/NOTES.md, Décisions du 2026-11-01 (publication privée sous le groupe)",
+      "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 6b (boss qui fuit), 6c (anglais et français), 8b (hub et boutique), 8d (escouade) et 9b (file d'attente)"
+    ]
+  },
+  "methode": {
+    "titre": "Qui fait quoi, et comment une étape se termine",
+    "cartes": [
+      {
+        "titre": "Toi",
+        "texte": "Tu décides : le concept, les prix, le style, ce qui est envoyé sur Roblox. Rien n'est uploadé ni publié sans ton accord."
+      },
+      {
+        "titre": "L'orchestrateur",
+        "texte": "Claude. Il découpe le travail, lance les chantiers, puis revérifie lui-même chaque résultat avant de l'enregistrer."
+      },
+      {
+        "titre": "Les agents",
+        "texte": "Des agents Claude qui travaillent en équipes : certains construisent, d'autres relisent en cherchant les défauts. 28 chantiers à ce jour."
+      }
+    ],
+    "intro_etapes": "Chaque étape suit le même parcours :",
+    "etapes": [
+      "**Un plan**, critiqué avant d'être suivi.",
+      "**La réalisation**, avec ses tests. Les règles du jeu se testent hors de Studio, en quelques minutes.",
+      "**Trois relectures adverses** : chaque relecteur cherche ce qui casse, avec un scénario précis.",
+      "**La correction** de chaque défaut trouvé, avec un test qui échoue sans elle.",
+      "**La vérification par l'orchestrateur** : tests, contrôle du code, essai dans Studio avec lecture de la console et capture.",
+      "**L'enregistrement** dans le dépôt local, avec ses notes. Rien n'est poussé en ligne sans ta demande."
+    ],
+    "note": "Règles tenues partout : le serveur décide de tout (le client n'envoie que des intentions), toutes les valeurs du jeu sont dans des fichiers de configuration, et un modèle ou une image n'est envoyé sur Roblox qu'après ta validation.",
+    "sources": [
+      "jeux/OrbitAbyssTD/CLAUDE.md, Règles permanentes (4 : serveur autoritaire ; 6 : stats en config) et Fin d'étape",
+      "CLAUDE.md du panel, Règles et Animations & VFX (tout upload demandé avant)",
+      "jeux/OrbitAbyssTD/NOTES.md, TODO de l'étape 3 (trois relectures, tests Lune, playtest)",
+      "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) (rôles, 28 chantiers, parcours d'une étape)"
+    ]
+  },
+  "fil": [
+    {
+      "du": "2026-11-01",
+      "au": null,
+      "titre": "la conception",
+      "points": [
+        "Mise en place des outils, audit du cahier des charges, architecture et schéma des données.",
+        "Jeu publié en privé sous ton groupe. Tes premières réponses : les 28 écarts au cahier acceptés, 19 paires de perk et d'ultime, caméra au choix du joueur."
+      ],
+      "sources": [
+        "jeux/OrbitAbyssTD/CHANGELOG.md, 2026-11-01 (étapes 1 et 2)",
+        "jeux/OrbitAbyssTD/NOTES.md, Décisions du 2026-11-01",
+        "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q1 à Q4",
+        "commit 674cc68"
+      ]
+    },
+    {
+      "du": "2026-11-05",
+      "au": "2026-11-06",
+      "titre": "le cœur du jeu",
+      "points": [
+        "Le noyau (vagues, armure, traits des ennemis), puis les tours, le placement, le ciblage, les deux caméras.",
+        "L'économie, l'interface de partie, l'écran de fin.",
+        "Les 57 tours, les 12 cartes, les boss et les mécaniques de carte, en données.",
+        "Le simulateur d'équilibrage : des milliers de parties jouées par des bots pour régler les chiffres.",
+        "L'anglais et le français, et le menu Paramètres (langue, touches, sensibilité, volumes)."
+      ],
+      "sources": [
+        "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 3, 4, 5, 6a, 6b et 6c"
+      ]
+    },
+    {
+      "du": "2026-11-07",
+      "au": null,
+      "titre": "le style et la sauvegarde",
+      "points": [
+        "Direction artistique de l'Espace et 3 modèles étalons, que tu as validés. Tir en trois couches, bouton de capacité des Légendaires.",
+        "Le profil du joueur et sa sauvegarde : 23 000 scénarios rejoués, aucune perte, aucun doublon.",
+        "Tes choix pour les Robux : 4 bons par rareté et 3 passes."
+      ],
+      "sources": [
+        "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7 (7a), 8a et 8c",
+        "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+      ]
+    },
+    {
+      "du": "2026-11-12",
+      "au": null,
+      "titre": "la coop et les mondes",
+      "points": [
+        "La coop de 2 à 4 joueurs : prime partagée, vies communes, joueur qui part.",
+        "Ta décision : un modèle 3D par niveau de tour, soit 6 modèles par tour.",
+        "Le hub, sa boutique et ses decks. Les 10 ennemis et boss de l'Espace. Le style de la Terre et de l'Eau, que tu as validé avec neuf choix."
+      ],
+      "sources": [
+        "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7, 8b, 9a et 10",
+        "onglet terre-eau (NQ5DDEie6fQP6rUDEj79r4)",
+        "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+      ]
+    },
+    {
+      "du": "2026-11-13",
+      "au": null,
+      "titre": "la série de l'Espace",
+      "points": [
+        "Les 114 modèles des 19 tours de l'Espace, tous dans leur budget. Le contrôle de lisibilité des niveaux a été refait après relecture, et 25 passages de niveau redessinés.",
+        "Les achats Robux et la file d'attente avec groupes d'amis, hors Studio.",
+        "Les plans des séries Terre et Eau : 119 modèles à produire par monde.",
+        "Ton PC a planté à minuit : rien n'a été perdu, les chantiers ont repris là où ils en étaient."
+      ],
+      "sources": [
+        "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7 (7b-1), 8c, 9b et 10",
+        "onglet espace (GvTNGp1hEsJN2TC3xQx21K)",
+        "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+      ]
+    },
+    {
+      "du": "2026-11-14",
+      "au": null,
+      "titre": "le hub",
+      "points": [
+        "Le premier décor du hub dans Studio, les ennemis de l'Espace visibles en partie, le menu rangé pour les téléphones.",
+        "Achats Robux et file d'attente fusionnés dans le jeu, cas croisés testés.",
+        "Ta demande d'une grande map : trois maquettes, un jury, ton choix de la Station Nexus. Sa construction a commencé dans Studio à 1 h 45."
+      ],
+      "sources": [
+        "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 7 (7b-2), 8b, 8c, 8d et 9b",
+        "onglet espace (GvTNGp1hEsJN2TC3xQx21K)",
+        "onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw)"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-11-01",
+      "sujet": "Écarts au cahier des charges",
+      "choix": "Les 28 écarts proposés par l'audit sont acceptés.",
+      "source": "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q1"
+    },
+    {
+      "date": "2026-11-01",
+      "sujet": "Perks et formes ultimes",
+      "choix": "19 paires, une par type de tour, déclinées dans les trois mondes. Chaque tour garde son nom et son visuel.",
+      "source": "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q2"
+    },
+    {
+      "date": "2026-11-01",
+      "sujet": "Caméra en partie",
+      "choix": "Les deux, au choix du joueur par un bouton : vue de haut par défaut, ou vue de l'avatar.",
+      "source": "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q3"
+    },
+    {
+      "date": "2026-11-01",
+      "sujet": "Propriétaire du jeu",
+      "choix": "Un groupe, pas ton compte personnel.",
+      "source": "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q4"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Langue",
+      "choix": "Anglais en langue de base, français au choix dans un menu Paramètres.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; réalisé : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 6c"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Durée d'une partie",
+      "choix": "Le rythme par défaut : de 17 minutes en Facile à 52 en Cauchemar, à vitesse normale.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 6b (« tes choix Q6 ») ; durées : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q6, option A"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Boss",
+      "choix": "Un boss qui atteint la sortie fait perdre la partie. Ses points de vie peuvent être relevés s'il meurt en moins de 20 secondes.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 6b (« tes choix Q7 ») ; options : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q7, A et D"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Horizon du Trou Noir",
+      "choix": "Cette carte, et elle seule, démarre avec 1 200 $ pour rester gagnable.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Téléphone de référence",
+      "choix": "Ton Galaxy Note 20 Ultra 5G. Test réel après la file d'attente.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; question : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q9"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Essai d'import automatique",
+      "choix": "Oui pour un seul modèle de test, que tu lances toi-même. Pas encore fait.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; question : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q8"
+    },
+    {
+      "date": "2026-11-06",
+      "sujet": "Menu Paramètres",
+      "choix": "Onglet Contrôles caché sans clavier. La manette viendra plus tard.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "date": "2026-11-07",
+      "sujet": "Tours en Robux",
+      "choix": "4 bons, un par rareté : 49, 149, 349 et 799 R$. Un bon donne une tour au choix, jamais des pièces.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8c (« tes réponses du 7 nov. ») ; option C : jeux/OrbitAbyssTD/docs/DECISIONS.md, Q12"
+    },
+    {
+      "date": "2026-11-07",
+      "sujet": "Passes",
+      "choix": "Vitesse ×3 à 299 R$, Decks+ à 199 R$, Revenus ×2 à 800 R$.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8c (Q13, « tes réponses du 7 nov. »)"
+    },
+    {
+      "date": "2026-11-07",
+      "sujet": "Modèles étalons de l'Espace",
+      "choix": "Validés. Tu as choisi la Foreuse violette et laissé les deux autres à mon choix.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (« Étalons validés le 7 nov. ») ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "date": "2026-11-07",
+      "sujet": "Kit d'interface",
+      "choix": "Accord pour ajouter à la grille le contour de rareté et l'état désactivé.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8b (« ton accord du 7 nov. »)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Jouer entre amis",
+      "choix": "Un groupe au hub, pour inviter et partir ensemble, en plus de la file d'attente.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9b (Q14, « ta réponse du 12 nov. »)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Coop : force des ennemis",
+      "choix": "Elle suit le nombre de joueurs qui ont posé une tour, pas le nombre de présents.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q15)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Coop : joueur inactif",
+      "choix": "Pendant les trois premières vagues, seul un joueur qui a déjà agi touche sa part de prime.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q16)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Coop : groupes très coordonnés",
+      "choix": "Acceptés au lancement, à revoir sur les vraies parties.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q17)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Coop : plus personne d'actif",
+      "choix": "Seuls les joueurs qui ont déjà agi sont comptés. Si personne n'a agi, tous les présents.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9a (Q18)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Niveaux des tours",
+      "choix": "Plus de segments lumineux : un modèle par niveau, la même tour qui grandit et s'équipe.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (« Ta décision du 12 nov. à 19 h »)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Style de la Terre et de l'Eau",
+      "choix": "Validé, avec mes neuf recommandations. Le détail est dans l'onglet Terre et Eau.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 10 (« validés le 12 nov. avec les neuf choix D1 à D9 ») ; onglet terre-eau (NQ5DDEie6fQP6rUDEj79r4)"
+    },
+    {
+      "date": "2026-11-12",
+      "sujet": "Organisation",
+      "choix": "Plusieurs chantiers en parallèle, et réduire la charge quand tu joues.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "date": "2026-11-13",
+      "sujet": "Lisibilité des niveaux",
+      "choix": "Laissée à mon jugement. Retenu : des paliers visibles, le niveau exact se lit dans le panneau de la tour.",
+      "source": "onglet espace (GvTNGp1hEsJN2TC3xQx21K) (« le choix retenu le 13 novembre ») ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (7b-1) ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "date": "2026-11-13",
+      "sujet": "Grand hub",
+      "choix": "« Une grande map super belle pour plein de joueurs », avec un bouton pour faire un squad, et un départ par les portails ou par l'interface.",
+      "citation": "il faut faire une grande map super belle pour plein de joueur comme ca il sont impressioner avec un bouton pour faire un squad comme ca c'est soit par les portail soit par interface",
+      "source": "onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw) (« Ta demande du 13 novembre ») ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8d"
+    },
+    {
+      "date": "2026-11-13",
+      "sujet": "Suivi",
+      "choix": "Les tokens consommés sur la feuille de route, au total et par étape.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; réalisé : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Tokens consommés"
+    },
+    {
+      "date": "2026-11-14",
+      "sujet": "Grand hub : tes quatre choix",
+      "choix": "Station Nexus. « Escouade » sur le bouton. 30 joueurs par hub, 4 plateformes par portail, décompte de 20 secondes. Nuit d'espace.",
+      "source": "onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw) (« Tes choix du 14 novembre »)"
+    },
+    {
+      "date": "2026-11-14",
+      "sujet": "Ce journal",
+      "choix": "Une trace de la construction, avec un onglet par page.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    }
+  ],
+  "a_confirmer": [
+    {
+      "sujet": "Boss de la Terre",
+      "texte": "le Scorpion et le Titan marchent, le Tank roule, posés sur la route. Seul le Golem lévite.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026) ; en partie : onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend"
+    },
+    {
+      "sujet": "Créatures de l'Eau",
+      "texte": "pas de recul quand elles tirent, comme pour le Soldat.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend ; Soldat : onglet terre-eau (NQ5DDEie6fQP6rUDEj79r4), choix D8"
+    },
+    {
+      "sujet": "4e joueur sur la Terre",
+      "texte": "sa marque est lavande. Le vert ne se voyait pas sur l'herbe, le jaune se confondait avec le 2e joueur.",
+      "source": "onglet espace (GvTNGp1hEsJN2TC3xQx21K) (« Les marques des quatre joueurs sur la Terre »)"
+    },
+    {
+      "sujet": "Prime d'une première action",
+      "texte": "la prime d'une vague est figée au début de la vague.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend (Q19)"
+    },
+    {
+      "sujet": "Quêtes et niveau du joueur",
+      "texte": "reportés après le lancement, leur place est réservée dans la sauvegarde.",
+      "source": "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q10, option A ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8a"
+    },
+    {
+      "sujet": "Audience",
+      "texte": "sortie 16 ans et plus d'abord, puis évaluation pour ouvrir aux plus jeunes. À trancher avant la sortie.",
+      "source": "jeux/OrbitAbyssTD/docs/DECISIONS.md, Q11, option A ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8a"
+    },
+    {
+      "sujet": "Retour au hub",
+      "texte": "le jeu attend jusqu'à 60 secondes que la récompense soit sauvegardée avant de te renvoyer.",
+      "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+    },
+    {
+      "sujet": "Deck pendant la recherche d'une partie",
+      "texte": "figé, il faut quitter la file pour le modifier.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9b"
+    },
+    {
+      "sujet": "Fenêtres du hub sur PC",
+      "texte": "poussées à droite du chat pour ne pas être couvertes.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8b"
+    }
+  ],
+  "a_faire": [
+    {
+      "texte": "**Max Players à 30** dans les paramètres de la place, pour le grand hub.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8d ; onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw)"
+    },
+    {
+      "texte": "**Créer les 7 fiches Robux** : 4 produits « Common / Rare / Epic / Legendary Tower Voucher » à 49, 149, 349 et 799 R$, et 3 passes « Coins ×2 » 800 R$, « Speed ×3 » 299 R$, « Decks+ » 199 R$. Puis me donner leurs identifiants. Rien n'est vendu avant.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8c"
+    },
+    {
+      "texte": "**Valider la liste d'import des modèles de l'Espace**, passe par passe : 117 fichiers de tours et 10 d'ennemis. Rien n'est envoyé sans toi.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (117 fichiers) ; onglet espace (GvTNGp1hEsJN2TC3xQx21K) (10 ennemis et boss)"
+    },
+    {
+      "texte": "**Tester le jeu publié à deux comptes**, sur PC et sur ton téléphone : le téléport, la file d'attente, les achats.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étapes 1b, 8c et 9b ; jeux/OrbitAbyssTD/CLAUDE.md, règle 5"
+    },
+    {
+      "texte": "**Relire les textes** anglais et français.",
+      "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), Ce qui t'attend"
+    },
+    {
+      "texte": "**Juger à l'œil** ce que je ne vois qu'en image fixe : les animations, le tir, la fluidité.",
+      "source": "jeux/OrbitAbyssTD/NOTES.md, Faits vérifiés en playtest (« Non vérifié : fluidité à l'œil ») ; CLAUDE.md du panel, Vérifier son travail"
+    }
+  ],
+  "chantiers": {
+    "au": "2026-11-14T02:00:00+01:00",
+    "ouverts": [
+      {
+        "sujet": "Grand hub, le décor",
+        "texte": "en construction dans Studio. D'abord le premier regard sur PC et téléphones, puis toute la map.",
+        "source": "onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw), La suite ; onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 8d"
+      },
+      {
+        "sujet": "Grand hub, l'escouade",
+        "texte": "le bouton, l'écran et les règles des plateformes, dès que le plan est relu.",
+        "source": "onglet grand-hub (VCA5ZdNkkDvTJtS9ry9mHw), La suite ; journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+      },
+      {
+        "sujet": "Terre et Eau",
+        "texte": "l'outillage qui produira les 238 modèles est en cours de mise au propre.",
+        "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 10 (119 modèles par monde)"
+      },
+      {
+        "sujet": "Effets de tir et sons de l'Espace",
+        "texte": "une famille d'effet par type de tour, en préparation.",
+        "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 7 (7b-3) ; familles de VFX : jeux/OrbitAbyssTD/docs/DECISIONS.md, E28"
+      },
+      {
+        "sujet": "Équilibrage",
+        "texte": "les passes du simulateur sont rejouées sur le jeu fusionné.",
+        "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+      }
+    ],
+    "defauts": [
+      {
+        "texte": "Sur PC, le menu du hub prend la disposition du téléphone.",
+        "source": "journal publié A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64 (14 nov. 2026)"
+      },
+      {
+        "texte": "Sur un vrai serveur de partie, le chargement allégé des modèles ne s'applique pas encore.",
+        "source": "onglet feuille-de-route (7quUkevK7GgYFZwsgyBahu), étape 9b"
+      }
+    ]
+  },
+  "fichiers": {
+    "titre": "Où tout est rangé sur ton PC",
+    "liste": [
+      {
+        "libelle": "Le jeu",
+        "chemin": "Roblox-Dev-Panel/jeux/OrbitAbyssTD/",
+        "note": "relié à Studio par Script Sync"
+      },
+      {
+        "libelle": "Ta demande d'origine",
+        "chemin": "docs/CAHIER_DES_CHARGES.md",
+        "note": "jamais modifiée"
+      },
+      {
+        "libelle": "La conception",
+        "chemin": "docs/ARCHITECTURE.md",
+        "note": "et `docs/SCHEMA_CONFIGS.md`"
+      },
+      {
+        "libelle": "**Toutes les décisions**, avec leurs raisons",
+        "chemin": "docs/DECISIONS.md"
+      },
+      {
+        "libelle": "La mémoire du jeu",
+        "chemin": "NOTES.md",
+        "note": ". **L'historique** : `CHANGELOG.md`"
+      },
+      {
+        "libelle": "Le plan du grand hub",
+        "chemin": "docs/PLAN_HUB_V2.md"
+      }
+    ],
+    "note": "Tout est enregistré dans le dépôt Git local, sur la branche de travail. Rien n'est poussé en ligne."
+  },
+  "onglets": [
+    {
+      "cle": "feuille-de-route",
+      "titre": "Feuille de route",
+      "description": "Les 20 étapes du plan, leur état, le temps et les tokens de chacune.",
+      "url": "https://claude.ai/artifact/7quUkevK7GgYFZwsgyBahu",
+      "source": "pages/feuille-de-route/index.html",
+      "date": "2026-11-14"
+    },
+    {
+      "cle": "espace",
+      "titre": "Modèles de l'Espace",
+      "description": "Les 19 tours à leurs six niveaux, les ennemis et les boss, et des captures prises en jeu.",
+      "url": "https://claude.ai/artifact/GvTNGp1hEsJN2TC3xQx21K",
+      "source": "pages/espace/index.html",
+      "date": "2026-11-14"
+    },
+    {
+      "cle": "terre-eau",
+      "titre": "Terre et Eau",
+      "description": "Le style des deux mondes suivants, leurs premiers modèles et les neuf choix que tu as validés le 12 novembre.",
+      "url": "https://claude.ai/artifact/NQ5DDEie6fQP6rUDEj79r4",
+      "source": "pages/terre-eau/index.html",
+      "date": "2026-11-12"
+    },
+    {
+      "cle": "grand-hub",
+      "titre": "Grand hub",
+      "description": "Les trois maquettes, les notes du jury et tes quatre choix du 14 novembre.",
+      "url": "https://claude.ai/artifact/VCA5ZdNkkDvTJtS9ry9mHw",
+      "source": "pages/grand-hub/index.html",
+      "date": "2026-11-14"
+    }
+  ],
+  "pied": "Journal tenu par l'orchestrateur et mis à jour à chaque jalon. Les onglets montrent une copie des pages à la date du journal ; le lien de chaque onglet ouvre la page d'origine."
+}

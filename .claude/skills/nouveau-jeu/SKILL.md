@@ -1,6 +1,6 @@
 ---
 name: nouveau-jeu
-description: Crée un nouveau jeu dans jeux/<NomDuJeu>/ (dossiers ServerScriptService, ReplicatedStorage, StarterPlayerScripts, StarterCharacterScripts au nommage Script Sync), y copie les kits demandés (UI, VFX, Animation, Modele3D) dans ReplicatedStorage/Kit/, écrit les scripts d'entrée Main.server.luau (Script serveur) et Main.local.luau (LocalScript client), les dossiers assets/, ReplicatedStorage/Animations et ReplicatedStorage/Modeles3D et un NOTES.md, guide les 3 étapes manuelles dans Studio (nouvelle place, File > Save to File, liaison Script Sync de chaque service) puis vérifie par le MCP Studio (search_game_tree, InstanceFileSyncService, playtest sans erreur). Sert aussi à ajouter un kit à un jeu existant ou à mettre à jour la copie d'un kit (diff avant écrasement). À utiliser dès que l'utilisateur veut commencer un jeu, un prototype ou une place, ou recopier un kit modifié dans un jeu.
+description: Crée un nouveau jeu dans jeux/<NomDuJeu>/ (dossiers ServerScriptService, ReplicatedStorage, StarterPlayerScripts, StarterCharacterScripts au nommage Script Sync), y copie les kits demandés (UI, VFX, Animation, Modele3D) dans ReplicatedStorage/Kit/, écrit les scripts d'entrée Main.server.luau (Script serveur) et Main.local.luau (LocalScript client), les dossiers assets/, ReplicatedStorage/Animations et ReplicatedStorage/Modeles3D et un NOTES.md, guide les 3 étapes manuelles dans Studio (nouvelle place, File > Save to File, liaison Script Sync de chaque service) puis vérifie par le MCP Studio (search_game_tree, InstanceFileSyncService, playtest sans erreur) et crée le journal du projet (artifact privé, skill journal-projet). Sert aussi à ajouter un kit à un jeu existant ou à mettre à jour la copie d'un kit (diff avant écrasement). À utiliser dès que l'utilisateur veut commencer un jeu, un prototype ou une place, ou recopier un kit modifié dans un jeu.
 argument-hint: "<NomDuJeu> [UI] [VFX] [Animation] [Modele3D]"
 ---
 
@@ -22,6 +22,7 @@ jeux/<NomDuJeu>/
   StarterCharacterScripts/.gitkeep         vide pour l'instant
   assets/.gitkeep                          FBX et .blend exportés de Blender (non synchronisés)
   NOTES.md                                 concept, boucle, systèmes, décisions, TODO
+  journal/                                 journal du projet, artifact privé (section 6, étape 5, skill journal-projet)
   <NomDuJeu>.rbxlx                         place, enregistrée par l'utilisateur (étape 5), versionnée
 ```
 
@@ -202,8 +203,15 @@ Attendre que l'utilisateur confirme, puis vérifier.
    ```
    Attendu : les 3 services en `SyncedAsRoot`, `Main` et `Kit` en `SyncedAsDescendant`, chaque `require` OK. `NotSynced` → liaison manquante (refaire l'étape 5.3 pour ce service). `absent` alors que le service est `SyncedAsRoot` → probablement mauvais dossier choisi à la liaison (sous-dossier au lieu de `jeux\NomDuJeu`) : vérifier avec clic droit › Script Sync › Reveal in Explorer ; sinon Script Sync › Stop Sync sur ce service en gardant les fichiers, puis relier.
 4. Playtest : `start_stop_play` (démarrer), `get_console_output` → `[NomDuJeu] serveur prêt` et `[NomDuJeu] client prêt (…)`, aucune erreur ni warning venant du jeu ; `start_stop_play` (arrêter). Une erreur : la corriger sur disque, relancer le playtest (il part de simulations neuves, sans cache de `require`).
-5. Résumé à l'utilisateur : arborescence créée, kits copiés, statuts, résultat du playtest. Proposer un commit (`jeux/NomDuJeu/`, `.rbxlx` compris : il est versionné, contrairement au `.gitignore` du starter Roblox), sans le faire sans accord. Le `.rbxlx` est la seule sauvegarde de ce qui n'est pas du script (modèles, StarterGui, Workspace) : le dire, et rappeler de le réenregistrer (File › Save to File, même fichier) après chaque changement fait dans Studio.
-6. Proposer la roadmap : `/roadmap NomDuJeu` (ou onglet **Roadmap** de l'application › **Générer**) bâtit les étapes de la version 1 à partir du concept de `NOTES.md`, avec estimations et pourcentage de finition. La création du jeu est sa première étape, déjà terminée.
+5. **Journal du projet** (skill `journal-projet`), seulement si `jeux/NomDuJeu/journal/journal.json` n'existe pas encore :
+   1. `python .claude/skills/journal-projet/scripts/construire.py NomDuJeu --initialiser` (sous Windows, `py -3` si `python` manque) : `journal/journal.json` squelette tiré de `NOTES.md` (titre, concept), `url` nulle.
+   2. Compléter dans `journal.json` : `jeu_en_bref` (concept, boucle de jeu, où il en est) d'après `NOTES.md` ; `methode` (qui décide quoi, comment une étape se termine) d'après `NOTES.md` et les règles du panel (`CLAUDE.md`) ; une première entrée du `fil` (la création du jeu, datée, source `NOTES.md`) ; les décisions déjà datées de `NOTES.md`. Chaque entrée avec sa source ; rien d'inventé (une section vide affiche « Rien pour l'instant. »).
+   3. `python .claude/skills/journal-projet/scripts/construire.py NomDuJeu` : valide et génère `journal/index.html`.
+   4. `python .claude/skills/journal-projet/scripts/construire.py NomDuJeu --publication`, puis première publication avec l'outil Artifact (privé par défaut) : `file_path`, `root` et `files` du JSON, `title` « Journal NomDuJeu », `icon: "book"`.
+   5. `python .claude/skills/journal-projet/scripts/construire.py NomDuJeu --marquer-publie <url>`, puis noter l'adresse dans `NOTES.md`, sur la ligne qui suit le titre : « Journal du projet : <url> (skill `journal-projet`, sources dans `journal/`) ».
+   Format, onglets et mises à jour : skill `journal-projet`. Ensuite, le journal est mis à jour à chaque jalon et republié à la même adresse.
+6. Résumé à l'utilisateur : arborescence créée, kits copiés, statuts, résultat du playtest, lien du journal. Proposer un commit (`jeux/NomDuJeu/`, `journal/` compris, `.rbxlx` compris : il est versionné, contrairement au `.gitignore` du starter Roblox), sans le faire sans accord. Le `.rbxlx` est la seule sauvegarde de ce qui n'est pas du script (modèles, StarterGui, Workspace) : le dire, et rappeler de le réenregistrer (File › Save to File, même fichier) après chaque changement fait dans Studio.
+7. Proposer la roadmap : `/roadmap NomDuJeu` (ou onglet **Roadmap** de l'application › **Générer**) bâtit les étapes de la version 1 à partir du concept de `NOTES.md`, avec estimations et pourcentage de finition. La création du jeu est sa première étape, déjà terminée.
 
 ## 7. Règles pour la suite du jeu
 

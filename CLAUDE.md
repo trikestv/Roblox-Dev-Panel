@@ -37,6 +37,7 @@ Catalogue complet : `catalog/tools.json`. Chaque appel MCP Studio prend un `stud
 - `/tester-kits` : lance les tests réels des kits dans Studio (`kit/tests/Test<Kit>.luau` via `execute_luau`), captures et bilan ; la partie statique tourne sur GitHub (« Qualité du code », `.github/workflows/qualite.yml`).
 - `/verifier-tout` : vérifie tout le panel (prérequis, MCP testés par un vrai appel, Studio et jeu, chaîne animations + VFX, skills, qualité des kits, sécurité, git) et rend un bilan, sans rien réparer.
 - `/roadmap` : roadmap d'un jeu (`jeux/<Jeu>/ROADMAP.json`) : étapes, estimations en minutes de travail de Claude, temps réel mesuré, % de finition ; affichée dans l'onglet **Roadmap** de l'application.
+- `/journal-projet` : journal de projet d'un jeu, artifact claude.ai privé (`jeux/<Jeu>/journal/`) : le jeu en bref, la méthode, le fil jour par jour, tes décisions datées, ce qui attend ta confirmation, ce que toi seul peux faire, chantiers et défauts ; un onglet par artifact publié du jeu. Faits tirés du dépôt seulement.
 - Panneau `roblox-dev-panel` (mod Claude Code, `.claude/skills/roblox-dev-panel/`) : ses boutons t'envoient des demandes ; `/panel` le rouvre.
 
 Si le plugin `roblox-dev` est installé, utilise aussi ses skills (sécurité, DataStores, architecture, performance, tests) sans les recopier.
@@ -61,6 +62,7 @@ N'attends pas qu'on nomme un skill : dès qu'une demande correspond à une ligne
 | installation, outil ou MCP qui ne répond pas, Script Sync bloqué, hook en échec | `verifier-setup` |
 | carte du code, architecture d'un gros jeu, « qui appelle quoi » | `graphify` |
 | roadmap, étapes, avancement, % de finition, planning, prochaine étape, « où en est le jeu », commencer ou finir une étape | `roadmap` |
+| journal, trace, historique, récapitulatif, « qu'est-ce qu'on a décidé », nouvel artifact d'un jeu, fin d'étape | `journal-projet` |
 | remotes, triche, sécurité, sauvegarde/DataStore, lag/mémoire, tests, architecture d'un système | skills `roblox-dev:*` s'ils existent |
 
 Exemples : « une boutique » = `ui-studio` + `roblox-dev:roblox-security` (achats validés côté serveur) + `roblox-dev:roblox-datastores` ; « une épée avec un coup spécial » = `modele-3d-blender` + `animation-roblox` + `vfx-roblox`. Dis en une ligne quels skills tu utilises.
@@ -79,6 +81,7 @@ jeux/<Jeu>/                      # un dossier par jeu, lié par Script Sync
   assets/                        # FBX exportés de Blender (non synchronisés)
   NOTES.md                       # concept, systèmes, décisions, TODO
   ROADMAP.json                   # étapes, estimations, temps réel de Claude (skill roadmap)
+  journal/                       # journal de projet (skill journal-projet) : journal.json (les faits), index.html généré, pages/<cle>/ (copies des onglets), manifeste.json
   <Jeu>.rbxlx                    # place (File > Save to File), versionnée : seule copie de ce qui n'est pas du script
 kit/                             # sources des kits, copiées dans les jeux
   UI/ VFX/ Animation/ Modele3D/  # Luau
@@ -102,6 +105,8 @@ Avant tout travail sur `jeux/<Jeu>/` :
 4. Lis les scripts concernés avant de les modifier : le code synchronisé fait foi, pas les souvenirs d'une conversation précédente.
 
 Après chaque changement notable (système ajouté, décision, bug connu), mets `NOTES.md` à jour, sans attendre qu'on te le demande. C'est la mémoire du jeu d'une session à l'autre.
+
+Mets aussi le journal du projet à jour à chaque jalon : fin d'étape ou commit notable, décision de l'utilisateur, nouvel artifact du jeu (skill `journal-projet`). Il est republié à la même adresse, notée en tête de `NOTES.md`.
 
 ## Roadmap d'un jeu
 

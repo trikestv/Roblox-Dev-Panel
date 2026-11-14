@@ -2,6 +2,7 @@ name: Qualité du code
 
 # Contrôle réel des kits : Luau (formatage, lint, types stricts) et scripts Blender exécutés dans bpy 5.2.
 # Plus la roadmap des jeux : CLI scripts/roadmap.py, hooks du chrono et jeux/*/ROADMAP.json.
+# Plus le journal de projet : scripts du skill journal-projet et jeux/*/journal/journal.json.
 # Versions épinglées = rokit.toml (StyLua, Selene) + luau-lsp, Rojo et bpy ci-dessous. Lecture : kit/README.md.
 
 on:
@@ -12,6 +13,9 @@ on:
       - "scripts/**"
       - "jeux/**/ROADMAP.json"
       - ".claude/hooks/roadmap-chrono.sh"
+      - ".claude/skills/journal-projet/**"
+      - "jeux/**/journal/journal.json"
+      - "tests/journal/**"
       - "selene.toml"
       - "stylua.toml"
       - "rokit.toml"
@@ -23,6 +27,9 @@ on:
       - "scripts/**"
       - "jeux/**/ROADMAP.json"
       - ".claude/hooks/roadmap-chrono.sh"
+      - ".claude/skills/journal-projet/**"
+      - "jeux/**/journal/journal.json"
+      - "tests/journal/**"
       - "selene.toml"
       - "stylua.toml"
       - "rokit.toml"
@@ -204,3 +211,27 @@ jobs:
 
       - name: Roadmaps des jeux (jeux/*/ROADMAP.json)
         run: python scripts/roadmap.py valider --tous
+
+  journal:
+    name: Journal (scripts du skill journal-projet, journal.json) – ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows : le PC de l'utilisateur ; Python 3.10 = version minimale annoncée.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer Python 3.10
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+
+      - name: Tests des scripts du journal
+        run: python tests/journal/test_journal.py
+
+      - name: Journal d'OrbitAbyssTD (validation de journal.json)
+        run: python .claude/skills/journal-projet/scripts/construire.py OrbitAbyssTD --verifier

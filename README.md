@@ -19,7 +19,7 @@ En ouvrant ce dossier dans Claude Code (app Claude ou terminal) sur ton PC, un p
 | Studio | État de la connexion MCP ; **Ouvrir Studio** (sur `jeux/<Jeu>/<Jeu>.rbxlx` si la place existe), **Playtest**, **Capture**, **Console** (demandés à Claude) |
 | Blender | État du MCP Blender ; **Ouvrir Blender** (Steam), **Vérifier Blender** |
 | Créer | **UI**, **VFX**, **Animation**, **Modèle 3D**, **Système** : préremplit ta demande à Claude pour le jeu choisi |
-| Projet | **Nouveau jeu** (nom → `/nouveau-jeu`), **Vérifier le setup**, **Actualiser** |
+| Projet | **Nouveau jeu** (nom → `/nouveau-jeu`), **Journal du projet** (`/journal-projet <Jeu>` pour le jeu choisi), **Vérifier le setup**, **Actualiser** |
 | Outils | Versions de Rokit, StyLua, Selene |
 
 Studio et Blender restent des fenêtres à part : aucune app ne peut les intégrer. Le panneau les ouvre et Claude les pilote par MCP.
@@ -31,6 +31,10 @@ Si le panneau n'apparaît pas, installe-le comme plugin (après fusion de la bra
 ```
 
 Dans l'app Claude : bouton + à côté de la zone de saisie, Plugins, Add marketplace `trikestv/Roblox-Dev-Panel`, puis Add plugin.
+
+## Journal du projet
+
+Chaque jeu a son journal : un artifact claude.ai privé qui garde la trace de sa construction (le jeu en bref, la méthode, le fil jour par jour, tes décisions datées avec tes mots, ce qui attend ta confirmation, ce que toi seul peux faire, chantiers et défauts connus) et un onglet par artifact publié du jeu (roadmap, aperçus, maquettes). Claude le crée avec le jeu et le republie à la même adresse à chaque jalon ; `/journal-projet <Jeu>` le met à jour à la demande. Faits tirés du dépôt seulement ; sources dans `jeux/<Jeu>/journal/`.
 
 ## Application Windows (.exe)
 
@@ -50,10 +54,10 @@ Téléchargement : onglet **Actions** du dépôt GitHub › workflow **Applicati
 |---|---|
 | `CLAUDE.md` | Règles et organisation que Claude suit dans ce projet |
 | `.mcp.json` | Serveur MCP `Roblox_Studio` (Windows ; sur macOS, Quick connect dans Studio) |
-| `.claude/skills/` | `verifier-setup`, `nouveau-jeu`, `importer-jeu`, `ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender`, et le panneau `roblox-dev-panel` |
+| `.claude/skills/` | `verifier-setup`, `nouveau-jeu`, `importer-jeu`, `ui-studio`, `vfx-roblox`, `animation-roblox`, `modele-3d-blender`, `journal-projet` (journal de projet d'un jeu, artifact claude.ai), et le panneau `roblox-dev-panel` |
 | `.claude/hooks/` | StyLua + Selene après chaque édition de fichier Luau |
 | `kit/` | Code réutilisable copié dans chaque jeu : UI, VFX, Animation, Modele3D, scripts Blender, démos ([`kit/README.md`](kit/README.md)) |
-| `jeux/` | Un dossier par jeu, lié à Studio par Script Sync |
+| `jeux/` | Un dossier par jeu, lié à Studio par Script Sync ; `jeux/<Jeu>/journal/` = sources de son journal de projet |
 | `app/` | Application Windows (Electron) : terminal Claude, carte du code Graphify, roadmap + panel ([`app/README.md`](app/README.md)) |
 | `catalog/tools.json` | Outils retenus et écartés, avec statut, coût et sources |
 | `docs/recherche/` | Faits et API vérifiés (doc officielle Roblox, sources Blender 5.2.3) qui fondent les kits |

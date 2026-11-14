@@ -204,6 +204,11 @@ function preparer($: EngineInterface, texte: string): void {
   void $.prompt.fill({ text: texte })
 }
 
+// Une commande « /nom args » passe par $.command.run : $.prompt.submit refuse un texte qui commence par /.
+function lancer($: EngineInterface, commande: string, args = ''): void {
+  void $.command.run({ command: commande, args })
+}
+
 const POINT: Record<Liaison['etat'], { signe: string; couleur: string }> = {
   connecte: { signe: '●', couleur: 'green' },
   absent: { signe: '○', couleur: 'red' },
@@ -347,12 +352,17 @@ export const register: Register = on => {
               onSubmit={nom => {
                 const propre = nom.trim().replace(/[^A-Za-z0-9_-]/g, '')
                 if (propre === '') $.ui.toast('Nom invalide : lettres, chiffres, - et _ seulement.')
-                else demander($, `/nouveau-jeu ${propre}`)
+                else lancer($, 'nouveau-jeu', propre)
               }}
             />
           )}
           <Box flexDirection="row" flexWrap="wrap" gap={1}>
-            <Button key="verifier-setup" label="Vérifier le setup" onPress={() => demander($, '/verifier-setup')} />
+            <Button
+              key="journal"
+              label="Journal du projet"
+              onPress={() => (jeu === '' ? preparer($, '/journal-projet ') : lancer($, 'journal-projet', jeu))}
+            />
+            <Button key="verifier-setup" label="Vérifier le setup" onPress={() => lancer($, 'verifier-setup')} />
             <Button key="actualiser" label="Actualiser" onPress={() => void actualiser($)} />
           </Box>
         </Box>

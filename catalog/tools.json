@@ -280,6 +280,20 @@
     "note": "Demande Python ≥ 3.10 et pip install graphifyy (paquet tiers exécuté en local). Sorties dans graphify-out/, ignoré par git. Sous Windows, python3 dans Git Bash peut ouvrir le Microsoft Store : non vérifié."
   },
   {
+    "nom": "Journal de projet (artifacts claude.ai)",
+    "categorie": "analyse",
+    "role": "Trace de la construction d'un jeu, dans un artifact claude.ai privé : onglet « Le projet » (jeu en bref, méthode, fil jour par jour, décisions datées de l'utilisateur, ce qui attend sa confirmation, ce que lui seul peut faire, chantiers et défauts, où sont les fichiers) et un onglet par artifact déjà publié du jeu.",
+    "pilotable_par_claude": "oui",
+    "comment": "Skill /journal-projet <Jeu> : faits dans jeux/<Jeu>/journal/journal.json, page générée par construire.py, onglets copiés par preparer_pages.py, publication par l'outil Artifact (root + files), republiée à la même adresse à chaque jalon.",
+    "statut": "installe",
+    "cout": "Gratuit (aucun service de plus que Claude Code)",
+    "licence": "Skill du panel ; artifacts : service Anthropic (claude.ai)",
+    "lien": "https://claude.ai/artifact/A5KfZYcXbvCmrWQSQ6nrYf",
+    "source": ".claude/skills/journal-projet/SKILL.md ; journal de référence d'OrbitAbyssTD (A5KfZYcXbvCmrWQSQ6nrYf, version 1794617659-cd64)",
+    "verifie_le": "2026-11-14",
+    "note": "Privé par défaut : l'utilisateur décide de le partager. Faits tirés du dépôt et des artifacts du jeu seulement, aucun identifiant de modèle. Scripts Python 3.10+, bibliothèque standard ; sous Windows, py -3 si python manque. Lien : journal d'OrbitAbyssTD."
+  },
+  {
     "nom": "Connecteur Blender de Claude Desktop",
     "categorie": "mcp",
     "role": "Variante de connexion à Blender proposée par Anthropic pour Claude Desktop.",

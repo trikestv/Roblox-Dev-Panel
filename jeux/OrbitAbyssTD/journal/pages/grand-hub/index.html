@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base target="_blank">
+<style>
+  :root { color-scheme: light }
+  body { margin: 0; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif }
+  img { max-width: 100% }
+  [hidden] { display: none !important }
+</style>
+<meta name="journal-projet" content="onglet">
+</head>
+<body>
+<title>Grand hub OrbitAbyss</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Mise en page : une colonne de lecture sur la nuit du hub ; les maquettes en pleine largeur, les trois couleurs des mondes
+     (Espace violet, Terre or, Eau turquoise) comme seuls accents. Un seul thème, sombre, choisi : les maquettes sont de nuit. */
+  :root {
+    --bg: #0b0a1c;
+    --surface: #141231;
+    --surface-2: #1b1840;
+    --line: #2c2958;
+    --fg: #edebff;
+    --muted: #aaa6d4;
+    --espace: #b08cff;
+    --terre: #ffc74a;
+    --eau: #3fe0cf;
+    --accent: #8f7dff;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --text: "Inter", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--text);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .page {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding-block: 40px 72px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+  h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+  h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; letter-spacing: -0.01em; }
+  h2 { font-size: clamp(1.45rem, 3vw, 1.9rem); font-weight: 600; }
+  h3 { font-size: 1.2rem; font-weight: 600; }
+  p { margin: 0; max-width: 68ch; }
+  .muted { color: var(--muted); }
+  .eyebrow {
+    font-family: var(--display);
+    font-size: 0.8rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  header { display: flex; flex-direction: column; gap: 16px; }
+  .mondes { display: flex; gap: 6px; }
+  .mondes i { display: block; width: 44px; height: 4px; border-radius: 2px; }
+  .lead { font-size: 1.1rem; color: var(--fg); }
+  blockquote {
+    margin: 0;
+    padding: 14px 18px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    border-radius: 0 10px 10px 0;
+    max-width: 68ch;
+    color: var(--fg);
+  }
+  section { display: flex; flex-direction: column; gap: 20px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+  figcaption { font-size: 0.92rem; color: var(--muted); max-width: 70ch; }
+  figcaption b { color: var(--fg); font-weight: 600; }
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .faits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; margin: 0; padding: 0; list-style: none; }
+  .faits li { padding-left: 18px; position: relative; min-width: 0; }
+  .faits li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .faits b { font-weight: 600; }
+  .concept {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .concept.retenu { border-color: var(--accent); }
+  .concept-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; }
+  .puce {
+    font-family: var(--display);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .puce.oui { border-color: var(--accent); color: var(--fg); background: var(--surface-2); }
+  .notes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .note { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .note span { font-size: 0.78rem; color: var(--muted); }
+  .note b { font-family: var(--display); font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .note.total b { color: var(--terre); }
+  .choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .choix > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .choix .defaut { color: var(--eau); font-weight: 600; }
+  ol.suite { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 70ch; }
+  ol.suite li::marker { font-family: var(--display); color: var(--accent); font-weight: 600; }
+  footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 18px; }
+  @media (max-width: 760px) {
+    .trio, .duo, .faits, .choix { grid-template-columns: minmax(0, 1fr); }
+    .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .concept { padding: 16px; }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <div class="mondes" aria-hidden="true"><i style="background:var(--espace)"></i><i style="background:var(--terre)"></i><i style="background:var(--eau)"></i></div>
+    <div class="eyebrow">OrbitAbyssTD · le hub, version 2</div>
+    <h1>Le grand hub : trois maquettes, une retenue</h1>
+    <p class="lead">Ta demande du 13 novembre :</p>
+    <blockquote>« il faut faire une grande map super belle pour plein de joueur comme ca il sont impressioner avec un bouton pour faire un squad comme ca c'est soit par les portail soit par interface »</blockquote>
+    <p class="muted">Trois concepts ont été maquettés dans Blender, puis notés par un jury de trois agents : l'effet au premier regard, le chantier et la tenue sur téléphone, le jeu et les trajets. Ce sont des maquettes, pas le rendu final : la map sera construite dans Roblox, sans upload, à partir de celle que tu gardes.</p>
+  </header>
+
+  <section aria-label="Concept retenu">
+    <div class="eyebrow">Ton choix · en construction dans Studio</div>
+    <h2>La Station Nexus, à ciel ouvert</h2>
+    <figure>
+      <img src="img/nexus-arrivee.jpg" alt="Maquette de l'arrivée au hub sur un téléphone : l'avatar de dos sur un balcon, face à trois portails géants, l'arche dorée de la Terre à gauche, le vortex violet de l'Espace au centre, la bulle turquoise de l'Eau à droite ; un astrolabe lumineux tourne au-dessus ; kiosques Deck et Boutique de chaque côté ; en haut à droite les boutons Jouer, Escouade et un menu">
+      <figcaption><b>Ce que voit un joueur qui arrive, sur téléphone.</b> Les trois portails d'un seul regard, l'astrolabe des trois mondes au-dessus, le Deck à gauche et la Boutique à droite. En haut à droite : Jouer, Escouade et le menu.</figcaption>
+    </figure>
+    <div class="trio">
+      <figure>
+        <img src="img/nexus-ensemble.jpg" alt="Maquette de la station vue de haut : une place ronde au centre, trois ponts vers trois quartiers, chacun avec son portail et un phare de lumière à sa couleur, des astéroïdes autour" loading="lazy">
+        <figcaption><b>Vue d'ensemble.</b> Une place centrale, trois ponts, trois quartiers. Un phare de lumière au-dessus de chaque portail.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/nexus-quartier.jpg" alt="Maquette du quartier de la Terre : l'arche dorée, quatre plateformes rondes dont une en train de partir dans une colonne de lumière, des arbres et des rochers autour" loading="lazy">
+        <figcaption><b>Le quartier de la Terre.</b> Quatre plateformes de squad devant l'arche. Celle de droite part : une colonne de lumière.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/nexus-plan.jpg" alt="Plan de dessus du hub : le balcon d'arrivée en bas, la place de l'orbite au centre avec le Deck et la Boutique, et les trois quartiers en éventail, Terre à gauche, Espace en haut, Eau à droite" loading="lazy">
+        <figcaption><b>Le plan.</b> Depuis l'arrivée : la plateforme la plus proche à 5 secondes de marche, la Boutique et le Deck à 1 seconde.</figcaption>
+      </figure>
+    </div>
+    <ul class="faits">
+      <li><b>30 joueurs par hub.</b> C'est le réglage Max Players de la place, à faire de ton côté.</li>
+      <li><b>Un quartier par monde</b>, avec un portail géant et un paysage : rochers et arbres pour la Terre, bassin et coraux pour l'Eau, tour de contrôle et navette pour l'Espace.</li>
+      <li><b>12 plateformes de squad</b>, 4 devant chaque portail, 4 places chacune. On monte dessus, on choisit la carte, un décompte part, tout le monde part ensemble.</li>
+      <li><b>Le bouton Squad</b> fait la même chose depuis l'interface : créer son squad, inviter, choisir la carte, lancer. Mêmes règles que les plateformes.</li>
+      <li><b>Les départs se voient</b> : un trait de lumière part de la plateforme vers la planète de son monde, sous les yeux de tout le hub.</li>
+      <li><b>Sans upload.</b> Tout est fait de pièces Roblox, de lumières et des modèles déjà dans le jeu.</li>
+    </ul>
+  </section>
+
+  <section aria-label="Les trois concepts">
+    <div class="eyebrow">Les trois concepts</div>
+    <h2>Ce que le jury a noté</h2>
+    <p class="muted">Notes sur 10. La Station gagne de peu ; les meilleures idées des deux autres sont greffées dessus.</p>
+
+    <div class="concept retenu">
+      <div class="concept-tete"><h3>Station Nexus</h3><span class="puce oui">retenue</span></div>
+      <p>Une station orbitale géante : une place ronde, trois ponts suspendus au-dessus du vide, trois portails monumentaux. La plus compacte, et la plus sûre sur téléphone.</p>
+      <div class="notes">
+        <div class="note"><span>Effet</span><b>6</b></div>
+        <div class="note"><span>Chantier et téléphone</span><b>7</b></div>
+        <div class="note"><span>Jeu et trajets</span><b>7</b></div>
+        <div class="note total"><span>Total</span><b>20</b></div>
+      </div>
+      <div class="duo">
+        <figure><img src="img/station-ensemble.jpg" alt="Première maquette de la Station Nexus vue de haut, sous une coupole de verre" loading="lazy"><figcaption>La première version, sous une coupole. Le plan final l'enlève : ciel ouvert.</figcaption></figure>
+        <figure><img src="img/station-joueur.jpg" alt="Première maquette de la Station Nexus vue par le joueur : les trois portails, un astrolabe au plafond, des joueurs sur la place" loading="lazy"><figcaption>Vue du joueur dans la première version.</figcaption></figure>
+      </div>
+    </div>
+
+    <div class="concept">
+      <div class="concept-tete"><h3>Orbitarium</h3><span class="puce">idées reprises</span></div>
+      <p>Une île en anneau autour d'une sphère géante des trois mondes. Le plus spectaculaire au premier regard. Sa sphère est reprise au centre de la Station, sous la forme de l'astrolabe, ainsi que le trait de lumière des départs.</p>
+      <div class="notes">
+        <div class="note"><span>Effet</span><b>7,5</b></div>
+        <div class="note"><span>Chantier et téléphone</span><b>6</b></div>
+        <div class="note"><span>Jeu et trajets</span><b>6</b></div>
+        <div class="note total"><span>Total</span><b>19,5</b></div>
+      </div>
+      <div class="duo">
+        <figure><img src="img/orbitarium-ensemble.jpg" alt="Maquette de l'Orbitarium : une île ronde avec au centre une grande sphère lumineuse entourée de trois anneaux, violet, or et turquoise" loading="lazy"><figcaption>La Sphère des trois mondes, au centre de l'île.</figcaption></figure>
+        <figure><img src="img/orbitarium-joueur.jpg" alt="Maquette de l'Orbitarium vue par le joueur : la sphère et ses anneaux remplissent le ciel, les portails de l'Espace et de l'Eau de chaque côté" loading="lazy"><figcaption>Vue du joueur à l'arrivée.</figcaption></figure>
+      </div>
+    </div>
+
+    <div class="concept">
+      <div class="concept-tete"><h3>Archipel des Trois Mondes</h3><span class="puce">idées reprises</span></div>
+      <p>Trois îles suspendues, une par monde, reliées par des ponts de lumière. Le plus dépaysant, mais les trajets sont longs et il coûte cher sur téléphone. Ses paysages par monde et ses phares sont repris dans chaque quartier de la Station.</p>
+      <div class="notes">
+        <div class="note"><span>Effet</span><b>5,5</b></div>
+        <div class="note"><span>Chantier et téléphone</span><b>4</b></div>
+        <div class="note"><span>Jeu et trajets</span><b>4</b></div>
+        <div class="note total"><span>Total</span><b>13,5</b></div>
+      </div>
+      <div class="duo">
+        <figure><img src="img/archipel-ensemble.jpg" alt="Maquette de l'Archipel : une place centrale et trois îles flottantes reliées par des ponts, l'île de l'Espace, l'île de la Terre et l'île de l'Eau, au coucher du soleil" loading="lazy"><figcaption>Les trois îles autour de la place.</figcaption></figure>
+        <figure><img src="img/archipel-joueur.jpg" alt="Maquette de l'Archipel vue par le joueur : les trois îles à l'horizon devant un coucher de soleil orange et violet" loading="lazy"><figcaption>Vue du joueur à l'arrivée, au crépuscule.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Tes choix">
+    <div class="eyebrow">Tes choix du 14 novembre</div>
+    <h2>Station Nexus, Escouade, réglages par défaut, nuit d'espace</h2>
+    <div class="choix">
+      <div>
+        <h3>Le concept</h3>
+        <p>Station Nexus, Orbitarium ou Archipel.</p>
+        <p class="defaut">Ton choix : la Station Nexus, avec l'astrolabe et les paysages.</p>
+      </div>
+      <div>
+        <h3>Le mot sur le bouton</h3>
+        <p>En anglais « Squad ». En français, « Squad » comme tu l'as écrit, ou « Escouade » comme sur la maquette.</p>
+        <p class="defaut">Ton choix : « Escouade » en français, « Squad » en anglais.</p>
+      </div>
+      <div>
+        <h3>Les réglages</h3>
+        <p>30 joueurs par hub. 4 plateformes par portail. Décompte de 20 secondes dès le premier joueur, 5 secondes quand la plateforme est pleine.</p>
+        <p class="defaut">Ton choix : ces valeurs. Elles se changent sans rien reconstruire.</p>
+      </div>
+      <div>
+        <h3>L'ambiance</h3>
+        <p>Nuit d'espace comme la Station, ou crépuscule comme l'Archipel.</p>
+        <p class="defaut">Ton choix : la nuit d'espace.</p>
+      </div>
+    </div>
+    <p class="muted">La construction a commencé dans Studio le 14 novembre à 1 h 45. Les captures de la vraie map remplaceront ces maquettes ici. Rien n'est figé : la map est bâtie par un script, donc un réglage se change sans casser le reste du jeu.</p>
+  </section>
+
+  <section aria-label="La suite">
+    <div class="eyebrow">La suite</div>
+    <h2>Dans quel ordre ça se construit</h2>
+    <ol class="suite">
+      <li><b>Le décor dans Studio.</b> D'abord le premier regard seul (balcon, astrolabe, trois portails), capturé sur PC et sur téléphones, puis le reste de la map.</li>
+      <li><b>Le squad dans l'interface</b>, en parallèle et sans Studio : le bouton, l'écran de squad, les règles des plateformes, le nouveau menu du hub.</li>
+      <li><b>Les squads joués dans Studio</b>, avec 2 à 4 joueurs de test, et 30 avatars simulés pour mesurer la charge.</li>
+      <li><b>Relecture</b> par trois agents, corrections, puis captures finales ici.</li>
+      <li><b>Ton essai</b> sur le jeu publié, PC et téléphone, à deux comptes.</li>
+    </ol>
+    <p class="muted">Estimation : 15 à 21 heures de travail des agents, soit 6 à 8 millions de tokens générés.</p>
+  </section>
+
+  <footer>Maquettes rendues dans Blender le 14 novembre 2026. Plan complet : docs/PLAN_HUB_V2.md dans le dossier du jeu.</footer>
+</div>
+
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 name: importer-jeu
-description: Importe un jeu Roblox qui existe déjà (fichier .rbxl/.rbxlx ou jeu publié par Place ID et Universe ID) dans jeux/<Nom>/ sans rien écraser, audite la place par le MCP Studio avant Script Sync (attributs/tags, noms invalides, scripts hors sync), guide la liaison en « Keep Studio », vérifie puis écrit NOTES.md avec les intentions de l'utilisateur. À utiliser dès que l'utilisateur veut reprendre, importer ou brancher sur le panel un jeu ou une place qu'il a déjà, ou après le bouton « Importer un jeu » de l'application.
+description: Importe un jeu Roblox qui existe déjà (fichier .rbxl/.rbxlx ou jeu publié par Place ID et Universe ID) dans jeux/<Nom>/ sans rien écraser, audite la place par le MCP Studio avant Script Sync (attributs/tags, noms invalides, scripts hors sync), guide la liaison en « Keep Studio », vérifie puis écrit NOTES.md avec les intentions de l'utilisateur et crée le journal du projet (artifact privé, skill journal-projet). À utiliser dès que l'utilisateur veut reprendre, importer ou brancher sur le panel un jeu ou une place qu'il a déjà, ou après le bouton « Importer un jeu » de l'application.
 argument-hint: "<Nom> [fichier <chemin .rbxl/.rbxlx> | placeId <id> universeId <id>]"
 ---
 
@@ -20,6 +20,7 @@ jeux/<Nom>/
   StarterCharacterScripts/    idem, lié seulement s'il contient un script
   assets/                     FBX et .blend (non synchronisés)
   NOTES.md                    description du jeu existant (étape 7)
+  journal/                    journal du projet, artifact privé (étape 7, skill journal-projet)
   <Nom>.rbxlx                 place : copie locale, seule sauvegarde de ce qui n'est pas du script
 ```
 
@@ -465,7 +466,16 @@ Scripts `horsSync` (chemins), modèles, StarterGui, Workspace, paquets (IDs) : v
 5. Les plateformes visées (PC, mobile, console) et le style visuel.
 Si l'utilisateur ne répond pas à tout, garde « (à préciser) » : ne devine pas.
 
-Puis résumer à l'utilisateur : services liés et statuts, nombre de scripts Studio = disque, corrections appliquées, scripts restés hors sync, erreurs du playtest (anciennes et nouvelles). Proposer un commit de `jeux/<Nom>/` (le `.rbxlx` compris ; au-delà de 50 Mo, GitHub avertit, au-delà de 100 Mo il refuse : le signaler), seulement après accord et après avoir vérifié qu'aucun secret (webhook, clé) n'est dans les fichiers.
+**Journal du projet** (skill `journal-projet`), une fois `NOTES.md` écrit et la ligne `Import : en cours` retirée, seulement si `jeux/<Nom>/journal/journal.json` n'existe pas encore :
+
+1. `python .claude/skills/journal-projet/scripts/construire.py <Nom> --initialiser` (sous Windows, `py -3` si `python` manque) : `journal/journal.json` squelette tiré de `NOTES.md` (titre, concept), `url` nulle.
+2. Compléter dans `journal.json` : `jeu_en_bref` (concept, boucle de jeu, où il en est ; ce qui est déduit du code reste marqué « (déduit) ») d'après `NOTES.md` ; `methode` (qui décide quoi, comment une étape se termine) d'après `NOTES.md` et les règles du panel (`CLAUDE.md`) ; une première entrée du `fil` (l'import, daté, source `NOTES.md`) ; les décisions déjà datées de `NOTES.md`. Chaque entrée avec sa source ; rien d'inventé (une section vide affiche « Rien pour l'instant. »).
+3. `python .claude/skills/journal-projet/scripts/construire.py <Nom>` : valide et génère `journal/index.html`.
+4. `python .claude/skills/journal-projet/scripts/construire.py <Nom> --publication`, puis première publication avec l'outil Artifact (privé par défaut) : `file_path`, `root` et `files` du JSON, `title` « Journal <Nom> », `icon: "book"`.
+5. `python .claude/skills/journal-projet/scripts/construire.py <Nom> --marquer-publie <url>`, puis noter l'adresse dans `NOTES.md`, sur la ligne qui suit le titre : « Journal du projet : <url> (skill `journal-projet`, sources dans `journal/`) ».
+Format, onglets et mises à jour : skill `journal-projet`. Ensuite, le journal est mis à jour à chaque jalon et republié à la même adresse.
+
+Puis résumer à l'utilisateur : services liés et statuts, nombre de scripts Studio = disque, corrections appliquées, scripts restés hors sync, erreurs du playtest (anciennes et nouvelles), lien du journal. Proposer un commit de `jeux/<Nom>/` (`journal/` et le `.rbxlx` compris ; au-delà de 50 Mo, GitHub avertit, au-delà de 100 Mo il refuse : le signaler), seulement après accord et après avoir vérifié qu'aucun secret (webhook, clé) n'est dans les fichiers.
 
 ## 8. Suites possibles (proposer, ne rien lancer sans accord)
 
