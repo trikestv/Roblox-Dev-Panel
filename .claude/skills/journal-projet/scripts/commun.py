@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -52,14 +53,22 @@ def console_utf8() -> None:
             pass
 
 
+def _sortie_coupee(erreur: OSError) -> bool:
+    # Linux et macOS lèvent BrokenPipeError ; Windows lève OSError [Errno 22] (EINVAL) en écrivant dans un tube fermé.
+    return isinstance(erreur, BrokenPipeError) or (os.name == "nt" and erreur.errno == errno.EINVAL)
+
+
 def lancer(main) -> int:
     """Lance main() ; une sortie coupée (ex. « | head ») n'est pas une erreur : pas de trace, code 0."""
     try:
         code = main()
         sys.stdout.flush()
         return code
-    except BrokenPipeError:
+    except OSError as erreur:
+        if not _sortie_coupee(erreur):
+            raise
         try:
+            # La sortie standard pointe vers nul : le vidage final de Python ne peut plus échouer.
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         except (OSError, ValueError):
             pass

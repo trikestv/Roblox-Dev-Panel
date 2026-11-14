@@ -101,7 +101,8 @@ class BaseRoadmap(unittest.TestCase):
             env=env,
             timeout=60,
         )
-        sortie = r.stdout.decode("utf-8") + r.stderr.decode("utf-8")
+        # Sous Windows, la sortie texte de la CLI finit ses lignes par \r\n : on compare en \n.
+        sortie = (r.stdout.decode("utf-8") + r.stderr.decode("utf-8")).replace("\r\n", "\n")
         if code is not None:
             self.assertEqual(r.returncode, code, f"{args} -> code {r.returncode}\n{sortie}")
         return sortie

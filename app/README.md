@@ -60,7 +60,7 @@ L'exécutable est construit par GitHub Actions (workflow `.github/workflows/buil
 
 1. Sur GitHub, onglet **Actions**, workflow **Application Windows**.
 2. Ouvre la dernière exécution réussie (coche verte).
-3. En bas, section **Artifacts** : télécharge **Roblox-Dev-Panel-Windows** (un `.zip`, conservé 30 jours ; il faut être connecté à GitHub).
+3. En bas, section **Artifacts** : télécharge **Roblox-Dev-Panel-Windows** (un `.zip`, conservé 7 jours ; il faut être connecté à GitHub).
 4. Dans le zip :
    - `Roblox-Dev-Panel-Setup-<version>.exe` : installateur (choix du dossier, raccourci sur le bureau, désinstallable depuis les Paramètres Windows) ;
    - `Roblox-Dev-Panel-Portable-<version>.exe` : version portable, sans installation, à lancer directement.

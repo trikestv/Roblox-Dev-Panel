@@ -88,13 +88,17 @@ jobs:
           if (-not ($exes | Where-Object Name -like 'Roblox-Dev-Panel-Setup-*')) { Write-Error 'Installateur Setup absent'; exit 1 }
           if (-not ($exes | Where-Object Name -like 'Roblox-Dev-Panel-Portable-*')) { Write-Error 'Version Portable absente'; exit 1 }
 
+      # Non bloquant ici pour que l'autotest tourne même si le quota de stockage GitHub est plein ;
+      # la dernière étape fait échouer le job si l'artefact n'a pas pu être publié.
       - name: Publier l'artefact
+        id: artefact
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: Roblox-Dev-Panel-Windows
           path: app/dist/Roblox-Dev-Panel-*.exe
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       # Lance l'app empaquetée : node-pty dans Electron (ConPTY, accents, arrêt),
       # chargement de xterm sous la CSP, tasklist, schéma carte:// (vis-network local, refus hors dossier). Après l'artefact, pour qu'il reste téléchargeable.
@@ -114,3 +118,9 @@ jobs:
           Get-Content $rapport -Encoding utf8
           if ($p.ExitCode -ne 0) { Write-Error "Autotest en échec (code $($p.ExitCode))"; exit 1 }
           Write-Output 'Autotest OK'
+
+      - name: Vérifier la publication de l'artefact
+        if: ${{ !cancelled() && steps.artefact.outcome == 'failure' }}
+        run: |
+          Write-Error "L'artefact n'a pas pu être publié (souvent le quota de stockage des artefacts GitHub). Supprime les anciens artefacts (Actions > anciennes exécutions > Artifacts), puis relance ce job."
+          exit 1
