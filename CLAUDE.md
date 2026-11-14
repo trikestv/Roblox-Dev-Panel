@@ -108,7 +108,7 @@ Après chaque changement notable (système ajouté, décision, bug connu), mets 
 `jeux/<Jeu>/ROADMAP.json` (skill `roadmap`) : chaque étape a une estimation en minutes de travail de Claude et un temps réel mesuré. Les hooks `UserPromptSubmit` et `Stop` ajoutent la durée de chaque tour à l'étape active ; le temps de l'utilisateur n'est jamais compté : ses attentes dans un tour (permissions, questions, plan à approuver, dialogues MCP) en sont retirées.
 - Avant de travailler sur une étape : `python scripts/roadmap.py demarrer <Jeu> <id>` (une seule étape active pour tout le panel). Travail sans rapport avec elle : `python scripts/roadmap.py pause` d'abord.
 - Critères de l'étape vérifiés (playtest, console, captures, tests) : `python scripts/roadmap.py terminer <Jeu> <id>`. Bloquée : `bloquer <Jeu> <id> "<raison>"`.
-- Workflow ou agent en arrière-plan sur une étape : à sa fin, `python scripts/roadmap.py ajouter-temps <Jeu> <id> <secondes> --source workflow`, avec la durée de sa notification (les hooks ne mesurent que les tours).
+- Workflow ou agent en arrière-plan sur une étape : à sa notification de fin, `python scripts/roadmap.py ajouter-temps <Jeu> <id> <duration_ms/1000> --source workflow|agent --nom "<nom>" --tokens <subagent_tokens> --agents <agent_count> --outils <tool_uses> --ref <id de la tâche>` (les hooks ne mesurent que les tours, tokens compris).
 - Ne modifie jamais `reel_s` ni `sessions` à la main. Un nouveau besoin notable devient une étape (skill `roadmap`) avant d'être commencé. Sous Windows, si `python` n'existe pas : `py -3`.
 
 ## Animations & VFX

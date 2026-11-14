@@ -316,7 +316,8 @@ class TestCommandes(BaseRoadmap):
         self.assertIn("Étape démarrée", sortie)
         e = self.etape("e01")
         self.assertEqual((e["statut"], e["debut_le"]), ("en_cours", T0))
-        self.assertEqual(self.actif(), {"jeu": "JeuTest", "etape": "e01", "depuis": T0})
+        # Hors tour : pas de position de transcript, seulement le début précis (ms) pour la mesure des tokens.
+        self.assertEqual(self.actif(), {"jeu": "JeuTest", "etape": "e01", "depuis": T0, "depuis_precis": "2026-11-06T10:00:00.000Z"})
         self.assertEqual(self.lire()["maj_le"], T0)
 
         self.assertIn("Pause", self.cli("pause"))
@@ -990,6 +991,25 @@ class TestScriptBash(BaseRoadmap):
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
         self.assertTrue((panel / ".claude" / "roadmap-tours" / "sessC.json").exists())
 
+    def test_tokens_de_bout_en_bout(self):
+        # debut avec transcript_path -> le marqueur garde le transcript et son offset ; fin -> tokens du tour.
+        transcript = self.dossier / "projets" / "sessB.jsonl"
+        transcript.parent.mkdir()
+        transcript.write_text(json.dumps(rep(h("09:59"), "msg_avant", usage(500, 0, 0, 0))) + "\n", encoding="utf-8")
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        entree = {"session_id": "sessB", "transcript_path": str(transcript), "hook_event_name": "UserPromptSubmit", "prompt": "x"}
+        self.lancer("debut", h("10:00"), entree)
+        m = json.loads(self.marqueur_b.read_text(encoding="utf-8"))
+        self.assertEqual((m["transcript"], m["transcript_offset"]), (str(transcript), transcript.stat().st_size))
+        with open(transcript, "a", encoding="utf-8") as f:
+            for e in (rep(h("10:01"), "msg_1", usage(3, 40, 500, 6), ["t1"]), rep(h("10:01"), "msg_1", usage(3, 40, 500, 6), ["t2"])):
+                f.write(json.dumps(e) + "\n")
+        self.lancer("fin", h("10:02"), dict(entree, hook_event_name="Stop"))
+        s = self.etape("e01")["sessions"][0]
+        self.assertEqual((s["duree_s"], s["tokens"], s["outils"]), (120, 49, 2))
+        self.assertEqual(s["tokens_detail"], {"entree": 3, "cache_ecrit": 40, "cache_lu": 500, "sortie": 6})
+        self.assertFalse(self.marqueur_b.exists())
+
     @unittest.skipIf(os.name == "nt", "PATH vide : sous Windows, Git Bash a besoin de son PATH")
     def test_sans_python(self):
         vide = self.dossier / "bin-vide"
@@ -1001,6 +1021,486 @@ class TestScriptBash(BaseRoadmap):
         self.marqueur_b.parent.mkdir(parents=True)
         self.marqueur_b.write_text('{"debut": "2026-11-06T10:00:00Z", "attente_depuis": "2026-11-06T10:00:30Z"}', encoding="utf-8")
         self.lancer("reprise", h("10:01"), '{"session_id": "sessB"}', env)
+
+
+def usage(entree=0, cache_ecrit=0, cache_lu=0, sortie=0):
+    return {"input_tokens": entree, "cache_creation_input_tokens": cache_ecrit, "cache_read_input_tokens": cache_lu,
+            "output_tokens": sortie, "service_tier": "standard"}
+
+
+def rep(heure, mid, u, outils=(), sidechain=False, texte="ok", **extra):
+    """Entrée « assistant » d'un transcript : une par bloc de contenu (outils = ids de blocs tool_use)."""
+    contenu = [{"type": "tool_use", "id": i, "name": "Bash", "input": {}} for i in outils] or [{"type": "text", "text": texte}]
+    message = {"id": mid, "type": "message", "role": "assistant", "content": contenu, "usage": u}
+    if mid is None:
+        del message["id"]
+    e = {"type": "assistant", "timestamp": heure, "isSidechain": sidechain, "uuid": f"u-{mid}-{heure}-{outils}",
+         "requestId": f"req-{mid}", "message": message}
+    e.update(extra)
+    return e
+
+
+def utilisateur(heure, texte="assistant"):
+    return {"type": "user", "timestamp": heure, "message": {"role": "user", "content": texte}}
+
+
+class BaseTokens(BaseRoadmap):
+    def setUp(self):
+        super().setUp()
+        self.ecrire(roadmap_type())
+        self.projet = self.dossier / "projets" / "panel"
+        self.projet.mkdir(parents=True)
+        self.transcript = self.projet / "sessA.jsonl"
+
+    def ajouter_lignes(self, *entrees, chemin=None):
+        chemin = chemin or self.transcript
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        with open(chemin, "a", encoding="utf-8") as f:
+            for e in entrees:
+                f.write((e if isinstance(e, str) else json.dumps(e)) + "\n")
+
+    def sous_agent(self, nom, forme, *entrees, sous_dossier="", mtime=h("10:03")):
+        dossier = self.projet / "sessA" / "subagents" / sous_dossier
+        chemin = dossier / f"agent-{nom}.jsonl"
+        self.ajouter_lignes(*entrees, chemin=chemin)
+        if forme is not None:
+            (dossier / f"agent-{nom}.meta.json").write_text(json.dumps({"agentType": "general-purpose", "requestShape": forme}), encoding="utf-8")
+        t = roadmap.lire_iso(mtime).timestamp()
+        os.utime(chemin, (t, t))
+
+    def debut(self, heure="10:00", session="sessA", transcript=True):
+        entree = {"session_id": session, "hook_event_name": "UserPromptSubmit"}
+        if transcript:
+            entree["transcript_path"] = str(self.transcript)
+        self.assertEqual(self.cli("hook-debut", entree=json.dumps(entree), maintenant=h(heure)), "")
+
+    def fin(self, heure, session="sessA", transcript=True):
+        entree = {"session_id": session, "hook_event_name": "Stop"}
+        if transcript:
+            entree["transcript_path"] = str(self.transcript)
+        self.assertEqual(self.cli("hook-fin", entree=json.dumps(entree), maintenant=h(heure)), "")
+
+    def session(self, id_="e01", i=0):
+        return self.etape(id_)["sessions"][i]
+
+
+class TestTokensDesTours(BaseTokens):
+    """Tokens d'un tour lus dans le transcript JSONL de Claude Code."""
+
+    def test_reponse_repetee_comptee_une_fois_et_offset(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        # Avant le tour : ignoré grâce à transcript_offset (même avec une date dans la fenêtre).
+        self.ajouter_lignes(rep(h("10:01"), "msg_avant", usage(999, 999, 999, 999), ["t_avant"]))
+        self.debut("10:00")
+        m = json.loads((self.dossier / ".claude" / "roadmap-tours" / "sessA.json").read_text(encoding="utf-8"))
+        self.assertEqual(m, {"debut": h("10:00"), "transcript": str(self.transcript), "transcript_offset": self.transcript.stat().st_size})
+        u1 = usage(10, 100, 1000, 50)
+        self.ajouter_lignes(
+            utilisateur(h("10:00:01")),
+            rep("2026-11-06T10:00:05.120Z", "msg_1", u1, texte="je réfléchis"),
+            rep("2026-11-06T10:00:05.480Z", "msg_1", u1, ["t1"]),  # même réponse, autre bloc
+            rep("2026-11-06T10:00:05.900Z", "msg_1", u1, ["t2"]),
+            "pas du json mais \"assistant\"",
+            '{"type": "assistant", "timestamp": "' + h("10:00:06") + '", "message": "cassé"}',
+            utilisateur(h("10:00:07"), [{"type": "tool_result", "tool_use_id": "t1", "content": "assistant"}]),
+            rep("2026-11-06T10:01:00.000Z", "msg_2", usage(1, 2, 3, 4), ["t3", "t4"]),
+            rep("2026-11-06T10:01:00.300Z", "msg_2", usage(1, 2, 3, 4), ["t4"]),  # t4 répété : un seul outil
+            rep(h("10:02"), None, usage(5, 0, 0, 5), extra_cle=1),  # sans message.id : requestId
+            rep("2026-11-06T10:05:00.800Z", "msg_3", usage(0, 0, 0, 7)),  # seconde en cours au Stop : comptée
+            rep(h("10:05:01"), "msg_4", usage(0, 0, 0, 1000)),  # après le Stop : ignorée
+        )
+        self.fin("10:05")
+        s = self.session()
+        self.assertEqual(s["duree_s"], 300)
+        self.assertEqual(s["tokens_detail"], {"entree": 16, "cache_ecrit": 102, "cache_lu": 1003, "sortie": 66})
+        self.assertEqual(s["tokens"], 16 + 102 + 66)
+        self.assertEqual(s["outils"], 4)
+        self.assertNotIn("agents", s)  # aucun sous-agent : champ omis
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest"), ([], []))
+
+    def test_offset_plus_grand_que_le_fichier(self):
+        # Transcript réécrit (compactage, autre fichier) : plus court que l'offset -> relu depuis le début.
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.ajouter_lignes(rep(h("10:01"), "msg_1", usage(1, 2, 3, 4)))
+        d = self.dossier / ".claude" / "roadmap-tours"
+        d.mkdir(parents=True)
+        (d / "sessA.json").write_text(json.dumps({"debut": h("10:00"), "transcript": str(self.transcript), "transcript_offset": 10**9}), encoding="utf-8")
+        self.fin("10:05", transcript=False)
+        self.assertEqual((self.session()["tokens"], self.session()["outils"]), (7, 0))
+
+    def test_ancien_marqueur_lit_le_transcript_du_stop(self):
+        # Marqueur sans « transcript » (tour commencé avant la mise à jour) : transcript_path du Stop, lu en entier.
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.ajouter_lignes(rep(h("09:30"), "msg_0", usage(100, 0, 0, 0)), rep(h("10:02"), "msg_1", usage(1, 0, 0, 1)))
+        self.debut("10:00", transcript=False)
+        self.fin("10:05")
+        self.assertEqual(self.session()["tokens"], 2)
+
+    def test_fenetre_du_segment_et_flush_en_milieu_de_tour(self):
+        self.debut("10:00")
+        self.ajouter_lignes(rep(h("10:00:30"), "msg_0", usage(1000, 0, 0, 0), ["t0"]))  # avant demarrer : non crédité
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("10:01"))
+        self.ajouter_lignes(
+            rep(h("10:01"), "msg_1", usage(1, 1, 1, 1), ["t1"]),  # pile au début : compté
+            rep(h("10:02:59.999"), "msg_2", usage(2, 2, 2, 2), ["t2"]),
+            # Déjà écrite quand la commande s'exécute (horloge du transcript un peu en avance) : la position dans le
+            # fichier fait foi, elle reste au segment qui se termine.
+            rep("2026-11-06T10:03:00.400Z", "msg_3", usage(3, 3, 3, 3), ["t3"]),
+        )
+        marqueur = self.dossier / ".claude" / "roadmap-tours" / "sessA.json"
+        avant = marqueur.read_bytes()
+        self.cli("demarrer", "JeuTest", "e02", maintenant=h("10:03"))
+        self.assertEqual(marqueur.read_bytes(), avant, "le flush en milieu de tour ne touche pas au marqueur")
+        self.assertEqual(self.actif()["transcript_offset"], self.transcript.stat().st_size)
+        s = self.session("e01")
+        self.assertEqual((s["duree_s"], s["tokens"], s["outils"]), (120, 18, 3))
+        self.assertEqual(s["tokens_detail"], {"entree": 6, "cache_ecrit": 6, "cache_lu": 6, "sortie": 6})
+        self.ajouter_lignes(rep(h("10:04"), "msg_4", usage(4, 4, 4, 4), ["t4"]))
+        self.cli("pause", maintenant=h("10:05"))
+        s = self.session("e02")
+        self.assertEqual((s["duree_s"], s["tokens"], s["outils"]), (120, 12, 1))
+        self.ajouter_lignes(rep(h("10:06"), "msg_5", usage(5, 5, 5, 5)))
+        self.fin("10:07")  # plus d'étape active : rien
+        self.assertEqual((len(self.etape("e01")["sessions"]), len(self.etape("e02")["sessions"])), (1, 1))
+        # terminer et bloquer en milieu de tour mesurent aussi.
+        self.debut("11:00")
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("11:00"))
+        self.ajouter_lignes(rep(h("11:01"), "msg_6", usage(6, 0, 0, 6), ["t6"]))
+        self.cli("terminer", "JeuTest", "e01", maintenant=h("11:02"))
+        s = self.session("e01", 1)
+        self.assertEqual((s["tokens"], s["outils"]), (12, 1))
+        self.cli("demarrer", "JeuTest", "e02", maintenant=h("11:02"))
+        self.ajouter_lignes(rep(h("11:03"), "msg_7", usage(7, 0, 0, 0)))
+        self.cli("bloquer", "JeuTest", "e02", "attend l'utilisateur", maintenant=h("11:04"))
+        self.assertEqual(self.session("e02", 1)["tokens"], 7)
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest"), ([], []))
+
+    def test_reponse_a_cheval_sur_un_changement_d_etape(self):
+        # Une réponse de l'API écrite en plusieurs entrées étalées sur plusieurs secondes (ici : réflexion à
+        # 10:00:04.700, puis le tool_use qui lance « demarrer e02 » à 10:00:05.200, commande exécutée à 10:00:05) :
+        # comptée une seule fois, avec son outil, dans l'étape qu'elle quitte.
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.debut("10:00")
+        self.ajouter_lignes(
+            utilisateur("2026-11-06T10:00:00.300Z"),
+            rep("2026-11-06T10:00:02.100Z", "msg_A", usage(10, 100, 1000, 50)),
+            rep("2026-11-06T10:00:04.700Z", "msg_B", usage(20, 200, 2000, 80), texte="je change d'étape"),
+            rep("2026-11-06T10:00:05.200Z", "msg_B", usage(20, 200, 2000, 80), ["toolu_B1"]),
+        )
+        self.cli("demarrer", "JeuTest", "e02", maintenant="2026-11-06T10:00:05.000Z")
+        self.ajouter_lignes(
+            rep("2026-11-06T10:00:05.900Z", "msg_B", usage(20, 200, 2000, 80), ["toolu_B2"]),  # bloc écrit après
+            rep("2026-11-06T10:00:08.000Z", "msg_C", usage(5, 50, 500, 30)),
+        )
+        self.fin("10:00:09")
+        e01, e02 = self.session("e01"), self.session("e02")
+        self.assertEqual((e01["tokens"], e01["outils"]), (160 + 300, 1))
+        self.assertEqual((e02["tokens"], e02["outils"]), (85, 0))
+        self.assertEqual(e01["tokens"] + e02["tokens"], 545)
+        # terminer : la réponse qui lance la commande (une seule entrée, 300 ms avant l'exécution, même seconde)
+        # revient à l'étape terminée.
+        self.debut("11:00")
+        self.ajouter_lignes(
+            rep("2026-11-06T11:00:02.000Z", "msg_D", usage(10, 100, 1000, 50)),
+            rep("2026-11-06T11:00:05.300Z", "msg_E", usage(20, 2000, 0, 80), ["toolu_E"]),
+        )
+        self.cli("terminer", "JeuTest", "e02", maintenant="2026-11-06T11:00:05.600Z")
+        s = self.session("e02", 1)
+        self.assertEqual((s["tokens"], s["outils"]), (2260, 1))
+        self.fin("11:00:08")
+        self.assertEqual(len(self.etape("e02")["sessions"]), 2)
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest")[0], [])
+
+    def test_sidechain_et_sous_agents(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        self.debut("10:00")
+        self.ajouter_lignes(
+            rep(h("10:01"), "msg_main", usage(10, 0, 0, 10), ["t_agent"]),
+            rep(h("10:02"), "msg_side", usage(1, 0, 0, 1), ["t_side"], sidechain=True),  # ancienne disposition : comptée
+        )
+        # Premier plan : compté (msg_side répété ici : une seule fois).
+        self.sous_agent("aaa", "foreground", rep(h("10:02"), "msg_side", usage(1, 0, 0, 1), ["t_side"], sidechain=True),
+                        rep(h("10:03"), "msg_fg", usage(100, 200, 300, 400), ["t_fg1", "t_fg2"], sidechain=True))
+        # Premier plan mais hors fenêtre : ni tokens ni agent compté.
+        self.sous_agent("old", "foreground", rep(h("09:10"), "msg_old", usage(5000, 0, 0, 0), sidechain=True))
+        # Exclus : agent de fond, meta absent, meta illisible, workflows/**.
+        self.sous_agent("bg", "background", rep(h("10:03"), "msg_bg", usage(7000, 0, 0, 0), ["t_bg"], sidechain=True))
+        self.sous_agent("nometa", None, rep(h("10:03"), "msg_nm", usage(7000, 0, 0, 0), sidechain=True))
+        self.sous_agent("casse", None, rep(h("10:03"), "msg_cs", usage(7000, 0, 0, 0), sidechain=True))
+        (self.projet / "sessA" / "subagents" / "agent-casse.meta.json").write_text("{ pas du json", encoding="utf-8")
+        self.sous_agent("wf1", "foreground", rep(h("10:03"), "msg_wf", usage(9000, 0, 0, 0), ["t_wf"], sidechain=True),
+                        sous_dossier="workflows/wf_abc")
+        self.fin("10:05")
+        s = self.session()
+        self.assertEqual(s["tokens_detail"], {"entree": 111, "cache_ecrit": 200, "cache_lu": 300, "sortie": 411})
+        self.assertEqual(s["tokens"], 111 + 200 + 411)
+        self.assertEqual((s["outils"], s["agents"]), (4, 1))
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest"), ([], []))
+
+    def test_transcript_absent_ou_illisible_pas_de_tokens(self):
+        self.cli("demarrer", "JeuTest", "e01", maintenant=h("09:00"))
+        cas = {
+            "absent": None,
+            "garbage": "\x00\x01 pas du json\n{\n[1,2]\n\"assistant\"\n",
+            "sans_assistant": json.dumps(utilisateur(h("10:01"))) + "\n",
+            "vide": "",
+        }
+        for i, (nom, contenu) in enumerate(cas.items()):
+            with self.subTest(cas=nom):
+                self.transcript = self.projet / f"{nom}.jsonl"
+                if contenu is not None:
+                    self.transcript.write_text(contenu, encoding="utf-8")
+                self.debut("10:00")
+                if contenu is None:
+                    self.assertNotIn("transcript_offset", json.loads((self.dossier / ".claude" / "roadmap-tours" / "sessA.json").read_text(encoding="utf-8")))
+                self.fin("10:05")
+                s = self.session(i=i)
+                self.assertEqual(s["duree_s"], 300)
+                for champ in ("tokens", "tokens_detail", "outils", "agents"):
+                    self.assertNotIn(champ, s)
+        # Transcript qui est un dossier, chemin non textuel : pas de tokens non plus.
+        self.transcript = self.projet
+        self.debut("11:00")
+        self.fin("11:01")
+        self.assertNotIn("tokens", self.session(i=4))
+        self.cli("hook-debut", entree=json.dumps({"session_id": "sessA", "transcript_path": 42}), maintenant=h("12:00"))
+        self.fin("12:01", transcript=False)
+        self.assertNotIn("tokens", self.session(i=5))
+        # Rien dans la fenêtre mais transcript lisible (réponse hors fenêtre) : 0 mesuré, pas « inconnu ».
+        self.transcript = self.projet / "lisible.jsonl"
+        self.debut("13:00")
+        self.ajouter_lignes(rep(h("08:00"), "msg_x", usage(1, 1, 1, 1)))
+        self.fin("13:01")
+        s = self.session(i=6)
+        self.assertEqual((s["tokens"], s["outils"]), (0, 0))
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest"), ([], []))
+
+    def test_mesure_directe(self):
+        self.ajouter_lignes(rep(h("10:01"), "m", usage(1, 2, 3, 4), ["a", "b"]))
+        r = roadmap.mesurer_tokens(str(self.transcript), 0, "sessA", roadmap.lire_iso(h("10:00")), roadmap.lire_iso(h("10:02")))
+        self.assertEqual(r, {"tokens": 7, "tokens_detail": {"entree": 1, "cache_ecrit": 2, "cache_lu": 3, "sortie": 4}, "outils": 2, "agents": 0})
+        self.assertIsNone(roadmap.mesurer_tokens(None, 0, "sessA", roadmap.lire_iso(h("10:00")), roadmap.lire_iso(h("10:02"))))
+        self.assertIsNone(roadmap.mesurer_tokens(str(self.dossier / "absent.jsonl"), 0, None, roadmap.lire_iso(h("10:00")), roadmap.lire_iso(h("10:02"))))
+        # Plus de 64 Mo : seule la fin est lue (limite abaissée pour le test).
+        ancien = roadmap.TRANSCRIPT_MAX_OCTETS
+        roadmap.TRANSCRIPT_MAX_OCTETS = 600
+        try:
+            self.transcript.write_text("", encoding="utf-8")
+            self.ajouter_lignes(rep(h("10:01"), "debut_fichier", usage(1000, 0, 0, 0)), "x" * 400, rep(h("10:01"), "fin", usage(1, 0, 0, 0)))
+            self.assertLess(len(json.dumps(rep(h("10:01"), "fin", usage(1, 0, 0, 0)))), 590)
+            self.assertGreater(self.transcript.stat().st_size, 1000)
+            r = roadmap.mesurer_tokens(str(self.transcript), 0, None, roadmap.lire_iso(h("10:00")), roadmap.lire_iso(h("10:02")))
+            self.assertEqual(r["tokens"], 1)
+        finally:
+            roadmap.TRANSCRIPT_MAX_OCTETS = ancien
+
+
+class TestWorkflowsEtAgregats(BaseRoadmap):
+    def test_ajouter_temps_workflow_complet(self):
+        self.ecrire(roadmap_type())
+        sortie = self.cli("ajouter-temps", "JeuTest", "e02", "750.4", "--source", "workflow", "--nom", "  Revue   du  code ",
+                          "--tokens", "820000", "--agents", "5", "--outils", "42", "--ref", "wf_abc123")
+        self.assertIn("workflow « Revue du code »", sortie)
+        self.assertIn("820 k tokens", sortie)
+        self.assertEqual(self.etape("e02")["sessions"], [{
+            "debut": "2026-11-06T09:47:30Z", "fin": T0, "duree_s": 750, "source": "workflow",
+            "tokens": 820000, "outils": 42, "agents": 5, "nom": "Revue du code", "ref": "wf_abc123"}])
+        self.cli("ajouter-temps", "JeuTest", "e02", "60", "--source", "agent", "--tokens", "0", "--agents", "0")
+        self.assertEqual(self.etape("e02")["sessions"][1], {"debut": "2026-11-06T09:59:00Z", "fin": T0, "duree_s": 60,
+                                                            "source": "agent", "tokens": 0, "agents": 0})
+        self.cli("ajouter-temps", "JeuTest", "e02", "30")  # ancienne forme : workflow par défaut
+        self.assertEqual(self.etape("e02")["sessions"][2]["source"], "workflow")
+        self.assertEqual(self.etape("e02")["reel_s"], 840)
+        for options in (["--tokens", "-1"], ["--tokens", "abc"], ["--tokens", "1.5"], ["--agents", ""], ["--outils", "1e3"],
+                        ["--nom", "x" * 121], ["--nom", "   "], ["--ref", "r" * 81], ["--tokens", str(10**13)]):
+            with self.subTest(options=options):
+                self.assertIn("Erreur", self.cli("ajouter-temps", "JeuTest", "e02", "10", *options, code=1))
+        self.cli("ajouter-temps", "JeuTest", "e02", "10", "--source", "tour", code=2)
+        self.assertEqual(len(self.etape("e02")["sessions"]), 3)
+        self.assertEqual(roadmap.valider_donnees(self.lire(), "JeuTest"), ([], []))
+
+    def echantillon(self):
+        tour = lambda d, tok=None, detail=None, **x: dict({"debut": T0, "fin": T0, "duree_s": d, "source": "tour"},  # noqa: E731
+                                                       **({"tokens": tok, "tokens_detail": detail} if tok is not None else {}), **x)
+        a = roadmap_type("A", [
+            etape("e01", statut="terminee", est=25, reel_s=1800, sessions=[
+                tour(1200, 100000, {"entree": 1000, "cache_ecrit": 90000, "cache_lu": 2000000, "sortie": 9000}, outils=30, attente_s=60),
+                {"debut": "2026-11-05T15:00:00Z", "fin": "2026-11-05T15:10:00Z", "duree_s": 600, "source": "workflow",
+                 "tokens": 50000, "agents": 3, "outils": 20, "nom": "Revue", "ref": "wf_1"},
+            ]),
+            etape("e02", statut="terminee", est=60, reel_s=None),
+            etape("e03", statut="en_cours", est=60, reel_s=300, sessions=[tour(300)]),
+            etape("e04", phase="p2", est=90, reel_s=900, sessions=[
+                {"debut": T0, "fin": T0, "duree_s": 900, "source": "agent", "tokens": 30000}]),
+            etape("e05", phase="p2", statut="terminee", est=20),
+        ])
+        b = roadmap_type("B", [etape("e01", statut="terminee", est=60, reel_s=3600, sessions=[
+            tour(3600, 60000, {"entree": 10000, "cache_ecrit": 20000, "cache_lu": 0, "sortie": 30000})])])
+        self.ecrire(a, "A")
+        self.ecrire(b, "B")
+        return a
+
+    def test_etat_agregats_par_palier(self):
+        self.echantillon()
+        etat = json.loads(self.cli("etat", "A", "--json"))
+        p1, p2 = etat["phases"]
+        self.assertEqual(p1, {
+            "id": "p1", "titre": "Prototype jouable", "etapes": 3, "terminees": 2, "estime_min": 145, "termine_min": 85,
+            "pourcentage": 59, "reel_s": 2100, "reel_tours_s": 1500, "reel_workflows_s": 600, "tokens": 150000,
+            "tokens_partiel": True, "nb_tours": 2, "nb_workflows": 1, "ecart_s": 300})
+        self.assertEqual(p2, {
+            "id": "p2", "titre": "Polish", "etapes": 2, "terminees": 1, "estime_min": 110, "termine_min": 20,
+            "pourcentage": 18, "reel_s": 900, "reel_tours_s": 0, "reel_workflows_s": 900, "tokens": 30000,
+            # e05 terminée avec reel_s 0 : « non mesurée » (comme terminer et l'application) -> tokens partiels.
+            "tokens_partiel": True, "nb_tours": 0, "nb_workflows": 1, "ecart_s": None})
+        self.assertEqual(etat["totaux"], {
+            "etapes": 5, "terminees": 3, "estime_min": 255, "termine_min": 105, "pourcentage": 41, "reel_s": 3000,
+            "reel_tours_s": 1500, "reel_workflows_s": 1500, "tokens": 180000, "tokens_partiel": True, "nb_tours": 2,
+            "nb_workflows": 2, "ecart_s": 300})
+        # Tous les jeux : (100 k + 50 k + 30 k + 60 k) / (1200 + 600 + 900 + 3600 s = 1,75 h) = 137 142,86 tokens/h.
+        self.assertEqual(etat["tokens_par_heure_reelle"], 137143)
+        # Calibration (30 + 60 min réels) / (25 + 60 estimées) ; reste 150 min ajusté = 158,82 min = 2,647 h.
+        self.assertAlmostEqual(etat["reste_ajuste_min"], 158.82, places=2)
+        self.assertEqual(etat["reste_tokens_estime"], 363025)
+        texte = self.cli("etat", "A")
+        self.assertIn("  p1 Prototype jouable : 59 % (2/3) · estimé 2 h 25 · réel 35 min · 150 k tokens (partiel) · 1 workflow", texte)
+        self.assertIn("  p2 Polish : 18 % (1/2) · estimé 1 h 50 · réel 15 min · 30 k tokens (partiel) · 1 workflow", texte)
+        self.assertIn("  Total : 41 % (3/5) · estimé 4 h 15 · réel 50 min · 180 k tokens (partiel) · 2 workflows", texte)
+        self.assertIn("tours 25 min (2), workflows et agents 25 min (2)", texte)
+        self.assertIn("Écart réel − estimé sur les étapes terminées et mesurées : +5 min", texte)
+        self.assertIn("137 k tokens par heure réelle", texte)
+        self.assertIn("reste ≈ 363 k tokens", texte)
+
+    def test_etat_roadmap_invalide_comme_l_application(self):
+        # Fichier invalide (valider le refuse) : etat retient les mêmes paliers et étapes que l'application
+        # (normaliserRoadmap) : palier en double ignoré, étape en double ignorée (la première est gardée), étape de
+        # phase inconnue dans une ligne « Sans phase », compteurs écrits 10.0 lus comme 10.
+        wf = lambda tok, d=600: {"debut": T0, "fin": T0, "duree_s": d, "source": "workflow", "tokens": tok}  # noqa: E731
+        r = roadmap_type("A", [
+            etape("e01", statut="terminee", est=30, reel_s=600, sessions=[wf(100000)]),
+            etape("e01", statut="terminee", est=30, reel_s=1800, sessions=[wf(500000, 1800)]),  # doublon : ignorée
+            etape("e02", phase="p2", est=45),
+            etape("e05", phase="p9", statut="terminee", est=15, reel_s=600, sessions=[wf(10.0)]),
+        ])
+        r["phases"].append({"id": "p1", "titre": "Doublon"})
+        self.ecrire(r, "A")
+        self.assertEqual(self.cli("valider", "A", code=1).count("erreur") > 0, True)
+        etat = json.loads(self.cli("etat", "A", "--json"))
+        self.assertEqual([(p["id"], p["titre"], p["etapes"], p["tokens"]) for p in etat["phases"]],
+                         [("p1", "Prototype jouable", 1, 100000), ("p2", "Polish", 1, 0), ("", "Sans phase", 1, 10)])
+        t = etat["totaux"]
+        self.assertEqual((t["etapes"], t["terminees"], t["tokens"], t["tokens_partiel"], t["nb_workflows"], t["reel_s"]),
+                         (3, 2, 100010, False, 2, 1200))
+        self.assertEqual(sum(p["etapes"] for p in etat["phases"]), t["etapes"])
+        self.assertEqual(etat["pourcentage"], 50)
+        self.assertIn("  Sans phase : 100 % (1/1)", self.cli("etat", "A"))
+
+    def test_etat_sans_tokens(self):
+        self.ecrire(roadmap_type())
+        etat = json.loads(self.cli("etat", "JeuTest", "--json"))
+        self.assertIsNone(etat["tokens_par_heure_reelle"])
+        self.assertIsNone(etat["reste_tokens_estime"])
+        self.assertEqual((etat["totaux"]["tokens"], etat["totaux"]["tokens_partiel"], etat["totaux"]["ecart_s"]), (0, False, None))
+        self.cli("ajouter-temps", "JeuTest", "e01", "60")  # sans tokens : partiel
+        etat = json.loads(self.cli("etat", "JeuTest", "--json"))
+        self.assertEqual((etat["totaux"]["tokens"], etat["totaux"]["tokens_partiel"]), (0, True))
+        self.assertIn("tokens non mesurés", self.cli("etat", "JeuTest"))
+
+    def test_detail(self):
+        self.echantillon()
+        d = json.loads(self.cli("detail", "A", "e01", "--json"))
+        self.assertEqual(d["workflows"], [{
+            "source": "workflow", "nom": "Revue", "debut": "2026-11-05T15:00:00Z", "fin": "2026-11-05T15:10:00Z",
+            "duree_s": 600, "tokens": 50000, "agents": 3, "outils": 20, "ref": "wf_1"}])
+        self.assertEqual(d["tours"], {
+            "nombre": 1, "duree_s": 1200, "attente_s": 60, "mesures": 1, "tokens": 100000,
+            "tokens_detail": {"entree": 1000, "cache_ecrit": 90000, "cache_lu": 2000000, "sortie": 9000},
+            "outils": 30, "agents": 0})
+        self.assertEqual((d["jeu"], d["reel_s"], d["ecart_s"], d["tokens"], d["tokens_partiel"]), ("A", 1800, 300, 150000, False))
+        texte = self.cli("detail", "A", "e01")
+        self.assertIn("A e01 « Étape e01 » — terminée (phase p1 Prototype jouable)", texte)
+        self.assertIn("Estimé 25 min · réel 30 min (tours 20 min, workflows et agents 10 min) · écart +5 min · 150 k tokens", texte)
+        self.assertIn("  - workflow « Revue » · 2026-11-05 15:00 UTC · 10 min · 50 k tokens · 3 agents · 20 outils · réf wf_1", texte)
+        self.assertIn("Tours : 1 tour · 20 min · 100 k tokens (entrée 1 k, cache écrit 90 k, cache lu 2 M, sortie 9 k) · 30 outils · attentes retirées 1 min", texte)
+        # Étape non mesurée, tours sans tokens.
+        d = json.loads(self.cli("detail", "A", "e03", "--json"))
+        self.assertEqual((d["tours"]["tokens"], d["tours"]["tokens_detail"], d["tokens_partiel"], d["workflows"]), (None, None, True, []))
+        texte = self.cli("detail", "A", "e03")
+        self.assertIn("Workflows et agents : aucun", texte)
+        self.assertIn("Tours : 1 tour · 5 min · tokens non mesurés", texte)
+        texte = self.cli("detail", "A", "e04")
+        self.assertIn("écart — · 30 k tokens", texte)  # pas terminée : pas d'écart
+        self.assertIn("  - agent « sans nom » · 2026-11-06 10:00 UTC · 15 min · 30 k tokens\n", texte)
+        self.assertIsNone(json.loads(self.cli("detail", "A", "e02", "--json"))["reel_s"])
+        self.assertIn("Erreur", self.cli("detail", "A", "e99", code=1))
+
+    def test_validation_des_nouveaux_champs(self):
+        base = {"debut": T0, "fin": T0, "duree_s": 5, "source": "tour"}
+        bons = [
+            dict(base, tokens=7, tokens_detail={"entree": 1, "cache_ecrit": 2, "cache_lu": 3, "sortie": 4}, outils=0, agents=2),
+            dict(base, source="workflow", tokens=0, agents=0, outils=3, nom="Revue", ref="wf_1"),
+            dict(base, source="agent", nom="x" * 120, ref="r" * 80),
+        ]
+        mauvais = [
+            (dict(base, source="autre"), "tour, workflow ou agent"),
+            (dict(base, tokens=-1), "« tokens »"), (dict(base, tokens=1.5), "« tokens »"), (dict(base, tokens="5"), "« tokens »"),
+            (dict(base, tokens=True), "« tokens »"), (dict(base, tokens=None), "« tokens »"),
+            (dict(base, outils=-2), "« outils »"), (dict(base, agents="3"), "« agents »"),
+            (dict(base, nom=""), "« nom »"), (dict(base, nom=5), "« nom »"), (dict(base, nom="x" * 121), "trop long"),
+            (dict(base, ref="r" * 81), "trop long"), (dict(base, ref=["x"]), "« ref »"),
+            (dict(base, tokens=1, tokens_detail=[1]), "doit être un objet"),
+            (dict(base, tokens=1, tokens_detail={"entree": 1, "cache_ecrit": 0, "cache_lu": 0}), "manquante"),
+            (dict(base, tokens=1, tokens_detail={"entree": 1, "cache_ecrit": 0, "cache_lu": 0, "sortie": 0, "x": 1}), "inconnue"),
+            (dict(base, tokens=1, tokens_detail={"entree": -1, "cache_ecrit": 0, "cache_lu": 0, "sortie": 0}), "tokens_detail.entree"),
+            (dict(base, tokens=1, tokens_detail={"entree": 1, "cache_ecrit": 0, "cache_lu": 0.5, "sortie": 0}), "tokens_detail.cache_lu"),
+            (dict(base, tokens_detail={"entree": 1, "cache_ecrit": 0, "cache_lu": 0, "sortie": 0}), "sans « tokens »"),
+            (dict(base, source="workflow", tokens=1, tokens_detail={"entree": 1, "cache_ecrit": 0, "cache_lu": 0, "sortie": 0}), "réservé"),
+        ]
+        for s in bons:
+            with self.subTest(bon=s):
+                d = roadmap_type()
+                d["etapes"][0].update(sessions=[s], reel_s=5)
+                self.assertEqual(roadmap.valider_donnees(d, "JeuTest"), ([], []))
+        for s, attendu in mauvais:
+            with self.subTest(mauvais=s):
+                d = roadmap_type()
+                d["etapes"][0].update(sessions=[s], reel_s=5)
+                err = roadmap.valider_donnees(d, "JeuTest")[0]
+                self.assertTrue(any(attendu in m for m in err), err)
+        d = roadmap_type()
+        d["etapes"][0].update(reel_s=5, sessions=[dict(base, tokens=8, tokens_detail={"entree": 1, "cache_ecrit": 2, "cache_lu": 3, "sortie": 4})])
+        self.assertTrue(any("≠ entree + cache_ecrit + sortie" in m for m in roadmap.valider_donnees(d, "JeuTest")[1]))
+        # Erreur visible par la CLI, en français.
+        d["etapes"][0]["sessions"][0]["outils"] = -1
+        self.ecrire(d)
+        self.assertIn("« outils » (appels d'outils) doit être un entier ≥ 0", self.cli("valider", "JeuTest", code=1))
+
+    def test_formats(self):
+        cas = {0: "0", 820: "820", 999: "999", 1000: "1 k", 1234: "1,2 k", 9949: "9,9 k", 9950: "10 k", 12345: "12 k",
+               820000: "820 k", 999499: "999 k", 999999: "1 M", 1234567: "1,2 M", 12345678: "12 M",
+               # Moitiés arrondies vers le haut et espace fine insécable au-delà de 1000 M : comme tokensCompact()
+               # de l'application (mêmes valeurs dans l'autotest essaiPaliersUi).
+               1250: "1,3 k", 2250: "2,3 k", 10500: "11 k", 12500: "13 k", 1250000: "1,3 M", 10500000: "11 M",
+               1500000000: "1\u202f500 M", 1234567890: "1\u202f235 M"}
+        for n, attendu in cas.items():
+            with self.subTest(n=n):
+                self.assertEqual(roadmap.tokens_compacts(n), attendu)
+        self.assertEqual(roadmap.duree_courte(15 * 3600 + 15 * 60), "15 h 15")
+        self.assertEqual(roadmap.duree_courte(45 * 60), "45 min")
+        # Minutes arrondies au plus proche, comme duree() de l'application.
+        for secondes, attendu in ((30, "30 s"), (150, "3 min"), (210, "4 min"), (3570, "1 h"), (5370, "1 h 30"),
+                                  (4290, "1 h 12"), (7170, "2 h"), (7200, "2 h")):
+            with self.subTest(secondes=secondes):
+                self.assertEqual(roadmap.duree_courte(secondes), attendu)
+        self.assertEqual(roadmap.ecart_texte(30), "≈")
+        self.assertEqual(roadmap.ecart_texte(-35 * 60), "−35 min")
+        self.assertEqual(roadmap.ecart_texte(3900), "+1 h 05")
+        self.assertEqual(roadmap.ecart_texte(None), "—")
+        # Horodatages des transcripts (millisecondes) et autres précisions : lus aussi sous Python 3.10.
+        for texte, micro in (("2026-11-06T10:00:05.1Z", 100000), ("2026-11-06T10:00:05.120Z", 120000),
+                             ("2026-11-06T10:00:05.123456789Z", 123456)):
+            with self.subTest(texte=texte):
+                self.assertEqual(roadmap.lire_iso(texte).microsecond, micro)
 
 
 class TestEcritureAtomique(BaseRoadmap):

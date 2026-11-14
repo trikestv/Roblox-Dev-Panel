@@ -572,6 +572,31 @@ function chrono(ms) {
 }
 
 const ratioTexte = (r) => `×${Number(r.toFixed(2)).toLocaleString('fr-FR')}`;
+
+// Nombre de tokens compact, à la française : « 950 », « 8,2 k », « 820 k », « 1,2 M », « 15 M », « 1 235 M ».
+// Arrondi au plus proche, moitié vers le haut, calculé en entiers (pas de toFixed, qui dépend de l'écriture
+// binaire), espace fine insécable entre les milliers : exactement tokens_compacts() de scripts/roadmap.py.
+function tokensCompact(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+  const v = Math.max(0, Math.round(n));
+  const dixiemes = (d) => (d % 10 ? `${Math.floor(d / 10)},${d % 10}` : String(d / 10));
+  if (v < 1000) return String(v);
+  if (v < 9950) return `${dixiemes(Math.floor((v + 50) / 100))} k`;
+  if (v < 999500) return `${Math.floor((v + 500) / 1000)} k`;
+  if (v < 9950000) return `${dixiemes(Math.floor((v + 50000) / 100000))} M`;
+  return `${String(Math.floor((v + 500000) / 1e6)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')} M`;
+}
+const pluriel = (n, mot, motPluriel = `${mot}s`) => `${n} ${n > 1 ? motPluriel : mot}`;
+// Écart réel − estimé (s) : « +25 min », « −10 min », « ≈ » sous la minute.
+function ecartTexte(s) {
+  if (Math.abs(s) < 60) return '≈';
+  return `${s < 0 ? '−' : '+'}${duree(Math.abs(s))}`;
+}
+// Tokens d'un agrégat : « 1,2 M », « non mesuré » (rien de mesuré alors qu'il y a du travail) ou « — » (rien).
+function tokensAgregat(a) {
+  if (a.tokensMesures > 0) return tokensCompact(a.tokens);
+  return a.tokensPartiel ? 'non mesuré' : '—';
+}
 const dateCourte = (ms) => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 // Petit constructeur DOM : el('span', 'classe', 'texte', enfants…).
@@ -821,6 +846,7 @@ function rendreContenuRoadmap(e) {
   const defilement = zone.scrollTop;
   zone.textContent = '';
   zone.append(enteteRoadmap(e));
+  if (e.resume.paliers.length) zone.append(tableauPaliers(e));
   const avant = carteEnAvant(e);
   if (avant) zone.append(avant);
   if (e.roadmap.avertissements.length) zone.append(avertissementsRoadmap(e.roadmap.avertissements));
@@ -845,12 +871,14 @@ function enteteRoadmap(e) {
 
   const bloc = el('section', 'rm-resume', null, tete, barre(r.pourcentage, 'grande', `Avancement de ${e.jeu}`));
 
-  // « X/Y étapes · estimé total … · réel mesuré … · reste ajusté ~… (ratio ×1,3) »
+  // « X/Y étapes · estimé total … · réel mesuré … (tours … · workflows …) · reste ajusté ~… (ratio ×1,3) »
+  const t = r.totaux;
   const ligne = el('p', 'rm-ligne-resume');
+  const decoupe = t.reelWorkflowsS > 0 ? ` (tours ${duree(t.reelToursS)} · workflows ${duree(t.reelWorkflowsS)})` : '';
   const morceaux = [
     `${r.compte.terminee}/${r.total} étapes`,
     `estimé total ${dureeMin(r.estimeTotalMin)}`,
-    `réel mesuré ${duree(r.reelMesureS)}${r.nonMesurees ? ` (${r.nonMesurees} non mesurée${r.nonMesurees > 1 ? 's' : ''})` : ''}`,
+    `réel mesuré ${duree(r.reelMesureS)}${decoupe}${r.nonMesurees ? ` (${r.nonMesurees} non mesurée${r.nonMesurees > 1 ? 's' : ''})` : ''}`,
     r.ratio === null ? `reste ~${dureeMin(r.resteMin)} (pas encore de mesure pour ajuster)` : `reste ajusté ~${dureeMin(r.resteAjusteMin)} (ratio ${ratioTexte(r.ratio)})`,
   ];
   ligne.textContent = morceaux.join(' · ');
@@ -858,6 +886,22 @@ function enteteRoadmap(e) {
     'Temps de travail de Claude, pas le tien. Ratio = réel / estimé sur les étapes terminées et mesurées de tous les jeux ' +
     `(${e.calibration.jeux} roadmap${e.calibration.jeux > 1 ? 's' : ''}).`;
   bloc.append(ligne);
+
+  // « 1,2 M tokens (partiel) · 3 workflows · 12 tours · 450 k tokens / h réelle · reste ~590 k tokens »
+  const lt = el('p', 'rm-ligne-resume rm-ligne-tokens');
+  // Même règle que tokensAgregat et que la CLI : « non mesurés » seulement s'il manque une mesure, sinon « 0 tokens ».
+  const fort = el('strong', '', t.tokensMesures > 0 || !t.tokensPartiel ? `${tokensCompact(t.tokens)} tokens` : 'tokens non mesurés');
+  lt.append(fort);
+  if (t.tokensMesures > 0 && t.tokensPartiel) lt.append(el('span', 'rm-partiel', 'partiel'));
+  const suite = [pluriel(t.nbWorkflows, 'workflow'), pluriel(t.nbTours, 'tour')];
+  if (r.tokensParHeure !== null) suite.push(`${tokensCompact(r.tokensParHeure)} tokens / h réelle`);
+  if (r.resteTokens !== null && r.resteMin > 0) suite.push(`reste ~${tokensCompact(r.resteTokens)} tokens`);
+  lt.append(document.createTextNode(` · ${suite.join(' · ')}`));
+  lt.title =
+    'Tokens = entrée + cache écrit + sortie (≈ le chiffre de Claude Code ; le cache lu est à part, dans le détail des étapes). ' +
+    'Partiel : des sessions n\'ont pas de mesure de tokens, ou des étapes terminées ne sont pas mesurées. ' +
+    'Débit = tokens / heures réelles des sessions mesurées, tous les jeux. Les tokens du tour en cours sont comptés à la fin du tour.';
+  bloc.append(lt);
 
   const puces = el('div', 'rm-comptes');
   for (const s of ['terminee', 'en_cours', 'a_faire', 'bloquee']) {
@@ -879,6 +923,75 @@ function enteteRoadmap(e) {
     bloc.append(n);
   }
   return bloc;
+}
+
+// « Par palier » : une ligne par phase et une ligne Total (agrégats calculés par le processus principal).
+// Le tableau défile horizontalement dans sa propre boîte quand la colonne centrale est étroite.
+function tableauPaliers(e) {
+  const r = e.resume;
+  const sec = el('section', 'rm-paliers');
+  sec.append(el('div', 'rm-paliers-tete', null, el('h3', '', 'Par palier'), el('span', 'rm-discret', 'temps de travail de Claude et tokens')));
+  const boite = el('div', 'rm-table-boite');
+  boite.tabIndex = 0;
+  boite.setAttribute('role', 'region');
+  boite.setAttribute('aria-label', 'Résumé par palier');
+  const table = el('table', 'rm-table');
+  const entetes = [
+    ['Palier', ''],
+    ['Fini', 'Pourcentage pondéré par les estimations'],
+    ['Étapes', 'Terminées / total'],
+    ['Estimé', 'Estimation totale du palier'],
+    ['Réel', 'Temps réel mesuré (tours + workflows)'],
+    ['Écart', 'Réel − estimé sur les étapes terminées et mesurées'],
+    ['Tokens', 'Entrée + cache écrit + sortie'],
+    ['Workflows', 'Workflows et agents en arrière-plan enregistrés'],
+  ];
+  const tr = el('tr');
+  for (const [texte, titre] of entetes) {
+    const th = el('th', texte === 'Palier' || texte === 'Fini' ? 'gauche' : '', texte);
+    th.scope = 'col';
+    if (titre) th.title = titre;
+    tr.append(th);
+  }
+  table.append(el('thead', '', null, tr));
+  const corps = el('tbody');
+  r.paliers.forEach((p, i) => corps.append(lignePalier(p, p.id ? String(i + 1) : '?', false)));
+  table.append(corps, el('tfoot', '', null, lignePalier(Object.assign({ titre: 'Total' }, r.totaux), '', true)));
+  boite.append(table);
+  sec.append(boite);
+  if (r.paliers.some((p) => p.tokensPartiel) || r.totaux.tokensPartiel) {
+    sec.append(el('p', 'rm-legende', '* partiel : des sessions n\'ont pas de mesure de tokens, ou des étapes terminées ne sont pas mesurées.'));
+  }
+  return sec;
+}
+
+function lignePalier(p, numero, total) {
+  const tr = el('tr', total ? 'total' : p.etapes && p.terminees === p.etapes ? 'finie' : '');
+  const nom = el(total ? 'th' : 'td', 'rm-col-palier');
+  if (total) nom.scope = 'row';
+  if (numero) nom.append(el('span', 'rm-phase-num petit', numero));
+  nom.append(el('span', 'rm-palier-titre', p.titre));
+  nom.title = p.titre;
+  const pct = el('td', 'rm-col-pct', null, el('span', '', `${p.pourcentage} %`), barre(p.pourcentage, 'petite', `Avancement de ${p.titre}`));
+  const etapes = el('td', 'nombre', `${p.terminees}/${p.etapes}`);
+  const estime = el('td', 'nombre', p.estimeMin > 0 ? dureeMin(p.estimeMin) : '—');
+  const reel = el('td', 'nombre', p.reelS > 0 ? duree(p.reelS) : '—');
+  reel.title = `Tours ${duree(p.reelToursS)} (${pluriel(p.nbTours, 'tour')}) · workflows et agents ${duree(p.reelWorkflowsS)}`;
+  const ecart = el('td', 'nombre', p.ecartEtapes ? ecartTexte(p.ecartS) : '—');
+  if (p.ecartEtapes) {
+    ecart.classList.add(Math.abs(p.ecartS) < 60 ? 'juste' : p.ecartS < 0 ? 'vite' : 'lent');
+    ecart.title = `Réel − estimé sur ${pluriel(p.ecartEtapes, 'étape terminée mesurée', 'étapes terminées mesurées')}`;
+  } else ecart.title = 'Aucune étape terminée et mesurée';
+  const tok = el('td', 'nombre', tokensAgregat(p));
+  if (p.tokensPartiel && p.tokensMesures > 0) {
+    tok.append(el('span', 'rm-etoile', '*'));
+    tok.title = 'Partiel : au moins une session sans mesure de tokens, ou une étape terminée non mesurée.';
+  }
+  if (p.tokensMesures === 0) tok.classList.add('vide');
+  const wf = el('td', 'nombre', p.nbWorkflows ? String(p.nbWorkflows) : '—');
+  if (p.nbWorkflows) wf.title = `${pluriel(p.nbWorkflows, 'workflow ou agent', 'workflows ou agents')} · ${duree(p.reelWorkflowsS)}`;
+  tr.append(nom, pct, etapes, estime, reel, ecart, tok, wf);
+  return tr;
 }
 
 function carteEnAvant(e) {
@@ -954,9 +1067,13 @@ function sectionPhase(e, phase, etapes, numero) {
   const fini = etapes.filter((x) => x.statut === 'terminee');
   const pct = total > 0 ? Math.round((100 * fini.reduce((s, x) => s + x.estimationMin, 0)) / total) : 0;
   const sec = el('section', `rm-phase${etapes.length && fini.length === etapes.length ? ' finie' : ''}`);
+  const agregat = e.resume.paliers.find((p) => p.id === phase.id);
   const tete = el('div', 'rm-phase-tete');
   tete.append(el('span', 'rm-phase-num', phase.id ? String(numero) : '?'), el('h3', '', phase.titre));
-  tete.append(el('span', 'rm-phase-stats', `${fini.length}/${etapes.length} · ${pct} %`));
+  const stats = [`${fini.length}/${etapes.length}`, `${pct} %`];
+  if (agregat && agregat.tokensMesures > 0) stats.push(`${tokensCompact(agregat.tokens)} tokens${agregat.tokensPartiel ? '*' : ''}`);
+  if (agregat && agregat.nbWorkflows) stats.push(pluriel(agregat.nbWorkflows, 'workflow'));
+  tete.append(el('span', 'rm-phase-stats', stats.join(' · ')));
   sec.append(tete);
   if (phase.description) sec.append(el('p', 'rm-phase-desc', phase.description));
   sec.append(barre(pct, 'petite', `Avancement de la phase ${phase.titre}`));
@@ -1021,6 +1138,19 @@ function ligneEtape(e, etape) {
     reel.title = 'Réel jusqu\'ici';
     temps.append(reel);
   }
+  const m = etape.mesure;
+  if (m.tokensMesures > 0) {
+    const partiel = m.sansTokens > 0;
+    const tok = el('span', `rm-tok${partiel ? ' partiel' : ''}`, tokensCompact(m.tokens));
+    tok.title = `${m.tokens.toLocaleString('fr-FR')} tokens (entrée + cache écrit + sortie)${partiel ? ` ; partiel : ${pluriel(m.sansTokens, 'session')} sans mesure` : ''}`;
+    temps.append(tok);
+  }
+  if (m.nbWorkflows) {
+    const badge = el('span', 'rm-wf', null, icone('i-workflow'), el('span', '', String(m.nbWorkflows)));
+    const tokWf = m.workflows.reduce((s, w) => s + (w.tokens || 0), 0);
+    badge.title = `${pluriel(m.nbWorkflows, 'workflow ou agent', 'workflows ou agents')} · ${duree(m.reelWorkflowsS)}${tokWf ? ` · ${tokensCompact(tokWf)} tokens` : ''}`;
+    temps.append(badge);
+  }
   ligne.append(temps);
 
   if (etape.statut === 'a_faire' && etape.pret) {
@@ -1075,11 +1205,77 @@ function remplirDetail(detail, e, etape, parId) {
   if (etape.debutLe) dates.push(`commencée le ${dateCourte(etape.debutLe)}`);
   if (etape.finLe) dates.push(`terminée le ${dateCourte(etape.finLe)}`);
   if (dates.length) infos.append(el('span', 'rm-info', null, el('small', '', 'Dates'), el('span', '', dates.join(' · '))));
-  if (etape.sessions) infos.append(el('span', 'rm-info', null, el('small', '', 'Mesure'), el('span', '', `${etape.sessions} session${etape.sessions > 1 ? 's' : ''} de travail`)));
   if (infos.childNodes.length) detail.append(infos);
+  detail.append(...mesureDetail(e, etape));
   if (etape.notes) detail.append(el('p', 'rm-notes', etape.notes));
   if (!detail.childNodes.length) detail.append(el('p', 'vide', 'Pas de détail pour cette étape.'));
 }
+
+// Détail d'une étape : tours de Claude (résumé) puis workflows et agents un par un ; « non mesuré » si inconnu.
+function mesureDetail(e, etape) {
+  const m = etape.mesure;
+  const t = m.tours;
+  const blocs = [];
+  const enCours = estActive(e, etape) && tourEnCours(e);
+  if (!t.n && !m.nbWorkflows && !enCours) {
+    if (etape.statut === 'terminee' && !etapeMesureeUi(etape)) blocs.push(el('p', 'rm-discret', 'Temps et tokens non mesurés : étape finie avant le suivi.'));
+    return blocs;
+  }
+  blocs.push(el('h4', '', 'Tours de Claude'));
+  if (t.n) {
+    const morceaux = [pluriel(t.n, 'tour'), duree(t.dureeS)];
+    const mesures = t.n - t.sansTokens;
+    if (mesures > 0) {
+      morceaux.push(`${tokensCompact(t.tokens)} tokens${t.sansTokens ? ` (${pluriel(t.sansTokens, 'tour')} non ${t.sansTokens > 1 ? 'mesurés' : 'mesuré'})` : ''}`);
+    } else morceaux.push('tokens non mesurés');
+    morceaux.push(t.avecOutils ? pluriel(t.outils, 'outil') : 'outils non mesurés');
+    if (t.agents) morceaux.push(pluriel(t.agents, 'sous-agent'));
+    morceaux.push(t.attenteS > 0 ? `attentes retirées ${duree(t.attenteS)}` : 'aucune attente retirée');
+    blocs.push(el('p', 'rm-mesure', morceaux.join(' · ')));
+    if (t.avecDetail) {
+      const d = t.detail;
+      const det = el('p', 'rm-tokens-detail');
+      for (const [libelle, v] of [['entrée', d.entree], ['cache écrit', d.cacheEcrit], ['cache lu', d.cacheLu], ['sortie', d.sortie]]) {
+        const c = el('span', 'rm-tok-part', null, el('small', '', libelle), el('strong', '', tokensCompact(v)));
+        c.title = `${v.toLocaleString('fr-FR')} tokens`;
+        det.append(c);
+      }
+      if (t.avecDetail < t.n) det.append(el('span', 'rm-discret', `sur ${pluriel(t.avecDetail, 'tour')}`));
+      det.title = 'Le cache lu n\'entre pas dans le total de tokens (même règle que Claude Code).';
+      blocs.push(det);
+    }
+  } else blocs.push(el('p', 'rm-discret', 'Aucun tour terminé sur cette étape.'));
+  if (enCours) blocs.push(el('p', 'rm-discret', 'Tour en cours : ses tokens sont comptés à la fin du tour.'));
+
+  if (m.nbWorkflows) {
+    blocs.push(el('h4', '', `Workflows et agents (${m.nbWorkflows})`));
+    const ul = el('ul', 'rm-workflows');
+    for (const w of m.workflows.slice().reverse()) {
+      const li = el('li');
+      li.append(el('span', `rm-wf-type ${w.source}`, w.source === 'agent' ? 'agent' : 'workflow'));
+      li.append(el('span', 'rm-wf-nom', w.nom || (w.source === 'agent' ? 'Agent sans nom' : 'Workflow sans nom')));
+      const infos = [];
+      const quand = w.fin || w.debut;
+      if (quand) infos.push(dateCourte(quand));
+      infos.push(duree(w.dureeS));
+      infos.push(w.tokens === null ? 'tokens non mesurés' : `${tokensCompact(w.tokens)} tokens`);
+      if (w.agents !== null) infos.push(pluriel(w.agents, 'agent'));
+      if (w.outils !== null) infos.push(pluriel(w.outils, 'outil'));
+      li.append(el('span', 'rm-wf-infos', infos.join(' · ')));
+      if (w.ref) {
+        const ref = el('code', 'rm-wf-ref', w.ref);
+        ref.title = 'Identifiant de la tâche';
+        li.append(ref);
+      }
+      if (w.tokens !== null) li.title = `${w.tokens.toLocaleString('fr-FR')} tokens`;
+      ul.append(li);
+    }
+    blocs.push(ul);
+    if (m.workflowsMasques) blocs.push(el('p', 'rm-discret', `… et ${pluriel(m.workflowsMasques, 'plus ancien', 'plus anciens')} (voir python scripts/roadmap.py detail ${e.jeu} ${etape.id}).`));
+  }
+  return blocs;
+}
+const etapeMesureeUi = (etape) => etape.statut === 'terminee' && etape.reelS !== null && etape.reelS > 0;
 
 $('btn-roadmap-generer').addEventListener('click', () => demanderRoadmap('generer'));
 $('btn-roadmap-maj').addEventListener('click', () => demanderRoadmap('maj'));
@@ -1534,6 +1730,50 @@ function essaiAttentes() {
   return rates.length === 0 && travailNetMs(T, T, [], 0) === 0 && travailNetMs(T, T - 1000, [], 0) === 0;
 }
 
+// Affichage des agrégats (calculés dans main.js) : formats et tableau rendu hors de la page.
+function essaiPaliersUi() {
+  const formats =
+    tokensCompact(950) === '950' &&
+    tokensCompact(8200) === '8,2 k' &&
+    tokensCompact(820000) === '820 k' &&
+    tokensCompact(999600) === '1 M' &&
+    tokensCompact(1234567) === '1,2 M' &&
+    tokensCompact(15e6) === '15 M' &&
+    // Mêmes cas que test_formats de tests/roadmap/test_roadmap.py (moitiés vers le haut, milliers de M).
+    tokensCompact(1250) === '1,3 k' &&
+    tokensCompact(2250) === '2,3 k' &&
+    tokensCompact(10500) === '11 k' &&
+    tokensCompact(1250000) === '1,3 M' &&
+    tokensCompact(10500000) === '11 M' &&
+    tokensCompact(1234567890) === '1\u202f235 M' &&
+    duree(150) === '3 min' &&
+    duree(210) === '4 min' &&
+    duree(3570) === '1 h' &&
+    duree(5370) === '1 h 30' &&
+    duree(4290) === '1 h 12' &&
+    duree(7170) === '2 h' &&
+    ecartTexte(-600) === '−10 min' &&
+    ecartTexte(1500) === '+25 min' &&
+    ecartTexte(30) === '≈';
+  const agregat = (titre, extra) =>
+    Object.assign({ id: titre, titre, etapes: 2, terminees: 1, estimeMin: 60, termineMin: 30, pourcentage: 50, reelS: 1800, reelToursS: 1200, reelWorkflowsS: 600, tokens: 450000, tokensMesures: 3, tokensPartiel: false, nbTours: 2, nbWorkflows: 1, ecartS: -600, ecartEtapes: 1 }, extra);
+  const t = tableauPaliers({ resume: { paliers: [agregat('Fondations', { tokensPartiel: true }), agregat('Contenu', { tokensMesures: 0, tokens: 0 })], totaux: agregat('Total', { tokensPartiel: true }) } });
+  const lignes = t.querySelectorAll('tbody tr');
+  const cellules = (tr) => [...tr.children].map((c) => c.textContent);
+  const l1 = cellules(lignes[0]);
+  const tot = cellules(t.querySelector('tfoot tr'));
+  const tableau =
+    lignes.length === 2 &&
+    l1.join('|') === '1Fondations|50 %|1/2|1 h|30 min|−10 min|450 k*|1' &&
+    cellules(lignes[1])[6] === '—' &&
+    tot[0] === 'Total' &&
+    tot[6] === '450 k*' &&
+    Boolean(t.querySelector('.rm-legende'));
+  if (!formats) erreursPage.push('paliers : format des tokens ou des écarts faux');
+  if (!tableau) erreursPage.push(`paliers : tableau inattendu (${l1.join('|')} / ${tot.join('|')})`);
+  return formats && tableau;
+}
+
 async function autotest() {
   const r = {
     xterm: typeof window.Terminal === 'function',
@@ -1547,6 +1787,7 @@ async function autotest() {
     carte: false,
     import: false,
     roadmap: false,
+    paliers: false,
     attentes: false,
     erreurs: erreursPage,
   };
@@ -1565,6 +1806,8 @@ async function autotest() {
       duree(4500) === '1 h 15' &&
       duree(7200) === '2 h' &&
       chrono(3723000) === '1:02:03';
+    // Tokens compacts et tableau « Par palier » (une ligne par palier + Total) sur un résumé en mémoire.
+    r.paliers = essaiPaliersUi();
     // Temps net de Claude : attentes de l'utilisateur exclues (mêmes cas que main.js).
     r.attentes = essaiAttentes();
     if (term) {

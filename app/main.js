@@ -1165,7 +1165,9 @@ async function ouvrirCarteNavigateur() {
 const FICHIER_ROADMAP = 'ROADMAP.json';
 const STATUTS_ROADMAP = ['a_faire', 'en_cours', 'terminee', 'bloquee'];
 const ID_ETAPE = /^e\d{2,3}$/;
-const TAILLE_MAX_ROADMAP = 2 * 1024 * 1024;
+// 16 Mo : une session « tour » au format complet (tokens, détail, outils) pèse ~400 octets écrite par la CLI ;
+// la limite laisse de la marge (~40 000 sessions) pour un gros jeu, que la CLI lit sans limite.
+const TAILLE_MAX_ROADMAP = 16 * 1024 * 1024;
 // Marqueur de tour périmé (session coupée), comme scripts/roadmap.py : plus de 6 h de TRAVAIL (attentes de
 // l'utilisateur retirées) ou plus de 48 h écoulées depuis son début.
 const TOUR_MAX_MS = 6 * 3600 * 1000;
@@ -1209,6 +1211,169 @@ function dateRm(v) {
 // Réel mesuré d'une étape terminée : reel_s non nul et > 0 (null = fini avant le suivi du temps).
 function etapeMesuree(e) {
   return e.statut === 'terminee' && e.reelS !== null && e.reelS > 0;
+}
+
+// ---- Sessions de travail (etape.sessions) : temps, tokens, outils, workflows ----
+// source : tour (hooks de Claude Code), workflow ou agent (tâche Agent en arrière-plan, ajoutée par
+// `roadmap.py ajouter-temps`). tokens = entrée + cache écrit + sortie (≈ le chiffre de Claude Code) ; le cache
+// lu n'est qu'un détail (tokens_detail, tours seulement). Champ absent = non mesuré, jamais compté comme 0.
+const SOURCES_WORKFLOW = ['workflow', 'agent'];
+const SESSIONS_MAX = 50000; // par étape, garde-fou ; au-delà, ignorées (inatteignable sous TAILLE_MAX_ROADMAP au format de la CLI)
+const WORKFLOWS_AFFICHES = 60; // les plus récents, dans le détail d'une étape
+const ENTIER_MAX = 1e12; // garde-fou des compteurs (tokens, outils, agents), comme la CLI
+const entierRm = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= ENTIER_MAX ? v : null);
+
+function detailTokensRm(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const d = { entree: entierRm(v.entree), cacheEcrit: entierRm(v.cache_ecrit), cacheLu: entierRm(v.cache_lu), sortie: entierRm(v.sortie) };
+  return Object.values(d).every((x) => x !== null) ? d : null;
+}
+
+// Session brute → session typée, ou null si ce n'est pas un objet. Mêmes règles que la CLI : durée = duree_s si
+// c'est un nombre > 0, sinon 0 ; source tour, workflow ou agent ; une source inconnue (fichier invalide) ne compte
+// ni dans les tours ni dans les workflows, mais ses tokens comptent (ou son absence de tokens rend le total partiel).
+function normaliserSession(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  const d = nombreRm(s.duree_s);
+  const duree = d !== null && d > 0 ? d : 0;
+  const source = SOURCES_WORKFLOW.includes(s.source) || s.source === 'tour' ? s.source : 'autre';
+  const attente = nombreRm(s.attente_s);
+  return {
+    source,
+    debut: dateRm(s.debut),
+    fin: dateRm(s.fin),
+    dureeS: duree,
+    attenteS: attente !== null && attente > 0 ? attente : 0,
+    tokens: entierRm(s.tokens),
+    detail: source === 'tour' ? detailTokensRm(s.tokens_detail) : null,
+    outils: entierRm(s.outils),
+    agents: entierRm(s.agents),
+    nom: texteRm(s.nom, 120),
+    ref: texteRm(s.ref, 80),
+  };
+}
+
+// Mesure d'une étape à partir de ses sessions : totaux tours / workflows, tokens connus, sessions sans tokens,
+// base du débit de tokens (sessions avec tokens et durée > 0), résumé des tours, liste des workflows et agents.
+function mesureSessions(brutes) {
+  const m = {
+    nbTours: 0,
+    nbWorkflows: 0,
+    reelToursS: 0,
+    reelWorkflowsS: 0,
+    tokens: 0,
+    tokensMesures: 0, // sessions avec tokens
+    sansTokens: 0, // sessions sans tokens
+    baseTokens: 0, // débit : tokens des sessions avec tokens et durée > 0…
+    baseS: 0, // …et leur durée
+    tours: { n: 0, dureeS: 0, attenteS: 0, tokens: 0, sansTokens: 0, detail: { entree: 0, cacheEcrit: 0, cacheLu: 0, sortie: 0 }, avecDetail: 0, outils: 0, avecOutils: 0, agents: 0 },
+    workflows: [],
+    workflowsMasques: 0,
+  };
+  const liste = Array.isArray(brutes) ? brutes.slice(0, SESSIONS_MAX) : [];
+  for (const brute of liste) {
+    const s = normaliserSession(brute);
+    if (!s) continue;
+    if (s.tokens === null) m.sansTokens += 1;
+    else {
+      m.tokens += s.tokens;
+      m.tokensMesures += 1;
+      if (s.dureeS > 0) {
+        m.baseTokens += s.tokens;
+        m.baseS += s.dureeS;
+      }
+    }
+    if (s.source === 'tour') {
+      m.nbTours += 1;
+      m.reelToursS += s.dureeS;
+      const t = m.tours;
+      t.n += 1;
+      t.dureeS += s.dureeS;
+      t.attenteS += s.attenteS;
+      if (s.tokens === null) t.sansTokens += 1;
+      else t.tokens += s.tokens;
+      if (s.detail) {
+        t.avecDetail += 1;
+        for (const k of Object.keys(t.detail)) t.detail[k] += s.detail[k];
+      }
+      if (s.outils !== null) {
+        t.outils += s.outils;
+        t.avecOutils += 1;
+      }
+      if (s.agents !== null) t.agents += s.agents;
+    } else if (s.source !== 'autre') {
+      m.nbWorkflows += 1;
+      m.reelWorkflowsS += s.dureeS;
+      m.workflows.push({ source: s.source, nom: s.nom, ref: s.ref, debut: s.debut, fin: s.fin, dureeS: s.dureeS, tokens: s.tokens, agents: s.agents, outils: s.outils });
+    }
+  }
+  if (m.workflows.length > WORKFLOWS_AFFICHES) {
+    m.workflowsMasques = m.workflows.length - WORKFLOWS_AFFICHES;
+    m.workflows = m.workflows.slice(-WORKFLOWS_AFFICHES);
+  }
+  return m;
+}
+
+// Agrégats d'un groupe d'étapes (une phase, ou toute la roadmap), mêmes règles que `roadmap.py etat` :
+// pourcentage pondéré par les estimations ; reelS = somme des reel_s ; tokens = somme des tokens connus ;
+// tokensPartiel si une session n'a pas de tokens ou si une étape terminée est non mesurée (reel_s null ou 0,
+// la règle de etapeMesuree, donc de « non mesurée » à l'affichage) ;
+// ecartS = réel − estimé sur les étapes terminées mesurées avec une estimation (reel_s > 0 et estimation > 0, la
+// règle de la calibration) ; ecartEtapes = leur nombre (0 : écart inconnu, null dans la CLI).
+function agregatEtapes(etapes) {
+  const a = {
+    etapes: etapes.length,
+    terminees: 0,
+    estimeMin: 0,
+    termineMin: 0,
+    pourcentage: 0,
+    reelS: 0,
+    reelToursS: 0,
+    reelWorkflowsS: 0,
+    tokens: 0,
+    tokensMesures: 0,
+    tokensPartiel: false,
+    nbTours: 0,
+    nbWorkflows: 0,
+    ecartS: 0,
+    ecartEtapes: 0,
+  };
+  for (const e of etapes) {
+    a.estimeMin += e.estimationMin;
+    if (e.reelS !== null) a.reelS += e.reelS;
+    const m = e.mesure;
+    a.reelToursS += m.reelToursS;
+    a.reelWorkflowsS += m.reelWorkflowsS;
+    a.tokens += m.tokens;
+    a.tokensMesures += m.tokensMesures;
+    a.nbTours += m.nbTours;
+    a.nbWorkflows += m.nbWorkflows;
+    if (m.sansTokens > 0) a.tokensPartiel = true;
+    if (e.statut !== 'terminee') continue;
+    a.terminees += 1;
+    a.termineMin += e.estimationMin;
+    if (!etapeMesuree(e)) a.tokensPartiel = true;
+    if (etapeMesuree(e) && e.estimationMin > 0) {
+      a.ecartS += e.reelS - e.estimationMin * 60;
+      a.ecartEtapes += 1;
+    }
+  }
+  a.pourcentage = a.estimeMin > 0 ? Math.round((100 * a.termineMin) / a.estimeMin) : 0;
+  return a;
+}
+
+// Débit de tokens par heure de travail réelle de Claude (toutes roadmaps confondues) : somme des tokens / somme
+// des heures, sur les sessions qui ont des tokens et une durée > 0 ; null sans mesure.
+function tokensParHeure(listes) {
+  let tokens = 0;
+  let secondes = 0;
+  for (const etapes of listes) {
+    for (const e of etapes) {
+      tokens += e.mesure.baseTokens;
+      secondes += e.mesure.baseS;
+    }
+  }
+  return secondes > 0 ? tokens / (secondes / 3600) : null;
 }
 
 // Objet brut du fichier → données sûres pour l'interface (champs typés, tailles bornées) + avertissements.
@@ -1266,6 +1431,7 @@ function normaliserRoadmap(brut, jeuAttendu = '') {
       estimationMin: estimation !== null && estimation > 0 ? estimation : 0,
       reelS: reel !== null && reel >= 0 ? reel : null,
       sessions: Array.isArray(e.sessions) ? e.sessions.length : 0,
+      mesure: mesureSessions(e.sessions),
       debutLe: dateRm(e.debut_le),
       finLe: dateRm(e.fin_le),
       notes: texteRm(e.notes),
@@ -1327,7 +1493,9 @@ function ratioCalibration(listes) {
 // Pourcentage (pondéré par les estimations), comptes, totaux et reste ajusté par le ratio.
 // Réel mesuré = tout le temps de Claude enregistré dans la roadmap, étapes en cours comprises (comme
 // `python scripts/roadmap.py etat`) ; nonMesurees = étapes terminées sans temps mesuré (reel_s null ou 0).
-function resumeRoadmap(etapes, ratio) {
+// total = agrégats de toute la roadmap, paliers = agrégats par phase (dans l'ordre du fichier, puis « Sans
+// phase » s'il y a des étapes orphelines) ; tokensParHeure (tous les jeux) donne resteTokens = reste ajusté × débit.
+function resumeRoadmap(etapes, ratio, phases = [], debitTokens = null) {
   const compte = { a_faire: 0, en_cours: 0, terminee: 0, bloquee: 0 };
   let estimeTotal = 0;
   let estimeTermine = 0;
@@ -1342,6 +1510,10 @@ function resumeRoadmap(etapes, ratio) {
     if (!etapeMesuree(e)) nonMesurees += 1;
   }
   const resteMin = estimeTotal - estimeTermine;
+  const resteAjusteMin = ratio === null ? resteMin : resteMin * ratio;
+  const paliers = phases.map((p) => Object.assign({ id: p.id, titre: p.titre }, agregatEtapes(etapes.filter((e) => e.phase === p.id))));
+  const orphelines = etapes.filter((e) => e.phase === '');
+  if (orphelines.length) paliers.push(Object.assign({ id: '', titre: 'Sans phase' }, agregatEtapes(orphelines)));
   return {
     total: etapes.length,
     compte,
@@ -1352,7 +1524,11 @@ function resumeRoadmap(etapes, ratio) {
     nonMesurees,
     resteMin,
     ratio,
-    resteAjusteMin: ratio === null ? resteMin : resteMin * ratio,
+    resteAjusteMin,
+    totaux: agregatEtapes(etapes),
+    paliers,
+    tokensParHeure: debitTokens,
+    resteTokens: debitTokens === null ? null : (resteAjusteMin / 60) * debitTokens,
   };
 }
 
@@ -1360,16 +1536,18 @@ function fichierRoadmap(panel, jeu) {
   return path.join(panel, 'jeux', jeu, FICHIER_ROADMAP);
 }
 
-// Ratio sur tous les jeux du panel (fichiers illisibles ignorés).
+// Ratio et débit de tokens sur tous les jeux du panel (fichiers illisibles ignorés). Seuls les dossiers au nom
+// valide (NOM_JEU, la règle RE_JEU de la CLI) comptent, comme `roadmap.py etat` et `calibration`.
 function calibrationPanel(panel) {
   const listes = [];
   for (const j of listerJeux(panel)) {
+    if (!NOM_JEU.test(j.nom)) continue;
     const lu = lireJson(fichierRoadmap(panel, j.nom), TAILLE_MAX_ROADMAP);
     if (!lu.ok) continue;
     const n = normaliserRoadmap(lu.donnees);
     if (!n.erreur) listes.push(n.etapes);
   }
-  return { ratio: ratioCalibration(listes), jeux: listes.length };
+  return { ratio: ratioCalibration(listes), jeux: listes.length, tokensParHeure: tokensParHeure(listes) };
 }
 
 // Pointeur d'étape active (au plus un pour tout le panel).
@@ -1472,7 +1650,7 @@ function etatRoadmap() {
     maj: 0,
     roadmap: null,
     resume: null,
-    calibration: { ratio: null, jeux: 0 },
+    calibration: { ratio: null, jeux: 0, tokensParHeure: null },
     actif: null,
     travail: { actif: false, depuis: 0, sessions: 0, enAttente: false, attenteDepuis: 0, tour: null },
   };
@@ -1495,7 +1673,7 @@ function etatRoadmap() {
     return r;
   }
   r.roadmap = n;
-  r.resume = resumeRoadmap(n.etapes, r.calibration.ratio);
+  r.resume = resumeRoadmap(n.etapes, r.calibration.ratio, n.phases, r.calibration.tokensParHeure);
   if (r.actif && r.actif.jeu === jeuRoadmap && !n.etapes.some((e) => e.id === r.actif.etape)) {
     n.avertissements.push(`l'étape active ${r.actif.etape} n'existe pas dans la roadmap`);
   }
@@ -1718,7 +1896,7 @@ function enregistrerIpc() {
 // ---------- Autotest (CI) ----------
 // Lance l'app empaquetée, vérifie node-pty dans Electron et le rendu xterm, écrit un rapport, quitte.
 
-const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null, roadmap: null, attentes: null };
+const rapportAutotest = { electron: process.versions.electron, ptyCharge: Boolean(pty), erreurPty, pty: null, arret: null, rendu: null, etat: null, carte: null, import: null, roadmap: null, paliers: null, attentes: null };
 
 // Schéma carte:// : vis-network local servi, chemins hors des dossiers refusés.
 async function essaiCarte() {
@@ -1806,6 +1984,121 @@ function essaiRoadmap() {
     proche(resVide.resteAjusteMin, 0) &&
     cyclique.avertissements.some((t) => t.includes('boucle'));
   return { ok, pourcentage: res.pourcentage, ratioA, ratio, resteAjusteMin: res.resteAjusteMin, pret, avertissementsCycle: cyclique.avertissements };
+}
+
+// Roadmap : agrégats par palier et totaux (temps tours / workflows, tokens, partiel, écart, débit de tokens) sur un
+// exemple en mémoire ; tous les nombres attendus sont calculés à la main dans les commentaires.
+function essaiPaliers() {
+  const tour = (duree, tokens, extra = {}) => Object.assign({ debut: '2026-11-01T10:00:00Z', fin: '2026-11-01T11:00:00Z', duree_s: duree, source: 'tour' }, tokens === null ? {} : { tokens }, extra);
+  const wf = (source, duree, tokens, extra = {}) => Object.assign({ debut: '2026-11-02T10:00:00Z', fin: '2026-11-02T10:30:00Z', duree_s: duree, source }, tokens === null ? {} : { tokens }, extra);
+  const etape = (id, phase, statut, estimation, reel, sessions) => ({ id, phase, titre: id, statut, estimation_min: estimation, reel_s: reel, dependances: [], sessions });
+  const n = normaliserRoadmap(
+    {
+      format: 1,
+      jeu: 'T',
+      phases: [{ id: 'p1', titre: 'Fondations' }, { id: 'p2', titre: 'Contenu' }],
+      etapes: [
+        // e01 : terminée, 60 min estimées, 3000 s réelles (tour 1800 + workflow 1200) → écart −600 s.
+        etape('e01', 'p1', 'terminee', 60, 3000, [
+          tour(1800, 100000, { attente_s: 120, outils: 12, agents: 1, tokens_detail: { entree: 1000, cache_ecrit: 59000, cache_lu: 900000, sortie: 40000 } }),
+          wf('workflow', 1200, 300000, { nom: 'Audit', ref: 'wf_1', agents: 4, outils: 50 }),
+        ]),
+        etape('e02', 'p1', 'terminee', 30, null, []), // finie avant le suivi : non mesurée → p1 partiel
+        // e03 : en cours, tour mesuré (600 s, 50 k) + vieux tour sans tokens (300 s) → partiel ; outils négatifs ignorés,
+        // 'déchet' ignoré, session sans source ni durée valide : ni tour ni workflow, mais sans tokens (comme la CLI).
+        etape('e03', 'p1', 'en_cours', 45, 900, [tour(600, 50000, { outils: -3, nom: 'x'.repeat(300) }), tour(300, null), 'déchet', { duree_s: 'x' }]),
+        // e04 : terminée, 20 min estimées, 2400 s (tour 2100 + agent 300) → écart +1200 s.
+        etape('e04', 'p2', 'terminee', 20, 2400, [tour(2100, 200000), wf('agent', 300, 100000, { nom: 'Recherche' })]),
+        etape('e05', 'p2', 'a_faire', 25, 0, []),
+      ],
+    },
+    'T',
+  );
+  const ratio = ratioCalibration([n.etapes]); // (50 + 40) / (60 + 20) = 1,125
+  const debit = tokensParHeure([n.etapes]); // 750 000 tokens / (6000 s / 3600) = 450 000 par heure
+  const r = resumeRoadmap(n.etapes, ratio, n.phases, debit);
+  const [p1, p2] = r.paliers;
+  const t = r.totaux;
+  const proche = (x, y) => typeof x === 'number' && Math.abs(x - y) < 1e-6;
+  const e01 = n.etapes[0].mesure;
+  const e03 = n.etapes[2].mesure;
+  const verifs = {
+    paliers: r.paliers.length === 2 && p1.titre === 'Fondations' && p2.titre === 'Contenu',
+    // p1 : 135 min estimées, 90 terminées → 67 % ; réel 3900 = tours 2700 + workflows 1200 ; 450 k tokens, partiel.
+    p1:
+      p1.etapes === 3 && p1.terminees === 2 && p1.estimeMin === 135 && p1.termineMin === 90 && p1.pourcentage === 67 &&
+      p1.reelS === 3900 && p1.reelToursS === 2700 && p1.reelWorkflowsS === 1200 && p1.tokens === 450000 && p1.tokensPartiel === true &&
+      p1.nbTours === 3 && p1.nbWorkflows === 1 && p1.ecartS === -600 && p1.ecartEtapes === 1,
+    // p2 : 45 min estimées, 20 terminées → 44 % ; réel 2400 = 2100 + 300 ; 300 k tokens, complet ; écart +1200.
+    p2:
+      p2.etapes === 2 && p2.terminees === 1 && p2.estimeMin === 45 && p2.termineMin === 20 && p2.pourcentage === 44 &&
+      p2.reelS === 2400 && p2.reelToursS === 2100 && p2.reelWorkflowsS === 300 && p2.tokens === 300000 && p2.tokensPartiel === false &&
+      p2.nbTours === 1 && p2.nbWorkflows === 1 && p2.ecartS === 1200 && p2.ecartEtapes === 1,
+    // Total : 180 min, 110 terminées → 61 % ; réel 6300 = 4800 + 1500 ; 750 k tokens, partiel ; écart +600.
+    total:
+      t.etapes === 5 && t.estimeMin === 180 && t.termineMin === 110 && t.pourcentage === 61 && r.pourcentage === 61 &&
+      t.reelS === 6300 && r.reelMesureS === 6300 && t.reelToursS === 4800 && t.reelWorkflowsS === 1500 && t.tokens === 750000 &&
+      t.tokensPartiel === true && t.nbTours === 4 && t.nbWorkflows === 2 && t.ecartS === 600 && t.ecartEtapes === 2,
+    // Débit et reste : reste 70 min × 1,125 = 78,75 min → 78,75 / 60 × 450 000 = 590 625 tokens.
+    debit: proche(ratio, 1.125) && proche(debit, 450000) && proche(r.tokensParHeure, 450000) && proche(r.resteAjusteMin, 78.75) && proche(r.resteTokens, 590625),
+    // Détail des tours de e01 et liste des workflows ; e03 : sessions invalides ignorées, outils négatifs ignorés, nom borné.
+    detail:
+      e01.tours.n === 1 && e01.tours.attenteS === 120 && e01.tours.outils === 12 && e01.tours.agents === 1 && e01.tours.avecDetail === 1 &&
+      e01.tours.detail.entree === 1000 && e01.tours.detail.cacheEcrit === 59000 && e01.tours.detail.cacheLu === 900000 && e01.tours.detail.sortie === 40000 &&
+      e01.workflows.length === 1 && e01.workflows[0].nom === 'Audit' && e01.workflows[0].ref === 'wf_1' && e01.workflows[0].agents === 4 && e01.workflows[0].tokens === 300000 &&
+      e03.nbTours === 2 && e03.nbWorkflows === 0 && e03.sansTokens === 2 && e03.tours.sansTokens === 1 && e03.tours.tokens === 50000 && e03.tours.avecOutils === 0,
+    // Étape terminée avec reel_s 0 et sans session : « non mesurée » (nonMesurees, comme `terminer`), donc tokens
+    // du palier et du total partiels, comme agreger() de la CLI (test_etat_agregats_par_palier, cas e05).
+    reelZero: (() => {
+      const z = normaliserRoadmap({ format: 1, jeu: 'Z', phases: [{ id: 'p1' }], etapes: [
+        etape('e01', 'p1', 'terminee', 30, 1800, [tour(1800, 100000)]),
+        etape('e02', 'p1', 'terminee', 30, 0, []),
+      ] }, 'Z');
+      const rz = resumeRoadmap(z.etapes, null, z.phases, null);
+      return rz.nonMesurees === 1 && rz.paliers[0].tokensPartiel === true && rz.totaux.tokensPartiel === true && rz.totaux.tokens === 100000;
+    })(),
+    // Gros fichier écrit comme la CLI (indentation 2, sessions complètes) : 6 500 sessions (> 2 Mo) restent lisibles.
+    grosFichier: (() => {
+      const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'rdp-paliers-'));
+      try {
+        const complete = () => tour(60, 1000, { tokens_detail: { entree: 10, cache_ecrit: 490, cache_lu: 20000, sortie: 500 }, outils: 3, attente_s: 5 });
+        const sessions = (k) => Array.from({ length: k }, complete);
+        const brut = { format: 1, jeu: 'G', phases: [{ id: 'p1' }], etapes: [etape('e01', 'p1', 'terminee', 60, 195000, sessions(3250)), etape('e02', 'p1', 'en_cours', 60, 195000, sessions(3250))] };
+        const f = path.join(dossier, FICHIER_ROADMAP);
+        fs.writeFileSync(f, JSON.stringify(brut, null, 2));
+        const lu = lireJson(f, TAILLE_MAX_ROADMAP);
+        if (!lu.ok || fs.statSync(f).size <= 2 * 1024 * 1024) return false;
+        const g = normaliserRoadmap(lu.donnees, 'G');
+        const rg = resumeRoadmap(g.etapes, null, g.phases, null);
+        return rg.totaux.nbTours === 6500 && rg.totaux.tokens === 6500000 && rg.totaux.tokensPartiel === false;
+      } finally {
+        fs.rmSync(dossier, { recursive: true, force: true });
+      }
+    })(),
+    // Calibration et débit du panel : dossier au nom invalide pour la CLI (« Mon-Jeu ») ignoré, comme RE_JEU.
+    nomsDeJeux: (() => {
+      const panel = fs.mkdtempSync(path.join(os.tmpdir(), 'rdp-panel-'));
+      try {
+        const ecrire = (jeu, tokens) => {
+          fs.mkdirSync(path.join(panel, 'jeux', jeu), { recursive: true });
+          fs.writeFileSync(fichierRoadmap(panel, jeu), JSON.stringify({ format: 1, jeu, phases: [{ id: 'p1' }], etapes: [etape('e01', 'p1', 'terminee', 60, 3600, [tour(3600, tokens)])] }));
+        };
+        ecrire('Bon_Jeu', 100000);
+        ecrire('Mon-Jeu', 9000000);
+        const c = calibrationPanel(panel);
+        return c.jeux === 1 && proche(c.tokensParHeure, 100000) && proche(c.ratio, 1);
+      } finally {
+        fs.rmSync(panel, { recursive: true, force: true });
+      }
+    })(),
+    // Sans aucune session : rien de partiel, débit inconnu → reste en tokens inconnu.
+    vide: (() => {
+      const v = normaliserRoadmap({ format: 1, jeu: 'V', phases: [{ id: 'p1' }], etapes: [etape('e01', 'p1', 'a_faire', 10, 0, [])] }, 'V');
+      const rv = resumeRoadmap(v.etapes, null, v.phases, tokensParHeure([v.etapes]));
+      return rv.totaux.tokens === 0 && rv.totaux.tokensPartiel === false && rv.tokensParHeure === null && rv.resteTokens === null && rv.paliers.length === 1;
+    })(),
+  };
+  return { ok: Object.values(verifs).every(Boolean), verifs, totaux: t, paliers: r.paliers, tokensParHeure: r.tokensParHeure, resteTokens: r.resteTokens };
 }
 
 // Cas de référence du temps net (attentes de l'utilisateur exclues), en secondes depuis T : segment [0, 600].
@@ -1972,11 +2265,16 @@ async function etapesAutotest() {
   } catch (e) {
     rapportAutotest.import = { ok: false, erreur: e.message };
   }
-  // 6. Roadmap : calcul du résumé, temps net de Claude (attentes de l'utilisateur exclues).
+  // 6. Roadmap : calcul du résumé, agrégats par palier (temps, tokens), temps net de Claude (attentes exclues).
   try {
     rapportAutotest.roadmap = essaiRoadmap();
   } catch (e) {
     rapportAutotest.roadmap = { ok: false, erreur: e.message };
+  }
+  try {
+    rapportAutotest.paliers = essaiPaliers();
+  } catch (e) {
+    rapportAutotest.paliers = { ok: false, erreur: e.message };
   }
   try {
     rapportAutotest.attentes = essaiAttentes();
@@ -1994,9 +2292,11 @@ async function etapesAutotest() {
     rapportAutotest.carte.ok &&
     rapportAutotest.import.ok &&
     rapportAutotest.roadmap.ok &&
+    rapportAutotest.paliers.ok &&
     rapportAutotest.attentes.ok &&
     r.import &&
     r.roadmap &&
+    r.paliers &&
     r.attentes &&
     r.xterm && r.fit && r.liens && r.css && r.ecriture && r.styles &&
     Array.isArray(r.erreurs) && r.erreurs.length === 0,
