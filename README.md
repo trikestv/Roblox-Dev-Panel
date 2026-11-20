@@ -46,7 +46,7 @@ Une application de bureau **Roblox Dev Panel** réunit tout dans une fenêtre : 
 | Carte du code | Graphe Graphify du jeu choisi (`jeux/<Jeu>/graphify-out/graph.html`), servi hors ligne par l'app (vis-network local) ; **Générer** / **Mettre à jour** demandent `/graphify` à Claude, **Rapport** affiche `GRAPH_REPORT.md`, rechargement automatique quand Graphify réécrit la carte. Python 3 requis |
 | Roadmap | Roadmap du jeu choisi (`jeux/<Jeu>/ROADMAP.json`) : pourcentage de finition en haut, étapes par phase avec temps estimé et temps réel du travail de Claude (mesuré par les hooks du chrono), étape en cours avec indicateur « Claude travaille » ; **Générer**, **Mettre à jour** et **Commencer** demandent `/roadmap` à Claude, mise à jour automatique |
 
-Téléchargement : onglet **Actions** du dépôt GitHub › workflow **Application Windows** › dernière exécution réussie › **Artifacts** › **Roblox-Dev-Panel-Windows** (installateur `Setup` et version `Portable`). Application non signée : au premier lancement, SmartScreen › **Informations complémentaires** › **Exécuter quand même**. Détails, prérequis et dépannage : [`app/README.md`](app/README.md).
+Téléchargement : page **Releases** du dépôt GitHub › **Roblox Dev Panel (dernière version)** (https://github.com/trikestv/Roblox-Dev-Panel/releases/tag/panel-derniere), installateur `Setup` ou version `Portable`. Elle est remplacée à chaque build dont l'autotest réussit. Application non signée : au premier lancement, SmartScreen › **Informations complémentaires** › **Exécuter quand même**. Détails, prérequis et dépannage : [`app/README.md`](app/README.md).
 
 ## Contenu
 

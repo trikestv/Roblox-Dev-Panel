@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # publier la prérelease « panel-derniere » (exe), hors quota des artefacts
 
 concurrency:
   group: build-panel-${{ github.ref }}
@@ -88,20 +88,8 @@ jobs:
           if (-not ($exes | Where-Object Name -like 'Roblox-Dev-Panel-Setup-*')) { Write-Error 'Installateur Setup absent'; exit 1 }
           if (-not ($exes | Where-Object Name -like 'Roblox-Dev-Panel-Portable-*')) { Write-Error 'Version Portable absente'; exit 1 }
 
-      # Non bloquant ici pour que l'autotest tourne même si le quota de stockage GitHub est plein ;
-      # la dernière étape fait échouer le job si l'artefact n'a pas pu être publié.
-      - name: Publier l'artefact
-        id: artefact
-        continue-on-error: true
-        uses: actions/upload-artifact@v6
-        with:
-          name: Roblox-Dev-Panel-Windows
-          path: app/dist/Roblox-Dev-Panel-*.exe
-          if-no-files-found: error
-          retention-days: 7
-
       # Lance l'app empaquetée : node-pty dans Electron (ConPTY, accents, arrêt),
-      # chargement de xterm sous la CSP, tasklist, schéma carte:// (vis-network local, refus hors dossier). Après l'artefact, pour qu'il reste téléchargeable.
+      # chargement de xterm sous la CSP, tasklist, schéma carte:// (vis-network local, refus hors dossier). La version n'est publiée qu'après lui.
       - name: Autotest de l'application empaquetée
         run: |
           $rapport = Join-Path $env:RUNNER_TEMP 'autotest-panel.json'
@@ -119,8 +107,23 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Error "Autotest en échec (code $($p.ExitCode))"; exit 1 }
           Write-Output 'Autotest OK'
 
-      - name: Vérifier la publication de l'artefact
-        if: ${{ !cancelled() && steps.artefact.outcome == 'failure' }}
+      # Les exe vont dans les Releases GitHub (prérelease « panel-derniere », remplacée à chaque build réussi) :
+      # contrairement aux artefacts d'Actions, elles ne comptent pas dans le quota de stockage du dépôt.
+      - name: Publier la dernière version (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          Write-Error "L'artefact n'a pas pu être publié (souvent le quota de stockage des artefacts GitHub). Supprime les anciens artefacts (Actions > anciennes exécutions > Artifacts), puis relance ce job."
-          exit 1
+          $tag = 'panel-derniere'
+          $exes = @(Get-ChildItem dist -Filter 'Roblox-Dev-Panel-*.exe' | ForEach-Object FullName)
+          $court = $env:GITHUB_SHA.Substring(0, 7)
+          $date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
+          $notes = "Application Windows du Roblox Dev Panel, construite depuis la branche $env:GITHUB_REF_NAME (commit $court) le $date UTC, autotest réussi.`n`n- **Roblox-Dev-Panel-Setup-*.exe** : installateur.`n- **Roblox-Dev-Panel-Portable-*.exe** : version portable, sans installation.`n`nApplication non signée : au premier lancement, SmartScreen › Informations complémentaires › Exécuter quand même."
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release delete $tag --yes --cleanup-tag
+            if ($LASTEXITCODE -ne 0) { Write-Error "Ancienne version $tag impossible à retirer"; exit 1 }
+          }
+          gh release create $tag @exes --title 'Roblox Dev Panel (dernière version)' --notes $notes --prerelease --target $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { Write-Error 'Publication de la version impossible'; exit 1 }
+          Write-Output "Version publiée : $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$tag"

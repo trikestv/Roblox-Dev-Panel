@@ -58,16 +58,14 @@ Boutons : **Générer la roadmap** (quand il n'y en a pas), **Mettre à jour** (
 
 L'exécutable est construit par GitHub Actions (workflow `.github/workflows/build-panel.yml`) à chaque modification de `app/`.
 
-1. Sur GitHub, onglet **Actions**, workflow **Application Windows**.
-2. Ouvre la dernière exécution réussie (coche verte).
-3. En bas, section **Artifacts** : télécharge **Roblox-Dev-Panel-Windows** (un `.zip`, conservé 7 jours ; il faut être connecté à GitHub).
-4. Dans le zip :
+1. Sur GitHub, page **Releases** du dépôt : **Roblox Dev Panel (dernière version)**, adresse fixe https://github.com/trikestv/Roblox-Dev-Panel/releases/tag/panel-derniere (il faut être connecté à GitHub : le dépôt est privé). Elle est remplacée à chaque build dont l'autotest réussit ; ses notes donnent la branche, le commit et la date.
+2. Section **Assets**, télécharge l'un des deux fichiers :
    - `Roblox-Dev-Panel-Setup-<version>.exe` : installateur (choix du dossier, raccourci sur le bureau, désinstallable depuis les Paramètres Windows) ;
    - `Roblox-Dev-Panel-Portable-<version>.exe` : version portable, sans installation, à lancer directement.
 
 Pas d'exécution récente ? Onglet **Actions** › **Application Windows** › **Run workflow**.
 
-La CI ne se contente pas de compiler : elle lance l'application empaquetée en mode autotest (terminal ConPTY, accents, arrêt du terminal, chargement de xterm.js, détection des processus, schéma `carte://` de la carte du code, validation des noms et IDs de l'import, présence de la fenêtre d'import, calcul du résumé de la roadmap sur un exemple : pourcentage, ratio de calibration, reste ajusté, dépendances prêtes, boucles ; agrégats par palier et totaux (temps tours / workflows, tokens, partiel, écart, tokens par heure, reste en tokens) et rendu du tableau « Par palier », sur des nombres calculés à la main ; temps net de Claude, attentes de l'utilisateur exclues, sur des cas calculés à la main, et lecture des marqueurs de tour) et affiche le rapport dans l'étape **Autotest de l'application empaquetée**. L'artefact est publié juste avant : si seule cette étape est rouge, l'exe se télécharge quand même, mais il a probablement un défaut (copie le rapport à Claude).
+La CI ne se contente pas de compiler : elle lance l'application empaquetée en mode autotest (terminal ConPTY, accents, arrêt du terminal, chargement de xterm.js, détection des processus, schéma `carte://` de la carte du code, validation des noms et IDs de l'import, présence de la fenêtre d'import, calcul du résumé de la roadmap sur un exemple : pourcentage, ratio de calibration, reste ajusté, dépendances prêtes, boucles ; agrégats par palier et totaux (temps tours / workflows, tokens, partiel, écart, tokens par heure, reste en tokens) et rendu du tableau « Par palier », sur des nombres calculés à la main ; temps net de Claude, attentes de l'utilisateur exclues, sur des cas calculés à la main, et lecture des marqueurs de tour) et affiche le rapport dans l'étape **Autotest de l'application empaquetée**. La version n'est publiée qu'après un autotest réussi : si l'autotest est rouge, la version précédente reste en ligne ; copie le rapport à Claude. Les exe ne passent plus par les artefacts d'Actions, dont le quota de stockage était plein.
 
 ## Premier lancement
 
